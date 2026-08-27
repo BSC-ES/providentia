@@ -12,6 +12,21 @@ med:
     - day_night_code
 
   metadata:
+    - envrep_20260826-165428
+    - specrep_20260826-165428
+    - totrep_20260826-165428
+    - envrep_20260826-165204
+    - specrep_20260826-165204
+    - totrep_20260826-165204
+    - envrep_20260826-164857
+    - specrep_20260826-164857
+    - totrep_20260826-164857
+    - envrep_20260826-155703
+    - specrep_20260826-155703
+    - totalrep_20260826-155703
+    - envrep_20260824-999999
+    - specrep_20260824-999999
+    - totalrep_20260824-999999
     - station_reference
     - station_timezone
     - latitude
