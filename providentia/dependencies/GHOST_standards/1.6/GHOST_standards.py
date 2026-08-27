@@ -24017,6 +24017,24 @@ def get_standard_metadata(parameter_details):
             "identifiers": {"WIGOS_name": ""},
             "description": "Proximity to the coastline provided by the NASA Goddard Space Flight Center (GSFC) Ocean Color Group, in kilometres, produced using the Generic Mapping Tools package. Native resolution of 0.01 x 0.01 degrees. Negative distances represent locations over land (including land-locked bodies of water), while positive distances represent locations over the ocean. There is an uncertainty of up to 1 km in the computed distance at any given point.",
         },
+        # REPRESENTATIVITIES
+    'envrep_20260826-165428': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'specrep_20260826-165428': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'totrep_20260826-165428': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'envrep_20260826-165204': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'specrep_20260826-165204': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'totrep_20260826-165204': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'envrep_20260826-164857': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'specrep_20260826-164857': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'totrep_20260826-164857': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'envrep_20260826-155703': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'specrep_20260826-155703': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'totalrep_20260826-155703': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'envrep_20260824-999999': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'specrep_20260824-999999': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+    'totalrep_20260824-999999': {'value': [],'standard_name': '','long_name': '','units': '','units_quantity': '','data_type': np.float32,'string_format': 'lower_short','metadata_type': 'GLOBALLY GRIDDED CLASSIFICATIONS','identifiers': {'WIGOS_name': ''},'description': ''},
+
+        
         # MEASUREMENT INFORMATION
         "primary_sampling_type": {
             "value": [],
