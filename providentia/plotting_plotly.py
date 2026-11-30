@@ -625,6 +625,7 @@ class PlottingPlotly(Plotting):
                     y=ts_valid.values,
                     mode="markers",
                     name=data_label,
+                    marker_size=plot_characteristics["marker_size"],
                     # model colours are RGB tuples (0-1), which plotly does not accept
                     marker_color=to_hex(self.read_instance.plotting_params[data_label]["colour"]),
                 )
@@ -798,11 +799,21 @@ class PlottingPlotly(Plotting):
         # room that the title needs is kept, so that the table takes more of the figure
         fig.update_layout(margin=plot_characteristics["margin"])
 
-        # plotly gives every column the same width: each one takes the share of the longest
-        # text in it, header included, so that the labels of the first column fit
-        column_widths = [
+        # plotly sets column widths as shares of the table, which it stretches across the
+        # figure: the columns with labels (networkspecies, subsections, data labels), the ones
+        # without a header, take the share of their longest text and a little padding, and the
+        # columns of statistics all take the same share, that of the longest of them, so the
+        # labels take no more room than they need
+        text_lengths = [
             max(len(str(text)) for text in [label, *column])
             for label, column in zip(col_labels, columns)
+        ]
+        stats_width = max(
+            (length for length, label in zip(text_lengths, col_labels) if label), default=0
+        )
+        column_widths = [
+            stats_width if label else length + plot_characteristics["label_padding"]
+            for length, label in zip(text_lengths, col_labels)
         ]
 
         fig.add_trace(
@@ -814,6 +825,8 @@ class PlottingPlotly(Plotting):
                     line_color="black",
                     font_size=plot_characteristics["fontsize"],
                     align="center",
+                    # the same height for the header and the rows, which plotly makes taller
+                    height=plot_characteristics["row_height"],
                 ),
                 cells=dict(
                     values=columns,
@@ -821,6 +834,8 @@ class PlottingPlotly(Plotting):
                     line_color="black",
                     font_size=plot_characteristics["fontsize"],
                     align="center",
+                    # the same height for the header and the rows, which plotly makes taller
+                    height=plot_characteristics["row_height"],
                 ),
             )
         )

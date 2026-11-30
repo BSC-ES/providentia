@@ -1226,12 +1226,16 @@ class Providentia:
             # class was initialised, so the current value is kept (it cannot change per
             # subsection, see fixed_section_vars in init.yaml)
             orig_temporal_colocation = copy.deepcopy(self.temporal_colocation)
+            # with only the current subsection, and the data in its initial state, filtering
+            # again would give the same data, so the statistics are calculated from it
+            refilter = (self.subsections != [self.subsection]) or (not is_initial)
             for ss in self.subsections:
-                kwargs["subsection"] = ss
-                self.set_config(**kwargs)
-                self.temporal_colocation = orig_temporal_colocation
-                # filter data
-                self.reset(initialise=True)
+                if refilter:
+                    kwargs["subsection"] = ss
+                    self.set_config(**kwargs)
+                    self.temporal_colocation = orig_temporal_colocation
+                    # filter data
+                    self.reset(initialise=True)
                 for ns in networkspecies:
                     for dl in relevant_data_labels:
                         stats_per_data_label = []
@@ -1313,13 +1317,14 @@ class Providentia:
             )
 
             # re-filter for original subsection
-            kwargs["subsection"] = orig_ss
-            self.set_config(**kwargs)
-            self.temporal_colocation = orig_temporal_colocation
-            if is_initial:
-                self.reset(initialise=True)
-            else:
-                self.reset()
+            if refilter:
+                kwargs["subsection"] = orig_ss
+                self.set_config(**kwargs)
+                self.temporal_colocation = orig_temporal_colocation
+                if is_initial:
+                    self.reset(initialise=True)
+                else:
+                    self.reset()
 
         # make heatmap / table plot
         elif base_plot_type in ["heatmap", "table"]:
@@ -1345,12 +1350,16 @@ class Providentia:
             # class was initialised, so the current value is kept (it cannot change per
             # subsection, see fixed_section_vars in init.yaml)
             orig_temporal_colocation = copy.deepcopy(self.temporal_colocation)
+            # with only the current subsection, and the data in its initial state, filtering
+            # again would give the same data, so the statistics are calculated from it
+            refilter = (self.subsections != [self.subsection]) or (not is_initial)
             for ss in self.subsections:
-                kwargs["subsection"] = ss
-                self.set_config(**kwargs)
-                self.temporal_colocation = orig_temporal_colocation
-                # filter data
-                self.reset(initialise=True)
+                if refilter:
+                    kwargs["subsection"] = ss
+                    self.set_config(**kwargs)
+                    self.temporal_colocation = orig_temporal_colocation
+                    # filter data
+                    self.reset(initialise=True)
                 for ns in networkspecies:
                     stat_per_data_labels = []
                     for dl in relevant_data_labels:
@@ -1408,13 +1417,14 @@ class Providentia:
             )
 
             # re-filter for original subsection
-            kwargs["subsection"] = orig_ss
-            self.set_config(**kwargs)
-            self.temporal_colocation = orig_temporal_colocation
-            if is_initial:
-                self.reset(initialise=True)
-            else:
-                self.reset()
+            if refilter:
+                kwargs["subsection"] = orig_ss
+                self.set_config(**kwargs)
+                self.temporal_colocation = orig_temporal_colocation
+                if is_initial:
+                    self.reset(initialise=True)
+                else:
+                    self.reset()
 
         # make timeseries plot
         elif base_plot_type == "timeseries":

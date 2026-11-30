@@ -746,6 +746,7 @@
             },
           "plotly":
             {
+              "marker_size": 3,
               "axis_title": { "fontsize": 12 },
               "xlabel": { "fontsize": 12 },
               "ylabel": { "fontsize": 12 },
@@ -2047,6 +2048,8 @@
             {
               "axis_title": { "fontsize": 12 },
               "fontsize": 12,
+              "row_height": 24,
+              "label_padding": 2,
               "margin": { "l": 10, "r": 10, "b": 10, "t": 30 },
             },
         },
@@ -2201,6 +2204,8 @@
             {
               "axis_title": { "fontsize": 12 },
               "fontsize": 12,
+              "row_height": 24,
+              "label_padding": 2,
               "margin": { "l": 10, "r": 10, "b": 10, "t": 30 },
             },
         },
