@@ -200,6 +200,14 @@ provi.filter_station(station)
 
 where `station` corresponds to the `station_reference` of one station of interest or can be a list of multiple stations given their `station_reference` values. This will then subsequently mean the data in memory is filtered for the relevant station or stations.
 
+To select stations without filtering, as clicking them on the map of the dashboard:
+
+```
+provi.select_stations([0, 4])
+```
+
+where the list holds the indices of the stations among the stations read (the order of `station_references`). Every plot and statistic except the map then uses only them, also after filtering, until the data is read again or `provi.select_stations()` selects every station again.
+
 ### Library: Temporal colocation
 
 Temporal colocation can be activated or deactivated after the data has been read, as with the Temporal checkbox of the dashboard, through the following method:
