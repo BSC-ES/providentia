@@ -541,7 +541,9 @@
           "plotly":
             {
               "raster_shape": [500, 800],
-              "marker_size": 7,
+              "marker_zero_stations_selected": { "size": 7, "opacity": 1.0 },
+              "marker_selected": { "size": 10, "opacity": 1.0 },
+              "marker_unselected": { "size": 7, "opacity": 0.4 },
               "land_tolerance": 1000,
               "colourbar_height": 52,
               "axis_title": { "fontsize": 12 },

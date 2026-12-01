@@ -450,6 +450,21 @@ class PlottingPlotly(Plotting):
                     "color": stations_over_grid.get("edgecolor", "black"),
                     "width": 2 * stations_over_grid.get("linewidth", 0.4),
                 }
+
+            # styles of the stations as in Providentia dashboard: every station the same when
+            # none is selected, otherwise the selected ones larger and the others faded
+            shown_station_inds = active_map_valid_station_inds[shown]
+            zero_selected = plot_characteristics["marker_zero_stations_selected"]
+            sizes = np.full(len(shown_station_inds), zero_selected["size"], dtype=np.float64)
+            opacities = np.full(len(shown_station_inds), zero_selected["opacity"], dtype=np.float64)
+            if hasattr(self.read_instance, "relative_selected_station_inds"):
+                selected = np.isin(
+                    shown_station_inds, self.read_instance.relative_selected_station_inds
+                )
+                for style, points in [("marker_selected", selected), ("marker_unselected", ~selected)]:
+                    sizes[points] = plot_characteristics[style]["size"]
+                    opacities[points] = plot_characteristics[style]["opacity"]
+
             fig.add_trace(
                 go.Scattergl(
                     x=stations[shown, 0],
@@ -458,11 +473,15 @@ class PlottingPlotly(Plotting):
                     marker={
                         "color": np.asarray(z_statistic, dtype=np.float64)[shown],
                         "coloraxis": "coloraxis",
-                        "size": plot_characteristics["marker_size"],
+                        "size": sizes,
+                        "opacity": opacities,
                         "line": marker_line,
                     },
                     hovertext=hover_texts,
                     hoverinfo="text",
+                    # index of each station among the stations read, as select_stations takes
+                    # it, so that a click on the map knows the station
+                    customdata=shown_station_inds,
                 )
             )
             extent_points.append(stations[shown])

@@ -1513,7 +1513,11 @@ class Providentia:
             else:
                 station_labela = ""
 
-        if station_labela != "":
+        # the selected stations if any (see select_stations), as the plots use them, otherwise
+        # the valid stations of the labels
+        if hasattr(self, "relative_selected_station_inds"):
+            station_inds = self.relative_selected_station_inds
+        elif station_labela != "":
             labela_station_inds = inds_array[networkspeci][station_labela]
             if labelb == "":
                 station_inds = copy.deepcopy(labela_station_inds)
