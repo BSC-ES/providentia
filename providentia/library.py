@@ -188,6 +188,10 @@ class Providentia:
 
         self.logger.info("Reading data")
 
+        # the selected stations are indices of the stations read before
+        if hasattr(self, "relative_selected_station_inds"):
+            del self.relative_selected_station_inds
+
         # read data
         self.datareader.read_setup(["reset"])
 
@@ -224,12 +228,7 @@ class Providentia:
             Upper bound to retain data.
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         # variable to know if to filter or not
@@ -403,12 +402,7 @@ class Providentia:
             Station reference
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         if type(station) is str:
@@ -422,6 +416,45 @@ class Providentia:
         # filter for station/s
         self.apply_filter()
 
+    def select_stations(self, stations=None):
+        """
+        Select stations without filtering, as clicking them on the map of the dashboard:
+        the plots and statistics, except the map, use only them, also after filtering,
+        until a new read or until select_stations is called with no stations, which
+        selects every station again.
+
+        Parameters
+        ----------
+        stations : list of int, optional
+            Indices of the stations among the stations read (the order of
+            station_references), by default None (every station)
+        """
+
+        if not self.have_valid_state(data=True):
+            return
+
+        if stations is None:
+            if hasattr(self, "relative_selected_station_inds"):
+                del self.relative_selected_station_inds
+        else:
+            stations = np.unique(np.asarray(stations, dtype=np.int32))
+            n_stations = min(
+                len(self.station_references[networkspeci])
+                for networkspeci in self.networkspecies
+            )
+            if (len(stations) == 0) or (stations[0] < 0) or (stations[-1] >= n_stations):
+                show_message(
+                    self,
+                    "Stations to select must be indices of the stations read, "
+                    "from 0 to {}.".format(n_stations - 1),
+                )
+                return
+            self.relative_selected_station_inds = stations
+
+        get_selected_station_data(
+            read_instance=self, canvas_instance=self, networkspecies=self.networkspecies
+        )
+
     def reset(self, initialise=False):
         """
         Wrapper method to reset filter data.
@@ -432,12 +465,7 @@ class Providentia:
             Indicates whether to reset data to initial state when class was initialised
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         if initialise:
@@ -501,7 +529,7 @@ class Providentia:
             Whether observations and models are temporally colocated
         """
 
-        if (not self.have_valid_config()) or (not self.loaded_data()):
+        if not self.have_valid_state(data=True):
             return
 
         self.temporal_colocation = temporal_colocation
@@ -646,12 +674,7 @@ class Providentia:
             Returns the figure object if `return_plot` is True. Otherwise, displays the plot or saves it to file.
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         # close any previously open figures
@@ -1820,12 +1843,7 @@ class Providentia:
             Calculated statistic values.
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         # if no specific labels defined then take first data label and give warning
@@ -2111,9 +2129,7 @@ class Providentia:
             conf = copy.deepcopy(config)
         # otherwise take it to be file previously loaded
         else:
-            # check have valid conf
-            valid_config = self.have_valid_config()
-            if not valid_config:
+            if not self.have_valid_state(data=False):
                 msg = "No valid configuration was passed"
                 show_message(self, msg)
                 return
@@ -2150,9 +2166,7 @@ class Providentia:
             (e.g. {"cams61_monarch_ph2-eu-000": {"interpolated": True, "gridded": False}}).
         """
 
-        # check have valid conf
-        valid_config = self.have_valid_config()
-        if not valid_config:
+        if not self.have_valid_state(data=False):
             return {}
 
         # update available models for selected fields
@@ -2202,12 +2216,7 @@ class Providentia:
             File format, defaults to 'nc'.
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         # set fname if not provided
@@ -2248,12 +2257,7 @@ class Providentia:
             Data returned in the requested format.
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         # for non-ghost, update networkspecies name
@@ -2310,12 +2314,7 @@ class Providentia:
             variable is undefined or not available.
         """
 
-        # check have valid conf and have loaded data
-        valid_config = self.have_valid_config()
-        if not valid_config:
-            return
-        loaded_data = self.loaded_data()
-        if not loaded_data:
+        if not self.have_valid_state(data=True):
             return
 
         # if variable is undefined then print warning
@@ -2345,9 +2344,7 @@ class Providentia:
         and mark data as initialized.
         """
 
-        # check have valid conf
-        valid_config = self.have_valid_config()
-        if not valid_config:
+        if not self.have_valid_state(data=False):
             return
 
         # update filetrees
@@ -2398,33 +2395,20 @@ class Providentia:
         # set variable to know if data is in intial state or not
         self.initialised = True
 
-    def loaded_data(self):
+    def have_valid_state(self, data):
         """
-        Helper method for determining if data has been read
+        Helper method for determining if a valid .conf file has been read and, with data,
+        if data has been loaded, logging an error otherwise.
+
+        Parameters
+        ----------
+        data : bool
+            Whether data must have been loaded too
 
         Returns
         -------
         bool
-            True if data has been loaded, False otherwise.
-        """
-
-        if not hasattr(self, "data_in_memory"):
-            if self.warning_to_load:
-                self.logger.error(
-                    "Error: Data has not been loaded. Use the load() method"
-                )
-            return False
-        else:
-            return True
-
-    def have_valid_config(self):
-        """
-        Helper method for determining if a valid .conf file has been read
-
-        Returns
-        -------
-        bool
-            True if a valid configuration file has been read, False otherwise.
+            True if the state is valid, False otherwise.
         """
 
         if not self.valid_config:
@@ -2432,8 +2416,13 @@ class Providentia:
                 "Error: A valid configuration file has not been read. Please reinitialise your Providentia object with a valid file: prv.Providentia('filename.conf')"
             )
             return False
-        else:
-            return True
+        if data and (not hasattr(self, "data_in_memory")):
+            if self.warning_to_load:
+                self.logger.error(
+                    "Error: Data has not been loaded. Use the load() method"
+                )
+            return False
+        return True
 
     def download(self, **kwargs):
         """
@@ -2445,9 +2434,7 @@ class Providentia:
             Optional command-line arguments that override default configuration values.
         """
 
-        # check have valid conf
-        valid_config = self.have_valid_config()
-        if not valid_config:
+        if not self.have_valid_state(data=False):
             return
 
         from .download import main
@@ -2484,9 +2471,7 @@ class Providentia:
             Optional command-line arguments that override default configuration values.
         """
 
-        # check have valid conf
-        valid_config = self.have_valid_config()
-        if not valid_config:
+        if not self.have_valid_state(data=False):
             return
 
         from .interpolation import experiment_interpolation_submission as interpolation
@@ -2530,9 +2515,7 @@ class Providentia:
             Optional command-line arguments that override default configuration values.
         """
 
-        # check have valid conf
-        valid_config = self.have_valid_config()
-        if not valid_config:
+        if not self.have_valid_state(data=False):
             return
 
         from .report import main

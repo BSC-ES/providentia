@@ -23,7 +23,10 @@ def read_data(inst, path):
     # read expected output
     expected_output = np.load(path, allow_pickle=True)
 
-    assert np.allclose(generated_output, expected_output, equal_nan=True)
+    # same tolerances as np.allclose, with a message saying which values differ
+    np.testing.assert_allclose(
+        generated_output, expected_output, rtol=1e-05, atol=1e-08, equal_nan=True
+    )
 
     assert generated_output.size != 0
 
@@ -102,7 +105,9 @@ def save_data(inst, format, fname, network_type, statistic_mode):
             b = generated_data[key]
             # Test only numeric arrays
             if np.issubdtype(a.dtype, np.number) and np.issubdtype(b.dtype, np.number):
-                assert np.allclose(a, b, equal_nan=True)
+                np.testing.assert_allclose(
+                    a, b, rtol=1e-05, atol=1e-08, equal_nan=True, err_msg=key
+                )
 
     elif format == "nc":
         expected_data = xr.open_dataset(f"{expected_path}.nc")
