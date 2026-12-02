@@ -2,7 +2,7 @@
 
 This mode allows users to spatially interpolate model output against available observational stations, allowing it to be subsequently evaluated in **Providentia**. 
 
-Interpolation consists of spatially interpolating gridded model outputs to observational station locations using a nearest-neighbour approach. Stations without a valid longitude or latitude in the observational file are skipped, and listed in the interpolation log.
+Interpolation consists of spatially interpolating gridded model outputs to observational station locations, weighting the nearest model grid cells to each station by the inverse of their distance (4 grid cells by default, set with `interp_n_neighbours`). Stations without a valid longitude or latitude in the observational file are skipped, and listed in the interpolation log.
 
 The Interpolation mode allows to interpolate models against **GHOST** and **non-GHOST** observations.
 
@@ -87,7 +87,7 @@ The statistic for the downsampling of model data to a coarser observational reso
 interp_model_downsampling = mean
 ```
 
-The method for the upsampling of model data to a finer observational resolution can be set via the `interp_model_upsampling` variable. The valid options are: `fill` and `gaps`, with the default being `fill`. `fill` linearly fills between measurements, and `gaps` sets NaN values for times that the model does not have.
+The method for the upsampling of model data to a finer observational resolution can be set via the `interp_model_upsampling` variable. The valid options are: `fill` and `gaps`, with the default being `fill`. `fill` repeats each model value until the next model time step, and `gaps` sets NaN values for the times the model does not have.
 
 ```
 interp_model_upsampling = fill

@@ -22,6 +22,12 @@ Use the following command to get a copy of the repository:
 git clone https://github.com/BSC-ES/providentia.git
 ```
 
+## How it works
+
+Every mode reads the same configuration file, and runs through the command line or in a script or notebook.
+
+![Providentia workflow: from the command line or a script, a configuration file drives three modes, Download, Interpolation and Analysis](docs/source/uploads/workflow.svg)
+
 ## Getting started
 
 For getting started using Providentia, please see our [Read the Docs](https://providentia.readthedocs.io/en/latest/Home.html).

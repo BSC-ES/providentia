@@ -1,5 +1,9 @@
 # Getting started
 
+The diagram shows how Providentia's modes fit together: download the data (if needed), interpolate the model output to the stations, then analyse it in the dashboard, a report or the library.
+
+![Providentia workflow](uploads/workflow.svg)
+
 If you have access to the HPC machines at Barcelona Supercomputing Center (BSC), the first thing you need to decide is whether you want to use Providentia on a supercomputer (MN5 or Nord4) or on your local computer.
 
 We recommend working on local machines to everyone, including the users at BSC, because the interactive features of the dashboard are faster and you do not need to wait in queue to get resources and use the software. The only disadvantage is that the data (models and observations) stored on HPC cannot be accessed directly and need to be downloaded onto your local machine using the [download](Download) mode in advance. If you do not want to download the data and instead you prefer to use an HPC machine for your analysis, we recommend reading the Wiki section [Connection setup](Connection-setup).
