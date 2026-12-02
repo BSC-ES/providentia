@@ -1,0 +1,54 @@
+# ticks of each resolution of the periodic plots, with the short and long name of each
+# tick (days of the week from 0, Monday; months from 1, January), and the label of its axis
+hour:
+  label: "H"
+  xticks:
+    0: { short: "0", long: "0" }
+    1: { short: "1", long: "1" }
+    2: { short: "2", long: "2" }
+    3: { short: "3", long: "3" }
+    4: { short: "4", long: "4" }
+    5: { short: "5", long: "5" }
+    6: { short: "6", long: "6" }
+    7: { short: "7", long: "7" }
+    8: { short: "8", long: "8" }
+    9: { short: "9", long: "9" }
+    10: { short: "10", long: "10" }
+    11: { short: "11", long: "11" }
+    12: { short: "12", long: "12" }
+    13: { short: "13", long: "13" }
+    14: { short: "14", long: "14" }
+    15: { short: "15", long: "15" }
+    16: { short: "16", long: "16" }
+    17: { short: "17", long: "17" }
+    18: { short: "18", long: "18" }
+    19: { short: "19", long: "19" }
+    20: { short: "20", long: "20" }
+    21: { short: "21", long: "21" }
+    22: { short: "22", long: "22" }
+    23: { short: "23", long: "23" }
+dayofweek:
+  label: "DoW"
+  xticks:
+    0: { short: "M", long: "Monday" }
+    1: { short: "T", long: "Tuesday" }
+    2: { short: "W", long: "Wednesday" }
+    3: { short: "T", long: "Thursday" }
+    4: { short: "F", long: "Friday" }
+    5: { short: "S", long: "Saturday" }
+    6: { short: "S", long: "Sunday" }
+month:
+  label: "M"
+  xticks:
+    1: { short: "J", long: "January" }
+    2: { short: "F", long: "February" }
+    3: { short: "M", long: "March" }
+    4: { short: "A", long: "April" }
+    5: { short: "M", long: "May" }
+    6: { short: "J", long: "June" }
+    7: { short: "J", long: "July" }
+    8: { short: "A", long: "August" }
+    9: { short: "S", long: "September" }
+    10: { short: "O", long: "October" }
+    11: { short: "N", long: "November" }
+    12: { short: "D", long: "December" }

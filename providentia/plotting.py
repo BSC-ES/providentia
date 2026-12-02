@@ -52,15 +52,12 @@ from .plot_aux import (
     create_statistical_timeseries,
     get_deterministic_subsample,
     get_multispecies_aliases,
-    get_AERONET_sizedist_bin_radius,
     get_map_marker_size,
     get_taylor_diagram_ghelper_info,
     kde_fft,
     merge_cells,
-    periodic_labels,
-    periodic_xticks,
+    sizedist_bins,
     round_decimal_places,
-    temp_axis_dict,
     get_fairmode_RV_exceendance,
     get_multispecies_conversion_factor,
     convert_multispecies_df_units,
@@ -112,9 +109,24 @@ class Plotting:
         self.canvas_instance.plotcrs = proj_class()
 
         # set miscellaneous vars
-        self.canvas_instance.temporal_axis_mapping_dict = temp_axis_dict()
-        self.canvas_instance.periodic_xticks = periodic_xticks()
-        self.canvas_instance.periodic_labels = periodic_labels()
+        # ticks, names and axis label of each resolution of the periodic plots
+        periodic_axes = yaml.safe_load(
+            open(join(PROVIDENTIA_ROOT, "settings/internal/periodic_axes.yaml"))
+        )
+        self.canvas_instance.periodic_xticks = {
+            resolution: np.array(list(axis["xticks"]), dtype=np.int8)
+            for resolution, axis in periodic_axes.items()
+        }
+        self.canvas_instance.periodic_labels = {
+            resolution: axis["label"] for resolution, axis in periodic_axes.items()
+        }
+        self.canvas_instance.temporal_axis_mapping_dict = {
+            length: {
+                resolution: {tick: names[length] for tick, names in axis["xticks"].items()}
+                for resolution, axis in periodic_axes.items()
+            }
+            for length in ["short", "long"]
+        }
 
     def available_plot_types(self):
         """
@@ -3639,7 +3651,7 @@ class Plotting:
         if np.all([True if "vconcaerobin" in speci else False for speci in species]):
             sizedist = True
             radii_bins = np.array(
-                [get_AERONET_sizedist_bin_radius(speci) for speci in species]
+                [sizedist_bins[speci]["radius"] for speci in species]
             ).astype(np.float32)
             bin_widths = np.diff(np.log(radii_bins))
             bin_widths = np.append(bin_widths, bin_widths[-1])

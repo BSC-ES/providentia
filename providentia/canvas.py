@@ -57,6 +57,7 @@ from .fields_menus import update_metadata_fields
 from .filter import DataFilter
 from .plotting_matplotlib import PlottingMatplotlib
 from .plot_aux import (
+    map_markers,
     get_map_extent,
     get_map_marker_size,
     download_plot_data_to_csv,
@@ -100,23 +101,6 @@ PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 settings_dict = yaml.safe_load(
     open(join(PROVIDENTIA_ROOT, "settings/internal/canvas_menus.yaml"))
 )
-
-# tuning constants for automatic map marker opacity - see
-# Canvas.apply_automatic_marker_style(). Size comes from the shared
-# get_map_marker_size() in plot_aux.py, so it matches report and library.
-MAP_AUTO_SIZING_MIN_OPACITY = 0.4
-MAP_AUTO_SIZING_MAX_OPACITY = 1.0
-# zoom ratio (current view's linear scale vs the projection's full global
-# extent) at which marker size/opacity reach their maximum - beyond this,
-# they're clamped rather than continuing to grow
-MAP_AUTO_SIZING_REFERENCE_ZOOM = 15.0
-# selected stations render this much bigger than unselected ones - large,
-# deliberately, since size/opacity alone (no edge/outline) now carry the
-# whole "selected vs unselected" distinction
-MAP_AUTO_SIZING_SELECTED_SIZE_BOOST = 2.9
-# once there's an active selection, unselected stations dim to this
-# fraction of their normal opacity, so the selection reads clearly
-MAP_AUTO_SIZING_UNSELECTED_OPACITY_DIM = 0.28
 
 
 def restores_settings_guard(method):
@@ -3568,7 +3552,7 @@ class Canvas(FigureCanvas):
             # sqrt: area shrinks with the *square* of linear zoom, and
             # marker size/opacity should track linear zoom, not area
             zoom_factor = math.sqrt(global_area / current_area)
-        zoom_factor = np.clip(zoom_factor, 1.0, MAP_AUTO_SIZING_REFERENCE_ZOOM)
+        zoom_factor = np.clip(zoom_factor, 1.0, map_markers["map_auto_sizing_reference_zoom"])
 
         # size from the density of the stations currently in view, shared with
         # report and library (get_map_marker_size()), so the same map reads the
@@ -3588,19 +3572,19 @@ class Canvas(FigureCanvas):
         # opacity still tracks the zoom ratio directly, scaled between the
         # fully-zoomed-out and fully-zoomed-in references - dashboard only,
         # where panning and zooming makes overplotting come and go
-        zoom_progress = (zoom_factor - 1.0) / (MAP_AUTO_SIZING_REFERENCE_ZOOM - 1.0)
-        unsel_opacity = MAP_AUTO_SIZING_MIN_OPACITY + (
-            MAP_AUTO_SIZING_MAX_OPACITY - MAP_AUTO_SIZING_MIN_OPACITY
+        zoom_progress = (zoom_factor - 1.0) / (map_markers["map_auto_sizing_reference_zoom"] - 1.0)
+        unsel_opacity = map_markers["map_auto_sizing_min_opacity"] + (
+            map_markers["map_auto_sizing_max_opacity"] - map_markers["map_auto_sizing_min_opacity"]
         ) * zoom_progress
 
         selected = getattr(
             self, "absolute_selected_station_inds", np.array([], dtype=np.int32)
         )
         any_selected = len(selected) > 0
-        sel_size = unsel_size * MAP_AUTO_SIZING_SELECTED_SIZE_BOOST
+        sel_size = unsel_size * map_markers["map_auto_sizing_selected_size_boost"]
         sel_opacity = unsel_opacity
         if any_selected:
-            unsel_opacity = unsel_opacity * MAP_AUTO_SIZING_UNSELECTED_OPACITY_DIM
+            unsel_opacity = unsel_opacity * map_markers["map_auto_sizing_unselected_opacity_dim"]
 
         # keep the underlying config in sync too - read by anything resolving
         # marker style from it directly, and by the manual sliders if

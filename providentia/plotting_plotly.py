@@ -8,7 +8,11 @@ from scipy.spatial import cKDTree
 import yaml
 
 from providentia.auxiliar import PROVIDENTIA_ROOT, join, get_map_colours
-from .plot_aux import get_land_polygon_resolution
+from .plot_aux import (
+    map_markers,
+    get_land_polygon_resolution,
+    get_panel_marker_size,
+)
 from .plot_options_plotly import format_plot_options
 from .plotting import Plotting
 from .statistics import generate_colourbar_detail
@@ -48,15 +52,20 @@ class PlottingPlotly(Plotting):
         Parameters
         ----------
         plot_type : str
-            Plot type, with its options (not used, plotly figures are all created the same).
+            Plot type, with its options, whose figsize is the size of a figure not given one
+            (plotly figures are otherwise all created the same).
         base_plot_type : str
             Plot type without options (not used).
         networkspeci : str
             Current networkspeci (not used).
         width : float, optional
-            Not used, the figure takes the size of where it is shown.
+            Width in pixels of where the figure is shown, which only sizes the stations of the
+            map, by default the first value of the plot's figsize in the plotly block of
+            plot_characteristics.yaml (the figure takes the size of where it is shown).
         height : float, optional
-            Not used, the figure takes the size of where it is shown.
+            Height in pixels of where the figure is shown, which only sizes the stations of the
+            map, by default the second value of the plot's figsize in the plotly block of
+            plot_characteristics.yaml.
         legend : bool, optional
             Indicates if the legend is shown, by default True.
 
@@ -72,6 +81,14 @@ class PlottingPlotly(Plotting):
 
         # plotly draws its own legend from the trace names, unless told not to
         fig = go.Figure(layout={"showlegend": legend})
+
+        # size in pixels of where the figure is shown, which sizes the stations of the map; a
+        # size not given is the plot's figsize in plot_characteristics.yaml
+        default_width, default_height = self.canvas_instance.plot_characteristics[plot_type]["figsize"]
+        self.figure_size = (
+            width if width is not None else default_width,
+            height if height is not None else default_height,
+        )
 
         return fig, None, None
 
@@ -454,16 +471,34 @@ class PlottingPlotly(Plotting):
             # styles of the stations as in Providentia dashboard: every station the same when
             # none is selected, otherwise the selected ones larger and the others faded
             shown_station_inds = active_map_valid_station_inds[shown]
-            zero_selected = plot_characteristics["marker_zero_stations_selected"]
-            sizes = np.full(len(shown_station_inds), zero_selected["size"], dtype=np.float64)
-            opacities = np.full(len(shown_station_inds), zero_selected["opacity"], dtype=np.float64)
-            if hasattr(self.read_instance, "relative_selected_station_inds"):
+            has_selection = hasattr(self.read_instance, "relative_selected_station_inds")
+            selected = np.zeros(len(shown_station_inds), dtype=bool)
+            if has_selection:
                 selected = np.isin(
                     shown_station_inds, self.read_instance.relative_selected_station_inds
                 )
-                for style, points in [("marker_selected", selected), ("marker_unselected", ~selected)]:
-                    sizes[points] = plot_characteristics[style]["size"]
-                    opacities[points] = plot_characteristics[style]["opacity"]
+            if plot_characteristics.get("marker_automatic", False):
+                sizes, opacities = self.get_automatic_marker_styles(
+                    plot_characteristics,
+                    projection,
+                    np.concatenate(extent_points + [stations[shown]]),
+                    stations[shown],
+                    has_selection,
+                    selected,
+                )
+            else:
+                zero_selected = plot_characteristics["marker_zero_stations_selected"]
+                sizes = np.full(len(shown_station_inds), zero_selected["size"], dtype=np.float64)
+                opacities = np.full(
+                    len(shown_station_inds), zero_selected["opacity"], dtype=np.float64
+                )
+                if has_selection:
+                    for style, points in [
+                        ("marker_selected", selected),
+                        ("marker_unselected", ~selected),
+                    ]:
+                        sizes[points] = plot_characteristics[style]["size"]
+                        opacities[points] = plot_characteristics[style]["opacity"]
 
             fig.add_trace(
                 go.Scattergl(
@@ -559,6 +594,82 @@ class PlottingPlotly(Plotting):
                 },
             }
         fig.update_layout(**layout)
+
+
+    def get_automatic_marker_styles(
+        self, plot_characteristics, projection, extent_points, stations, has_selection, selected
+    ):
+        """
+        Size and opacity of each station of the map, as the automatic sizing of Providentia
+        dashboard: the size from how densely the stations are packed into the map, the opacity
+        from how much of the world it shows, the selected stations larger and, when there is a
+        selection, the others fainter. The map is looked at as it is first shown, as the
+        figure is not made again when it is zoomed.
+
+        Parameters
+        ----------
+        plot_characteristics : dict
+            Plot characteristics of the map.
+        projection : cartopy.crs.Projection
+            Projection of the map.
+        extent_points : np.ndarray
+            Points of everything drawn on the map (stations and grid cells), in projected
+            coordinates, which set the range of its axes.
+        stations : np.ndarray
+            Stations shown, in projected coordinates.
+        has_selection : bool
+            Whether stations are selected.
+        selected : np.ndarray
+            Whether each station shown is selected.
+
+        Returns
+        -------
+        sizes : np.ndarray
+            Diameter of each station, in pixels.
+        opacities : np.ndarray
+            Opacity of each station.
+        """
+
+        # panel of the map: the figure without its margins, the colourbar under it included
+        width, height = self.figure_size
+        margin = plot_characteristics["margin"]
+        panel_width = max(width - margin.get("l", 0) - margin.get("r", 0), 1)
+        panel_height = max(height - margin.get("t", 0) - plot_characteristics["colourbar_height"], 1)
+
+        # range of the axes as the layout sets it, the data with a margin of 5% on each side,
+        # which plotly widens along one axis to fill the panel, as both have the same scale
+        low, high = extent_points.min(axis=0), extent_points.max(axis=0)
+        span = np.maximum((high - low) * 1.1, 1.0)
+        scale = min(panel_width / span[0], panel_height / span[1])
+        centre = (low + high) / 2
+        half_view = np.array([panel_width, panel_height]) / scale / 2
+        view_x = (centre[0] - half_view[0], centre[0] + half_view[0])
+        view_y = (centre[1] - half_view[1], centre[1] + half_view[1])
+
+        # plotly's pixels are CSS pixels, 96 to the inch, and the size is in points squared
+        size = get_panel_marker_size(
+            stations[:, 0], stations[:, 1], view_x, view_y, panel_width, panel_height, 96
+        )
+
+        # how far the map is zoomed in from the whole world of the projection
+        world_area = np.ptp(projection.x_limits) * np.ptp(projection.y_limits)
+        view_area = 4 * half_view[0] * half_view[1]
+        zoom_factor = np.clip(
+            np.sqrt(world_area / view_area), 1.0, map_markers["map_auto_sizing_reference_zoom"]
+        )
+        opacity = map_markers["map_auto_sizing_min_opacity"] + (
+            map_markers["map_auto_sizing_max_opacity"] - map_markers["map_auto_sizing_min_opacity"]
+        ) * (zoom_factor - 1.0) / (map_markers["map_auto_sizing_reference_zoom"] - 1.0)
+
+        # a diameter in pixels from an area in points squared
+        sizes = np.full(len(stations), np.sqrt(size) * 96 / 72)
+        opacities = np.full(len(stations), opacity)
+        if has_selection:
+            selected_size = size * map_markers["map_auto_sizing_selected_size_boost"]
+            sizes[selected] = np.sqrt(selected_size) * 96 / 72
+            opacities[~selected] = opacity * map_markers["map_auto_sizing_unselected_opacity_dim"]
+
+        return sizes, opacities
 
     def add_bias_line(self, fig, bias_line, y):
         """

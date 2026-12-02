@@ -66,6 +66,11 @@ provi = prv.Providentia('interactive_template.conf', engine='plotly')
 
 At the moment only the timeseries, the map, the table, the statsummary and the distribution can be drawn with plotly, and the plotly figures do not apply the plot options yet (e.g. `annotate`, `threshold`), apart from `bias`, `hidedata`, `logx` and `logy`. In the plotly table, a networkspecies or subsection repeated in the rows below is left blank instead of merged.
 
+A plotly figure takes the size of where it is shown. For the map, pass that size in pixels with `width` and `height`, so that its stations are sized for it (see "Map point sizing" in the plot customisation); without them the map is sized for the `figsize` of its `plotly` block in `settings/plot_characteristics.yaml`, 700 by 450 (plotly's own default), and a size given alone keeps the other from `figsize`:
+```
+provi.plot('map-Mean', width=900, height=500)
+```
+
 The configuration will become part of the object, therefere you can call the modes as explained below. You can pass any arguments you wish when calling each function to override what is set in the loaded configuration file. 
 
 When using Providentia inside a Python script, instead of through the terminal or in a Jupyter notebook, we need to call its functions with the main guard:

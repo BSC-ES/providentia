@@ -653,9 +653,15 @@ class Providentia:
         format : dict, optional
             Format to overwrite the plot characteristics, defaults to None.
         width : int or float, optional
-            Figure width, defaults to None.
+            Figure width, in inches with matplotlib; with plotly, the width in pixels of where
+            the figure is shown, which only sizes the stations of the map (if not given, the plot's
+            figsize in the plotly block of plot_characteristics.yaml, 700),
+            defaults to None.
         height : int or float, optional
-            Figure height, defaults to None.
+            Figure height, in inches with matplotlib; with plotly, the height in pixels of where
+            the figure is shown, which only sizes the stations of the map (if not given, the plot's
+            figsize in the plotly block of plot_characteristics.yaml, 450),
+            defaults to None.
         networkspeci : str, optional
             Selected networkspeci for non-multispecies plots
         save_data : str, optional
