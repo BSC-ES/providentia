@@ -52,7 +52,7 @@ from .plot_aux import (
     create_statistical_timeseries,
     get_deterministic_subsample,
     get_multispecies_aliases,
-    get_map_marker_size,
+    calculate_map_marker_size,
     get_taylor_diagram_ghelper_info,
     kde_fft,
     merge_cells,
@@ -62,6 +62,7 @@ from .plot_aux import (
     get_multispecies_conversion_factor,
     convert_multispecies_df_units,
 )
+from .plot_aux_matplotlib import get_map_view
 from . import plot_formatting
 from .plot_formatting import set_axis_title
 
@@ -5397,7 +5398,7 @@ class Plotting:
         active_map_valid_station_inds : numpy array, optional
             Valid map indices to plot.
         map_extent : array-like, shape (4,), optional
-            Extent the map will be shown at, passed to get_map_marker_size().
+            Extent the map will be shown at, passed to get_map_view().
         """
 
         if base_plot_type in ["timeseries", "scatter"]:
@@ -5419,14 +5420,13 @@ class Plotting:
                 # calculate marker size considering the density of the points
                 # currently in view - shared with the dashboard's automatic
                 # sizing, so the same map reads the same way in every mode
-                plot_characteristics["plot"]["stations"]["s"] = get_map_marker_size(
+                coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = get_map_view(
                     relevant_axis,
                     self.canvas_instance.datacrs,
-                    self.read_instance.station_longitudes[networkspeci][
-                        active_map_valid_station_inds
-                    ],
-                    self.read_instance.station_latitudes[networkspeci][
-                        active_map_valid_station_inds
-                    ],
+                    self.read_instance.station_longitudes[networkspeci][active_map_valid_station_inds],
+                    self.read_instance.station_latitudes[networkspeci][active_map_valid_station_inds],
                     map_extent=map_extent,
+                )
+                plot_characteristics["plot"]["stations"]["s"] = calculate_map_marker_size(
+                    coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi
                 )

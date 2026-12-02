@@ -794,78 +794,22 @@ def get_taylor_diagram_ghelper(reference_stddev, plot_characteristics, extend=Fa
     return ghelper
 
 
-def get_map_marker_size(ax, datacrs, longitudes, latitudes, map_extent=None):
+def calculate_map_marker_size(coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi):
     """
     Get the marker size for a map, from how densely the stations being shown
-    are packed into the axis. Shared by every mode, so the same map reads the
-    same way in the dashboard, a report and the library.
+    are packed into its panel. Shared by every mode, so the same map reads the
+    same way in the dashboard, a report and the library, with matplotlib or
+    plotly.
 
     Counting only the stations on show is what makes this respond to zoom:
-    zooming in leaves fewer of them on the same axis, so the markers grow,
-    without needing a separate zoom term. Panel size is carried by the axis
+    zooming in leaves fewer of them on the same panel, so the markers grow,
+    without needing a separate zoom term. Panel size is carried by the panel
     area, so the report's small 2x2 panels and the library's full-width figure
     each get a size suited to them.
 
-    Parameters
-    ----------
-    ax : matplotlib.axes.Axes
-        Map axis the stations are plotted on
-    datacrs : cartopy.crs.CRS
-        CRS the station coordinates are given in
-    longitudes : numpy array
-        Station longitudes
-    latitudes : numpy array
-        Station latitudes
-    map_extent : array-like, shape (4,), optional
-        Extent the map will be shown at, as [lon_min, lon_max, lat_min,
-        lat_max]. Given by report and library, which size the markers before
-        the extent has been applied to the axis, so the axis cannot be asked.
-        The dashboard leaves this as None and is counted against the axis's
-        own current view, which is always live there.
-
-    Returns
-    -------
-    float
-        Marker size, in points squared
-    """
-
-    longitudes = np.asarray(longitudes)
-    latitudes = np.asarray(latitudes)
-
-    if map_extent is not None and len(map_extent) == 4:
-        # count against the extent the map will be shown at, in lon/lat, which
-        # is how map_extent is given
-        lon_min, lon_max, lat_min, lat_max = map_extent
-        coords_x, coords_y = longitudes, latitudes
-        view_x = (min(lon_min, lon_max), max(lon_min, lon_max))
-        view_y = (min(lat_min, lat_max), max(lat_min, lat_max))
-    elif longitudes.size > 0:
-        # count against the axis's current view, in the axis's own projected
-        # coordinates rather than lon/lat, so this holds for every projection
-        projected = ax.projection.transform_points(datacrs, longitudes, latitudes)
-        coords_x, coords_y = projected[:, 0], projected[:, 1]
-        xlim, ylim = ax.get_xlim(), ax.get_ylim()
-        view_x = (min(xlim), max(xlim))
-        view_y = (min(ylim), max(ylim))
-    else:
-        coords_x, coords_y, view_x, view_y = longitudes, latitudes, None, None
-
-    return get_panel_marker_size(
-        coords_x,
-        coords_y,
-        view_x,
-        view_y,
-        ax.bbox.width,
-        ax.bbox.height,
-        ax.figure.dpi,
-    )
-
-
-def get_panel_marker_size(coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi):
-    """
-    Get the marker size for the stations of a map, from how densely those in
-    view are packed into its panel: the sizing of get_map_marker_size(), for
-    maps that have no matplotlib axis to ask (the plotly map).
+    A matplotlib map takes its arguments from its axis with
+    get_map_view() (plot_aux_matplotlib.py); the plotly map works them
+    out from its figure.
 
     Parameters
     ----------
@@ -964,7 +908,6 @@ def get_panel_marker_size(coords_x, coords_y, view_x, view_y, panel_width, panel
             max_size,
         )
     )
-
 
 def set_map_extent(canvas_instance, ax, map_extent):
     """

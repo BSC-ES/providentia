@@ -41,3 +41,27 @@ def log_axes(fig, log_ax, undo=False):
         fig.update_xaxes(type=axis_type)
     if log_ax == "logy":
         fig.update_yaxes(type=axis_type)
+
+
+def add_bias_line(fig, bias_line, y):
+    """
+    Draws the horizontal line of a bias plot across the x axis.
+
+    Parameters
+    ----------
+    fig : plotly.graph_objects.Figure
+        Figure to plot on.
+    bias_line : dict
+        Plot characteristics of the bias line, with matplotlib's line styles.
+    y : float
+        Position of the line in the y axis.
+    """
+
+    # the plot characteristics have matplotlib's line styles, which plotly names
+    line_dashes = {"-": "solid", "--": "dash", ":": "dot", "-.": "dashdot"}
+    fig.add_hline(
+        y=y,
+        line_dash=line_dashes[bias_line["linestyle"]],
+        line_color=bias_line["color"],
+        line_width=bias_line["linewidth"],
+    )

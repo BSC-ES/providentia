@@ -1,4 +1,4 @@
-# bounds on the automatic map marker size (see get_map_marker_size()).
+# bounds on the automatic map marker size (see calculate_map_marker_size()).
 #
 # The floor is absolute: below it a point stops being visible at all, and that
 # is just as true on a large figure as a small one. It is the one bound kept
@@ -24,7 +24,7 @@ map_marker_area_fraction: 0.18
 
 # tuning constants for automatic map marker opacity and the size of selected
 # stations - see Canvas.apply_automatic_marker_style() and the plotly map's
-# make_map(), which share them. Size comes from get_map_marker_size().
+# make_map(), which share them. Size comes from calculate_map_marker_size().
 map_auto_sizing_min_opacity: 0.4
 map_auto_sizing_max_opacity: 1.0
 # zoom ratio (current view's linear scale vs the projection's full global

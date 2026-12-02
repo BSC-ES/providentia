@@ -550,6 +550,35 @@
               "colourbar_height": 52,
               "axis_title": { "fontsize": 12 },
               "margin": { "l": 5, "r": 5, "t": 30 },
+              "layout":
+                {
+                  "plot_bgcolor": "white",
+                  "hoverlabel":
+                    {
+                      "bgcolor": "white",
+                      "bordercolor": "#757575",
+                      "font": { "color": "black" },
+                    },
+                  "xaxis": { "visible": false },
+                  "yaxis": { "visible": false, "scaleanchor": "x" },
+                  "coloraxis":
+                    {
+                      "colorbar":
+                        {
+                          "orientation": "h",
+                          "x": 0.5,
+                          "xanchor": "center",
+                          "yref": "container",
+                          "y": 0,
+                          "yanchor": "bottom",
+                          "ypad": 2,
+                          "len": 0.9,
+                          "thickness": 14,
+                          "tickfont": { "size": 10 },
+                          "title": { "side": "bottom", "font": { "size": 10 } },
+                        },
+                    },
+                },
             },
         },
       "tests":

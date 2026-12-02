@@ -37,11 +37,7 @@ from .fields_menus import (
 )
 from .filter import DataFilter
 from .plotting_matplotlib import PlottingMatplotlib
-from .plot_aux import (
-    get_taylor_diagram_ghelper,
-    histogram_bin_target,
-    set_map_extent,
-)
+from .plot_aux import get_taylor_diagram_ghelper, histogram_bin_target, set_map_extent
 from .plot_formatting import (
     format_plot_options,
     format_axis,

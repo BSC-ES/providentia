@@ -4,7 +4,6 @@ import copy
 import functools
 import inspect
 import datetime
-import math
 import sys
 import yaml
 from weakref import WeakKeyDictionary
@@ -57,11 +56,10 @@ from .fields_menus import update_metadata_fields
 from .filter import DataFilter
 from .plotting_matplotlib import PlottingMatplotlib
 from .plot_aux import (
-    map_markers,
-    get_map_extent,
-    get_map_marker_size,
     download_plot_data_to_csv,
+    get_map_extent,
 )
+from .plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
 from .plot_formatting import (
     format_axis,
     fit_xticklabels,
@@ -3503,9 +3501,10 @@ class Canvas(FigureCanvas):
         once there's an active selection, so the selection reads clearly
         against the rest.
 
-        Size comes from get_map_marker_size() in plot_aux.py, shared with
-        report and library so the same map reads the same way in every
-        mode. Opacity is dashboard only, and tracks the zoom ratio.
+        Size comes from get_map_marker_sizes() and opacity from
+        get_map_marker_opacities() (plot_aux_matplotlib.py). The size formula
+        is shared with report and library so the same map reads the same way
+        in every mode. Opacity is dashboard only, and tracks the zoom ratio.
 
         A no-op if automatic sizing is off (read_instance.map_auto_marker_sizing)
         - safe to call unconditionally from every place the map's zoom or
@@ -3533,58 +3532,23 @@ class Canvas(FigureCanvas):
         if not getattr(self.read_instance, "map_auto_marker_sizing", False):
             return None
 
+        # size from the density of the stations currently in view, and opacity
+        # from how far the map is zoomed in, both shared with any matplotlib map
+        # (plot_aux_matplotlib.py)
         ax = self.plot_axes["map"]
-
-        # current view's extent, against the projection's own global
-        # extent as a "fully zoomed out" reference - both in the same
-        # (projected) coordinate space, so this ratio is meaningful
-        # regardless of which projection is currently selected
-        xlim = ax.get_xlim()
-        ylim = ax.get_ylim()
-        current_area = abs(xlim[1] - xlim[0]) * abs(ylim[1] - ylim[0])
-        x0, x1 = ax.projection.x_limits
-        y0, y1 = ax.projection.y_limits
-        global_area = abs(x1 - x0) * abs(y1 - y0)
-
-        if (current_area <= 0) or (global_area <= 0):
-            zoom_factor = 1.0
-        else:
-            # sqrt: area shrinks with the *square* of linear zoom, and
-            # marker size/opacity should track linear zoom, not area
-            zoom_factor = math.sqrt(global_area / current_area)
-        zoom_factor = np.clip(zoom_factor, 1.0, map_markers["map_auto_sizing_reference_zoom"])
-
-        # size from the density of the stations currently in view, shared with
-        # report and library (get_map_marker_size()), so the same map reads the
-        # same way in every mode. Density already carries the zoom - fewer
-        # stations left in view means bigger markers - as well as how crowded
-        # the network is and how large the panel is, none of which a zoom ratio
-        # on its own can see
         networkspeci = self.read_instance.networkspeci
         station_inds = getattr(self, "active_map_valid_station_inds", [])
-        unsel_size = get_map_marker_size(
+        unsel_size, sel_size = get_map_marker_sizes(
             ax,
             self.datacrs,
             self.read_instance.station_longitudes[networkspeci][station_inds],
             self.read_instance.station_latitudes[networkspeci][station_inds],
         )
-
-        # opacity still tracks the zoom ratio directly, scaled between the
-        # fully-zoomed-out and fully-zoomed-in references - dashboard only,
-        # where panning and zooming makes overplotting come and go
-        zoom_progress = (zoom_factor - 1.0) / (map_markers["map_auto_sizing_reference_zoom"] - 1.0)
-        unsel_opacity = map_markers["map_auto_sizing_min_opacity"] + (
-            map_markers["map_auto_sizing_max_opacity"] - map_markers["map_auto_sizing_min_opacity"]
-        ) * zoom_progress
-
         selected = getattr(
             self, "absolute_selected_station_inds", np.array([], dtype=np.int32)
         )
         any_selected = len(selected) > 0
-        sel_size = unsel_size * map_markers["map_auto_sizing_selected_size_boost"]
-        sel_opacity = unsel_opacity
-        if any_selected:
-            unsel_opacity = unsel_opacity * map_markers["map_auto_sizing_unselected_opacity_dim"]
+        unsel_opacity, sel_opacity = get_map_marker_opacities(ax, any_selected)
 
         # keep the underlying config in sync too - read by anything resolving
         # marker style from it directly, and by the manual sliders if
