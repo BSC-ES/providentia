@@ -1,18 +1,24 @@
 # Home
 
-![providentia](uploads/providentia.png)
-
 ## Overview
 
 Providentia is an evaluation software package developed at the Barcelona Supercomputing Center for the in-depth analysis of in-situ surface observations and colocated model output, tailored specifically for the atmospheric science community.
 
 Providentia has a variety of use modes:
 
+* [Download](Download-mode), to automatically retrieve and format observational and model datasets
 * [Interpolation](Interpolation), to spatially colocate model output with observational stations
 * [Dashboard](Dashboard), for interactive quick-look visualisations 
 * [Report](Report), for more exhaustive evaluations, generating PDF reports
-* [Download](Download-mode), to automatically retrieve and format observational and model datasets
 * [Library](Library-mode), for use of Providentia's backend functions in personal scripts or [Jupyter notebooks](Notebooks)
+
+![providentia](uploads/providentia.png)
+
+## How it works
+
+Every mode reads the same configuration file, and runs through the command line or in a script or notebook.
+
+![Providentia workflow](uploads/workflow.svg)
 
 ## Getting started
 
