@@ -525,3 +525,28 @@ def model_domain(canvas_instance, relevant_axis, data_labels, map_extent):
     if not map_extent:
         relevant_axis.relim(visible_only=True)
         relevant_axis.autoscale(tight=False)
+
+
+def add_bias_line(relevant_axis, bias_line, y):
+    """
+    Draws the horizontal line of a bias plot across the x axis.
+
+    Parameters
+    ----------
+    relevant_axis : object
+        Axis to plot on.
+    bias_line : dict
+        Plot characteristics of the bias line.
+    y : float
+        Position of the line in the y axis.
+
+    Returns
+    -------
+    bias_line : matplotlib.lines.Line2D
+        The line drawn, for the caller to track.
+    """
+
+    # y is given apart from the plot characteristics, as a timeseries of a chunk statistic
+    # puts the line at the minimum bias of that statistic instead
+    bias_line_chars = {k: v for k, v in bias_line.items() if k != "y"}
+    return relevant_axis.axhline(y=y, **bias_line_chars)

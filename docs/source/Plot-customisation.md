@@ -121,6 +121,8 @@ The size of the map points is worked out from how densely the stations being sho
 
 In the dashboard the opacity of the points is set alongside the size, and selected stations are drawn larger and more solid than unselected ones. This can be turned off by setting `marker_automatic` to `false` under the `dashboard` section of `map`, in which case the size and opacity come from the `marker_selected` and `marker_unselected` variables and can be changed with the sliders in the map settings menu.
 
+The plotly map of the library (`engine='plotly'`) has the same automatic size and opacity, worked out once for the map as it is first shown and the size it is shown at (`width` and `height` of `plot`, in pixels), as zooming it does not draw it again. It is turned off by setting `marker_automatic` to `false` under `library`, then `plotly`, in the `map` section, in which case the size (in pixels) and opacity come from `marker_zero_stations_selected`, `marker_selected` and `marker_unselected`. When `plot` is not given `width` or `height`, the map is sized for the `figsize` in that same `plotly` block, in pixels (700 by 450), not the `figsize` in inches of matplotlib.
+
 ## Removing extreme stations by their statistical values
 
 If you want to automatically remove stations that have certain statistical values, you will need to add your criteria in the file `settings/remove_extreme_stations.yaml`. An example of this exists for `CAMS`:

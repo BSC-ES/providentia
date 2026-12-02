@@ -14,6 +14,7 @@ from .plot_formatting import (
     set_axis_label,
     set_axis_title,
 )
+from .plot_options_matplotlib import add_bias_line
 from .plotting import Plotting, fairmode_settings
 from .warnings_prv import show_message
 
@@ -484,10 +485,7 @@ class PlottingMatplotlib(Plotting):
 
         # plot horizontal line across x axis if bias plot
         if bias_line_y is not None:
-            bias_line_chars = {
-                k: v for k, v in plot_characteristics["bias_line"].items() if k != "y"
-            }
-            bias_line = relevant_axis.axhline(y=bias_line_y, **bias_line_chars)
+            bias_line = add_bias_line(relevant_axis, plot_characteristics["bias_line"], bias_line_y)
             # track plot elements
             if self.read_instance.mode not in ["report"]:
                 self.track_plot_elements(
@@ -590,11 +588,13 @@ class PlottingMatplotlib(Plotting):
 
         # plot horizontal line across x axis at 0 if bias plot
         if bias:
-            bias_line = [relevant_axis.axhline(**plot_characteristics["bias_line"])]
+            bias_line = add_bias_line(
+                relevant_axis, plot_characteristics["bias_line"], plot_characteristics["bias_line"]["y"]
+            )
             # track plot elements
             if self.read_instance.mode not in ["report"]:
                 self.track_plot_elements(
-                    "ALL", "distribution", "bias_line", bias_line, bias=bias
+                    "ALL", "distribution", "bias_line", [bias_line], bias=bias
                 )
 
         # iterate through data labels

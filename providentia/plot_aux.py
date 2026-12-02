@@ -38,48 +38,15 @@ from .warnings_prv import show_message
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 
-
-def get_AERONET_sizedist_bin_radius(species):
-    """
-    Get AERONET size distribution bin radius for a given species.
-
-    Parameters
-    ----------
-    species : str
-        Name of the species, e.g. 'vconcaerobin1'.
-
-    Returns
-    -------
-    str
-        The radius corresponding to the given species as a string.
-    """
-
-    radius_per_species = {
-        "vconcaerobin1": "0.05",
-        "vconcaerobin2": "0.066",
-        "vconcaerobin3": "0.086",
-        "vconcaerobin4": "0.113",
-        "vconcaerobin5": "0.148",
-        "vconcaerobin6": "0.194",
-        "vconcaerobin7": "0.255",
-        "vconcaerobin8": "0.335",
-        "vconcaerobin9": "0.439",
-        "vconcaerobin10": "0.576",
-        "vconcaerobin11": "0.756",
-        "vconcaerobin12": "0.992",
-        "vconcaerobin13": "1.302",
-        "vconcaerobin14": "1.708",
-        "vconcaerobin15": "2.241",
-        "vconcaerobin16": "2.940",
-        "vconcaerobin17": "3.857",
-        "vconcaerobin18": "5.061",
-        "vconcaerobin19": "6.641",
-        "vconcaerobin20": "8.713",
-        "vconcaerobin21": "11.432",
-        "vconcaerobin22": "15.00",
-    }
-
-    return radius_per_species[species]
+# bounds on the automatic map marker size and the automatic look of the map's
+# stations (opacity, size of selected stations), shared by every mode
+map_markers = yaml.safe_load(
+    open(join(PROVIDENTIA_ROOT, "settings/internal/map_markers.yaml"))
+)
+# radius and axis label of each AERONET size distribution bin
+sizedist_bins = yaml.safe_load(
+    open(join(PROVIDENTIA_ROOT, "settings/internal/aeronet_sizedist_bins.yaml"))
+)
 
 
 def get_multispecies_aliases(networkspecies):
@@ -99,43 +66,18 @@ def get_multispecies_aliases(networkspecies):
         Unique label corresponding to the mapped species.
     """
 
-    multispecies_labels = {
-        "vconcaerobin1": "Radius [µm]",
-        "vconcaerobin2": "Radius [µm]",
-        "vconcaerobin3": "Radius [µm]",
-        "vconcaerobin4": "Radius [µm]",
-        "vconcaerobin5": "Radius [µm]",
-        "vconcaerobin6": "Radius [µm]",
-        "vconcaerobin7": "Radius [µm]",
-        "vconcaerobin8": "Radius [µm]",
-        "vconcaerobin9": "Radius [µm]",
-        "vconcaerobin10": "Radius [µm]",
-        "vconcaerobin11": "Radius [µm]",
-        "vconcaerobin12": "Radius [µm]",
-        "vconcaerobin13": "Radius [µm]",
-        "vconcaerobin14": "Radius [µm]",
-        "vconcaerobin15": "Radius [µm]",
-        "vconcaerobin16": "Radius [µm]",
-        "vconcaerobin17": "Radius [µm]",
-        "vconcaerobin18": "Radius [µm]",
-        "vconcaerobin19": "Radius [µm]",
-        "vconcaerobin20": "Radius [µm]",
-        "vconcaerobin21": "Radius [µm]",
-        "vconcaerobin22": "Radius [µm]",
-    }
-
     networkspecies_aliases = [
-        get_AERONET_sizedist_bin_radius(networkspeci)
-        if networkspeci in multispecies_labels
+        sizedist_bins[networkspeci]["radius"]
+        if networkspeci in sizedist_bins
         else networkspeci
         for networkspeci in networkspecies
     ]
 
     labels = np.unique(
         [
-            multispecies_labels[networkspeci]
+            sizedist_bins[networkspeci]["label"]
             for networkspeci in networkspecies
-            if networkspeci in multispecies_labels
+            if networkspeci in sizedist_bins
         ]
     )
     if len(labels) == 1:
@@ -144,98 +86,6 @@ def get_multispecies_aliases(networkspecies):
         unique_label = ""
 
     return networkspecies_aliases, unique_label
-
-
-def temp_axis_dict():
-    """
-    Return temporal mapping as a dictionary used for the plots.
-
-    Returns
-    -------
-    map_dict : dict
-        Numbering of months/days
-    """
-
-    map_dict = {
-        "short": {
-            "dayofweek": {0: "M", 1: "T", 2: "W", 3: "T", 4: "F", 5: "S", 6: "S"},
-            "month": {
-                1: "J",
-                2: "F",
-                3: "M",
-                4: "A",
-                5: "M",
-                6: "J",
-                7: "J",
-                8: "A",
-                9: "S",
-                10: "O",
-                11: "N",
-                12: "D",
-            },
-        },
-        "long": {
-            "dayofweek": {
-                0: "Monday",
-                1: "Tuesday",
-                2: "Wednesday",
-                3: "Thursday",
-                4: "Friday",
-                5: "Saturday",
-                6: "Sunday",
-            },
-            "month": {
-                1: "January",
-                2: "February",
-                3: "March",
-                4: "April",
-                5: "May",
-                6: "June",
-                7: "July",
-                8: "August",
-                9: "September",
-                10: "October",
-                11: "November",
-                12: "December",
-            },
-        },
-    }
-
-    return map_dict
-
-
-def periodic_xticks():
-    """
-    Return xticks for periodic subplots based on temporal resolution.
-
-    Returns
-    -------
-    xticks : dict
-        Dictionary of xticks per temporal resolution
-    """
-
-    xticks = {
-        "hour": np.arange(24, dtype=np.int8),
-        "dayofweek": np.arange(7, dtype=np.int8),
-        "month": np.arange(1, 13, dtype=np.int8),
-    }
-
-    return xticks
-
-
-def periodic_labels():
-    """
-    Return axes labels for periodic subplots.
-
-    Returns
-    -------
-    axes_labels : dict
-        Axes labels per temporal resolution.
-    """
-
-    axes_labels = {"hour": "H", "dayofweek": "DoW", "month": "M"}
-
-    return axes_labels
 
 
 def get_land_polygon_resolution(selection):
@@ -944,59 +794,39 @@ def get_taylor_diagram_ghelper(reference_stddev, plot_characteristics, extend=Fa
     return ghelper
 
 
-# bounds on the automatic map marker size (see get_map_marker_size()).
-#
-# The floor is absolute: below it a point stops being visible at all, and that
-# is just as true on a large figure as a small one. It is the one bound kept
-# fixed across modes, so a dense map reads the same everywhere.
-#
-# The ceiling scales with the panel instead. Held fixed it bound far earlier on
-# the library's large figure than on a report's small panel, so the same map
-# came out relatively sparser in the library - the ceiling, not the sizing,
-# was what made the modes disagree. It is only ever scaled up, never below
-# MAP_MARKER_MAX_SIZE, so a small panel keeps a readable size, and never past
-# MAP_MARKER_ABSOLUTE_MAX_SIZE, so a near-empty map cannot produce blobs
-MAP_MARKER_MIN_SIZE = 6
-MAP_MARKER_MAX_SIZE = 60
-MAP_MARKER_ABSOLUTE_MAX_SIZE = 250
-# panel area, in pixels squared, MAP_MARKER_MAX_SIZE is the ceiling for - a
-# report map panel, the smallest of the three modes
-MAP_MARKER_REFERENCE_AREA = 175000.0
-# how much of the space each station has to itself its marker fills. The
-# marker area is set to this share of the area per station, so points keep the
-# same look however large the panel is and however many stations there are -
-# raise it to make every map's points bigger
-MAP_MARKER_AREA_FRACTION = 0.18
-
-
-def get_map_marker_size(ax, datacrs, longitudes, latitudes, map_extent=None):
+def calculate_map_marker_size(coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi):
     """
     Get the marker size for a map, from how densely the stations being shown
-    are packed into the axis. Shared by every mode, so the same map reads the
-    same way in the dashboard, a report and the library.
+    are packed into its panel. Shared by every mode, so the same map reads the
+    same way in the dashboard, a report and the library, with matplotlib or
+    plotly.
 
     Counting only the stations on show is what makes this respond to zoom:
-    zooming in leaves fewer of them on the same axis, so the markers grow,
-    without needing a separate zoom term. Panel size is carried by the axis
+    zooming in leaves fewer of them on the same panel, so the markers grow,
+    without needing a separate zoom term. Panel size is carried by the panel
     area, so the report's small 2x2 panels and the library's full-width figure
     each get a size suited to them.
 
+    A matplotlib map takes its arguments from its axis with
+    get_map_view() (plot_aux_matplotlib.py); the plotly map works them
+    out from its figure.
+
     Parameters
     ----------
-    ax : matplotlib.axes.Axes
-        Map axis the stations are plotted on
-    datacrs : cartopy.crs.CRS
-        CRS the station coordinates are given in
-    longitudes : numpy array
-        Station longitudes
-    latitudes : numpy array
-        Station latitudes
-    map_extent : array-like, shape (4,), optional
-        Extent the map will be shown at, as [lon_min, lon_max, lat_min,
-        lat_max]. Given by report and library, which size the markers before
-        the extent has been applied to the axis, so the axis cannot be asked.
-        The dashboard leaves this as None and is counted against the axis's
-        own current view, which is always live there.
+    coords_x : numpy array
+        Station x coordinates, in the same coordinates as view_x
+    coords_y : numpy array
+        Station y coordinates, in the same coordinates as view_y
+    view_x : tuple or None
+        Lowest and highest x shown in the panel (None if there are no stations)
+    view_y : tuple or None
+        Lowest and highest y shown in the panel (None if there are no stations)
+    panel_width : float
+        Width of the panel the map is drawn in, in pixels
+    panel_height : float
+        Height of the panel the map is drawn in, in pixels
+    dpi : float
+        Pixels per inch, to give the size in points (100 if not given)
 
     Returns
     -------
@@ -1004,36 +834,22 @@ def get_map_marker_size(ax, datacrs, longitudes, latitudes, map_extent=None):
         Marker size, in points squared
     """
 
-    longitudes = np.asarray(longitudes)
-    latitudes = np.asarray(latitudes)
+    coords_x = np.asarray(coords_x)
+    coords_y = np.asarray(coords_y)
 
-    panel_area = ax.bbox.width * ax.bbox.height
+    panel_area = panel_width * panel_height
     max_size = float(
         np.clip(
-            MAP_MARKER_MAX_SIZE * panel_area / MAP_MARKER_REFERENCE_AREA,
-            MAP_MARKER_MAX_SIZE,
-            MAP_MARKER_ABSOLUTE_MAX_SIZE,
+            map_markers["map_marker_max_size"]
+            * panel_area
+            / map_markers["map_marker_reference_area"],
+            map_markers["map_marker_max_size"],
+            map_markers["map_marker_absolute_max_size"],
         )
     )
 
-    if longitudes.size == 0 or panel_area <= 0:
+    if coords_x.size == 0 or panel_area <= 0:
         return max_size
-
-    if map_extent is not None and len(map_extent) == 4:
-        # count against the extent the map will be shown at, in lon/lat, which
-        # is how map_extent is given
-        lon_min, lon_max, lat_min, lat_max = map_extent
-        coords_x, coords_y = longitudes, latitudes
-        view_x = (min(lon_min, lon_max), max(lon_min, lon_max))
-        view_y = (min(lat_min, lat_max), max(lat_min, lat_max))
-    else:
-        # count against the axis's current view, in the axis's own projected
-        # coordinates rather than lon/lat, so this holds for every projection
-        projected = ax.projection.transform_points(datacrs, longitudes, latitudes)
-        coords_x, coords_y = projected[:, 0], projected[:, 1]
-        xlim, ylim = ax.get_xlim(), ax.get_ylim()
-        view_x = (min(xlim), max(xlim))
-        view_y = (min(ylim), max(ylim))
 
     shown = (
         (coords_x >= view_x[0])
@@ -1053,7 +869,7 @@ def get_map_marker_size(ax, datacrs, longitudes, latitudes, map_extent=None):
         # (0, 1) on both, which no station falls inside. Fall back to counting
         # them all across the whole panel, rather than defaulting to the
         # sparsest possible size
-        n_points = int(longitudes.size)
+        n_points = int(coords_x.size)
         area = panel_area
     else:
         # measure the density over the part of the panel the stations actually
@@ -1082,17 +898,16 @@ def get_map_marker_size(ax, datacrs, longitudes, latitudes, map_extent=None):
     area_per_station = area / n_points
 
     # matplotlib marker sizes are in points squared, the axis area in pixels
-    dpi = ax.figure.dpi if ax.figure.dpi else 100.0
+    dpi = dpi if dpi else 100.0
     area_per_station *= (72.0 / dpi) ** 2
 
     return float(
         np.clip(
-            MAP_MARKER_AREA_FRACTION * area_per_station,
-            MAP_MARKER_MIN_SIZE,
+            map_markers["map_marker_area_fraction"] * area_per_station,
+            map_markers["map_marker_min_size"],
             max_size,
         )
     )
-
 
 def set_map_extent(canvas_instance, ax, map_extent):
     """

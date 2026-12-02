@@ -18,7 +18,7 @@ from .dashboard_elements import (
     LegendInlineEditor,
     LegendEditorCommitFilter,
 )
-from .plot_aux import get_display_label, get_map_extent, get_hex_code
+from .plot_aux import get_display_label, get_hex_code, get_map_extent
 
 
 class LassoSelector(_SelectorWidget):

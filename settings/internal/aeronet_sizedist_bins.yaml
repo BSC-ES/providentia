@@ -1,0 +1,24 @@
+# radius (µm) and axis label of each AERONET size distribution bin, the
+# radius as text so that it is shown as written (e.g. "2.940")
+vconcaerobin1: { "radius": "0.05", "label": "Radius [µm]" }
+vconcaerobin2: { "radius": "0.066", "label": "Radius [µm]" }
+vconcaerobin3: { "radius": "0.086", "label": "Radius [µm]" }
+vconcaerobin4: { "radius": "0.113", "label": "Radius [µm]" }
+vconcaerobin5: { "radius": "0.148", "label": "Radius [µm]" }
+vconcaerobin6: { "radius": "0.194", "label": "Radius [µm]" }
+vconcaerobin7: { "radius": "0.255", "label": "Radius [µm]" }
+vconcaerobin8: { "radius": "0.335", "label": "Radius [µm]" }
+vconcaerobin9: { "radius": "0.439", "label": "Radius [µm]" }
+vconcaerobin10: { "radius": "0.576", "label": "Radius [µm]" }
+vconcaerobin11: { "radius": "0.756", "label": "Radius [µm]" }
+vconcaerobin12: { "radius": "0.992", "label": "Radius [µm]" }
+vconcaerobin13: { "radius": "1.302", "label": "Radius [µm]" }
+vconcaerobin14: { "radius": "1.708", "label": "Radius [µm]" }
+vconcaerobin15: { "radius": "2.241", "label": "Radius [µm]" }
+vconcaerobin16: { "radius": "2.940", "label": "Radius [µm]" }
+vconcaerobin17: { "radius": "3.857", "label": "Radius [µm]" }
+vconcaerobin18: { "radius": "5.061", "label": "Radius [µm]" }
+vconcaerobin19: { "radius": "6.641", "label": "Radius [µm]" }
+vconcaerobin20: { "radius": "8.713", "label": "Radius [µm]" }
+vconcaerobin21: { "radius": "11.432", "label": "Radius [µm]" }
+vconcaerobin22: { "radius": "15.00", "label": "Radius [µm]" }

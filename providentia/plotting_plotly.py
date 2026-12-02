@@ -1,3 +1,5 @@
+import copy
+
 import cartopy.io.shapereader as shapereader
 import matplotlib
 from matplotlib.colors import to_hex
@@ -9,7 +11,12 @@ import yaml
 
 from providentia.auxiliar import PROVIDENTIA_ROOT, join, get_map_colours
 from .plot_aux import get_land_polygon_resolution
-from .plot_options_plotly import format_plot_options
+from .plot_aux_plotly import (
+    get_map_marker_opacities,
+    get_map_marker_sizes,
+    get_map_view,
+)
+from .plot_options_plotly import add_bias_line, format_plot_options
 from .plotting import Plotting
 from .statistics import generate_colourbar_detail
 
@@ -48,15 +55,20 @@ class PlottingPlotly(Plotting):
         Parameters
         ----------
         plot_type : str
-            Plot type, with its options (not used, plotly figures are all created the same).
+            Plot type, with its options, whose figsize is the size of a figure not given one
+            (plotly figures are otherwise all created the same).
         base_plot_type : str
             Plot type without options (not used).
         networkspeci : str
             Current networkspeci (not used).
         width : float, optional
-            Not used, the figure takes the size of where it is shown.
+            Width in pixels of where the figure is shown, which only sizes the stations of the
+            map, by default the first value of the plot's figsize in the plotly block of
+            plot_characteristics.yaml (the figure takes the size of where it is shown).
         height : float, optional
-            Not used, the figure takes the size of where it is shown.
+            Height in pixels of where the figure is shown, which only sizes the stations of the
+            map, by default the second value of the plot's figsize in the plotly block of
+            plot_characteristics.yaml.
         legend : bool, optional
             Indicates if the legend is shown, by default True.
 
@@ -72,6 +84,14 @@ class PlottingPlotly(Plotting):
 
         # plotly draws its own legend from the trace names, unless told not to
         fig = go.Figure(layout={"showlegend": legend})
+
+        # size in pixels of where the figure is shown, which sizes the stations of the map; a
+        # size not given is the plot's figsize in plot_characteristics.yaml
+        default_width, default_height = self.canvas_instance.plot_characteristics[plot_type]["figsize"]
+        self.figure_size = (
+            width if width is not None else default_width,
+            height if height is not None else default_height,
+        )
 
         return fig, None, None
 
@@ -450,6 +470,48 @@ class PlottingPlotly(Plotting):
                     "color": stations_over_grid.get("edgecolor", "black"),
                     "width": 2 * stations_over_grid.get("linewidth", 0.4),
                 }
+
+            # styles of the stations as in Providentia dashboard: every station the same when
+            # none is selected, otherwise the selected ones larger and the others faded
+            shown_station_inds = active_map_valid_station_inds[shown]
+            has_selection = hasattr(self.read_instance, "relative_selected_station_inds")
+            selected = np.zeros(len(shown_station_inds), dtype=bool)
+            if has_selection:
+                selected = np.isin(
+                    shown_station_inds, self.read_instance.relative_selected_station_inds
+                )
+            if plot_characteristics.get("marker_automatic", False):
+                view_x, view_y, panel_width, panel_height = get_map_view(
+                    plot_characteristics,
+                    self.figure_size,
+                    np.concatenate(extent_points + [stations[shown]]),
+                )
+                sizes = get_map_marker_sizes(
+                    stations[shown],
+                    view_x,
+                    view_y,
+                    panel_width,
+                    panel_height,
+                    has_selection,
+                    selected,
+                )
+                opacities = get_map_marker_opacities(
+                    projection, view_x, view_y, len(stations[shown]), has_selection, selected
+                )
+            else:
+                zero_selected = plot_characteristics["marker_zero_stations_selected"]
+                sizes = np.full(len(shown_station_inds), zero_selected["size"], dtype=np.float64)
+                opacities = np.full(
+                    len(shown_station_inds), zero_selected["opacity"], dtype=np.float64
+                )
+                if has_selection:
+                    for style, points in [
+                        ("marker_selected", selected),
+                        ("marker_unselected", ~selected),
+                    ]:
+                        sizes[points] = plot_characteristics[style]["size"]
+                        opacities[points] = plot_characteristics[style]["opacity"]
+
             fig.add_trace(
                 go.Scattergl(
                     x=stations[shown, 0],
@@ -458,31 +520,29 @@ class PlottingPlotly(Plotting):
                     marker={
                         "color": np.asarray(z_statistic, dtype=np.float64)[shown],
                         "coloraxis": "coloraxis",
-                        "size": plot_characteristics["marker_size"],
+                        "size": sizes,
+                        "opacity": opacities,
                         "line": marker_line,
                     },
                     hovertext=hover_texts,
                     hoverinfo="text",
+                    # index of each station among the stations read, as select_stations takes
+                    # it, so that a click on the map knows the station
+                    customdata=shown_station_inds,
                 )
             )
             extent_points.append(stations[shown])
             plotted_values.append(np.asarray(z_statistic, dtype=np.float64)[shown])
 
-        # axes without ticks and with the same scale, limited to the data with a margin
-        layout = {
-            "plot_bgcolor": "white",
-            "shapes": shapes,
-            # hover boxes with black text on white, as the tooltips of the dashboard, which do
-            # not take the colour of the station or of the grid cell under the mouse
-            "hoverlabel": {
-                "bgcolor": "white",
-                "bordercolor": "#757575",
-                "font": {"color": "black"},
-            },
-            # room under the map, in pixels, for the colourbar and white space above it
-            "margin": {**plot_characteristics["margin"], "b": plot_characteristics["colourbar_height"]},
-            "xaxis": {"visible": False},
-            "yaxis": {"visible": False, "scaleanchor": "x"},
+        # axes without ticks and with the same scale, limited to the data with a margin; the
+        # fixed style is in the layout of the plot characteristics, copied as they are shared
+        # between every map drawn
+        layout = copy.deepcopy(plot_characteristics["layout"])
+        layout["shapes"] = shapes
+        # room under the map, in pixels, for the colourbar and white space above it
+        layout["margin"] = {
+            **plot_characteristics["margin"],
+            "b": plot_characteristics["colourbar_height"],
         }
         if extent_points:
             extent_points = np.concatenate(extent_points)
@@ -492,7 +552,8 @@ class PlottingPlotly(Plotting):
                 layout[axis]["range"] = [low - margin, high + margin]
 
         # horizontal colourbar under the map, with the limits, colourmap and label that the
-        # statistic has in the other engines
+        # statistic has in the other engines, none when the map has no value
+        coloraxis = layout.pop("coloraxis")
         plotted_values = np.concatenate(plotted_values) if plotted_values else np.array([np.nan])
         if np.isfinite(plotted_values).any():
             z_vmin, z_vmax, z_label, z_colourmap, n_discrete, n_ticks = generate_colourbar_detail(
@@ -518,51 +579,16 @@ class PlottingPlotly(Plotting):
                 colour = to_hex(cmap(colour_ii))
                 colorscale.append([colour_ii / cmap.N, colour])
                 colorscale.append([(colour_ii + 1) / cmap.N, colour])
-            layout["coloraxis"] = {
-                "cmin": float(z_vmin),
-                "cmax": float(z_vmax),
-                "colorscale": colorscale,
-                "colorbar": {
-                    "orientation": "h",
-                    "x": 0.5,
-                    "xanchor": "center",
-                    # at the bottom of the figure, apart from the map, nearly as wide as it
-                    # and with the thickness it has in the dashboard
-                    "yref": "container",
-                    "y": 0,
-                    "yanchor": "bottom",
-                    "ypad": 2,
-                    "len": 0.9,
-                    "thickness": 14,
-                    "tickvals": np.linspace(z_vmin, z_vmax, n_ticks, endpoint=True).tolist(),
-                    "tickfont": {"size": 10},
-                    "title": {"text": z_label, "side": "bottom", "font": {"size": 10}},
-                },
-            }
+            coloraxis.update(
+                {"cmin": float(z_vmin), "cmax": float(z_vmax), "colorscale": colorscale}
+            )
+            coloraxis["colorbar"]["tickvals"] = np.linspace(
+                z_vmin, z_vmax, n_ticks, endpoint=True
+            ).tolist()
+            coloraxis["colorbar"]["title"]["text"] = z_label
+            layout["coloraxis"] = coloraxis
         fig.update_layout(**layout)
 
-    def add_bias_line(self, fig, bias_line, y):
-        """
-        Draws the horizontal line of a bias plot across the x axis.
-
-        Parameters
-        ----------
-        fig : plotly.graph_objects.Figure
-            Figure to plot on.
-        bias_line : dict
-            Plot characteristics of the bias line, with matplotlib's line styles.
-        y : float
-            Position of the line in the y axis.
-        """
-
-        # the plot characteristics have matplotlib's line styles, which plotly names
-        line_dashes = {"-": "solid", "--": "dash", ":": "dot", "-.": "dashdot"}
-        fig.add_hline(
-            y=y,
-            line_dash=line_dashes[bias_line["linestyle"]],
-            line_color=bias_line["color"],
-            line_width=bias_line["linewidth"],
-        )
 
     def make_timeseries(
         self,
@@ -612,7 +638,7 @@ class PlottingPlotly(Plotting):
 
         # plot horizontal line across x axis if bias plot
         if bias_line_y is not None:
-            self.add_bias_line(fig, plot_characteristics["bias_line"], bias_line_y)
+            add_bias_line(fig, plot_characteristics["bias_line"], bias_line_y)
 
         # iterate through data labels
         for data_label, ts in timeseries.items():
@@ -688,7 +714,7 @@ class PlottingPlotly(Plotting):
 
         # plot horizontal line across x axis at 0 if bias plot
         if bias:
-            self.add_bias_line(
+            add_bias_line(
                 fig, plot_characteristics["bias_line"], plot_characteristics["bias_line"]["y"]
             )
 
