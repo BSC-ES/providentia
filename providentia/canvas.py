@@ -5547,12 +5547,16 @@ class Canvas(FigureCanvas):
             self.read_instance.handle_layout_update
         )
 
-        # MAP SETTINGS MENU #
-        # create map settings menu
-        self.map_menu = SettingsMenu(plot_type="map", canvas_instance=self, read_instance=self.read_instance)
-        self.map_options = self.map_menu.checkable_comboboxes["options"]
-        self.map_networkspecies = self.map_menu.comboboxes["networkspecies"]
+        # create every plot's settings menu, in the order of canvas_menus.yaml;
+        # each menu keeps itself and its elements on the canvas as
+        # "<plot_type>_menu", "<plot_type>_elements", "<plot_type>_options"
+        # and "<plot_type>_networkspecies" (see SettingsMenu.__init__)
+        for plot_type in settings_dict:
+            SettingsMenu(
+                plot_type=plot_type, canvas_instance=self, read_instance=self.read_instance
+            )
 
+        # MAP SETTINGS MENU #
         # get stats
         self.map_z_stat = self.map_menu.comboboxes["z_stat"]
         self.map_z1 = self.map_menu.comboboxes["z1"]
@@ -5959,14 +5963,6 @@ class Canvas(FigureCanvas):
         )
 
         # TIMESERIES PLOT SETTINGS MENU #
-        # create timeseries settings menu
-        self.timeseries_menu = SettingsMenu(
-            plot_type="timeseries", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.timeseries_options = self.timeseries_menu.checkable_comboboxes["options"]
-        self.timeseries_elements = self.timeseries_menu.get_elements()
-        self.timeseries_networkspecies = self.timeseries_menu.comboboxes["networkspecies"]
-
         # get aggregation stat, chunk stat and chunk resolution
         self.timeseries_stat = self.timeseries_menu.comboboxes["stat"]
         self.timeseries_chunk_stat = self.timeseries_menu.comboboxes["chunk_stat"]
@@ -6030,13 +6026,6 @@ class Canvas(FigureCanvas):
         }
 
         # PERIODIC PLOT SETTINGS MENU #
-        # create periodic settings menu
-        self.periodic_menu = SettingsMenu(plot_type="periodic", canvas_instance=self, 
-                                          read_instance=self.read_instance)
-        self.periodic_options = self.periodic_menu.checkable_comboboxes["options"]
-        self.periodic_elements = self.periodic_menu.get_elements()
-        self.periodic_networkspecies = self.periodic_menu.comboboxes["networkspecies"]
-
         # get stats
         self.periodic_stat = self.periodic_menu.comboboxes["stat"]
 
@@ -6064,16 +6053,6 @@ class Canvas(FigureCanvas):
         }
 
         # PERIODIC VIOLIN PLOT SETTINGS MENU #
-        # create periodic violin settings menu
-        self.periodic_violin_menu = SettingsMenu(
-            plot_type="periodic_violin", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.periodic_violin_options = self.periodic_violin_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.periodic_violin_elements = self.periodic_violin_menu.get_elements()
-        self.periodic_violin_networkspecies = self.periodic_violin_menu.comboboxes["networkspecies"]
-
         # get sliders and update values
         self.periodic_violin_markersize_sl = self.periodic_violin_menu.sliders[
             "markersize_sl"
@@ -6121,26 +6100,10 @@ class Canvas(FigureCanvas):
         }
 
         # METADATA PLOT SETTINGS MENU #
-        # create metadata settings menu
-        self.metadata_menu = SettingsMenu(plot_type="metadata", canvas_instance=self, 
-                                          read_instance=self.read_instance)
-        self.metadata_elements = self.metadata_menu.get_elements()
-        self.metadata_networkspecies = self.metadata_menu.comboboxes["networkspecies"]
-
         # get metadata interactive dictionary
         self.interactive_elements["metadata"] = {"hidden": True}
 
         # DISTRIBUTION PLOT SETTINGS MENU #
-        # create distribution settings menu
-        self.distribution_menu = SettingsMenu(
-            plot_type="distribution", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.distribution_options = self.distribution_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.distribution_elements = self.distribution_menu.get_elements()
-        self.distribution_networkspecies = self.distribution_menu.comboboxes["networkspecies"]
-
         # "None" plus whichever statistics are currently offered
         self.distribution_station_stat = self.distribution_menu.comboboxes[
             "station_stat"
@@ -6166,14 +6129,6 @@ class Canvas(FigureCanvas):
         }
 
         # HISTOGRAM PLOT SETTINGS MENU #
-        # create histogram settings menu
-        self.histogram_menu = SettingsMenu(
-            plot_type="histogram", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.histogram_options = self.histogram_menu.checkable_comboboxes["options"]
-        self.histogram_elements = self.histogram_menu.get_elements()
-        self.histogram_networkspecies = self.histogram_menu.comboboxes["networkspecies"]
-
         # "Station statistic" combobox - see the equivalent on the
         # distribution menu above
         self.histogram_station_stat = self.histogram_menu.comboboxes["station_stat"]
@@ -6221,12 +6176,6 @@ class Canvas(FigureCanvas):
         }
 
         # SCATTER PLOT SETTINGS MENU #
-        # create scatter settings menu
-        self.scatter_menu = SettingsMenu(plot_type="scatter", canvas_instance=self, read_instance=self.read_instance)
-        self.scatter_options = self.scatter_menu.checkable_comboboxes["options"]
-        self.scatter_elements = self.scatter_menu.get_elements()
-        self.scatter_networkspecies = self.scatter_menu.comboboxes["networkspecies"]
-
         # get sliders and update values
         self.scatter_markersize_sl = self.scatter_menu.sliders["markersize_sl"]
         self.scatter_markersize_sl.setMaximum(
@@ -6256,15 +6205,6 @@ class Canvas(FigureCanvas):
         }
 
         # FAIRMODE TARGET PLOT SETTINGS MENU #
-        # create fairmode target settings menu
-        self.fairmode_target_menu = SettingsMenu(
-            plot_type="fairmode_target", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.fairmode_target_options = self.fairmode_target_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.fairmode_target_elements = self.fairmode_target_menu.get_elements()
-        self.fairmode_target_networkspecies = self.fairmode_target_menu.comboboxes["networkspecies"]
         self.fairmode_target_classification = self.fairmode_target_menu.comboboxes[
             "classification"
         ]
@@ -6297,15 +6237,6 @@ class Canvas(FigureCanvas):
         }
 
         # FAIRMODE STATSUMMARY PLOT SETTINGS MENU #
-        # create fairmode statsummary settings menu
-        self.fairmode_statsummary_menu = SettingsMenu(
-            plot_type="fairmode_statsummary", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.fairmode_statsummary_elements = (
-            self.fairmode_statsummary_menu.get_elements()
-        )
-        self.fairmode_statsummary_networkspecies = self.fairmode_statsummary_menu.comboboxes["networkspecies"]
-
         # get sliders and update values
         self.fairmode_statsummary_markersize_sl = (
             self.fairmode_statsummary_menu.sliders["markersize_sl"]
@@ -6324,14 +6255,6 @@ class Canvas(FigureCanvas):
         }
 
         # STATSUMMARY PLOT SETTINGS MENU #
-        # create statsummary settings menu
-        self.statsummary_menu = SettingsMenu(
-            plot_type="statsummary", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.statsummary_options = self.statsummary_menu.checkable_comboboxes["options"]
-        self.statsummary_networkspecies = self.statsummary_menu.checkable_comboboxes["networkspecies"]
-        self.statsummary_elements = self.statsummary_menu.get_elements()
-
         # get stats and add items to cycle
         self.statsummary_stat = self.statsummary_menu.checkable_comboboxes["stat"]
         self.statsummary_cycle = self.statsummary_menu.comboboxes["cycle"]
@@ -6347,13 +6270,6 @@ class Canvas(FigureCanvas):
         self.interactive_elements["statsummary"] = {"hidden": True}
 
         # BOXPLOT PLOT SETTINGS MENU #
-        # create boxplot settings menu
-        self.boxplot_menu = SettingsMenu(plot_type="boxplot", canvas_instance=self,
-                                         read_instance=self.read_instance)
-        self.boxplot_options = self.boxplot_menu.checkable_comboboxes["options"]
-        self.boxplot_networkspecies = self.boxplot_menu.checkable_comboboxes["networkspecies"]
-        self.boxplot_elements = self.boxplot_menu.get_elements()
-
         # whether the category labels fit along the x-axis (horizontal, or
         # rotated) is worked out fresh every time the boxplot is drawn (see
         # Plotting.make_boxplot() / fit_xticklabels()); this
@@ -6367,12 +6283,6 @@ class Canvas(FigureCanvas):
         self.interactive_elements["boxplot"] = {"hidden": True}
 
         # TAYLOR DIAGRAM SETTINGS MENU #
-        # create taylor diagram settings menu
-        self.taylor_menu = SettingsMenu(plot_type="taylor", canvas_instance=self, read_instance=self.read_instance)
-        self.taylor_options = self.taylor_menu.checkable_comboboxes["options"]
-        self.taylor_elements = self.taylor_menu.get_elements()
-        self.taylor_networkspecies = self.taylor_menu.comboboxes["networkspecies"]
-
         # get stat
         self.taylor_corr_stat = self.taylor_menu.comboboxes["corr_stat"]
 
@@ -6392,26 +6302,10 @@ class Canvas(FigureCanvas):
         }
 
         # CONTINGENCY TABLE SETTINGS MENU #
-        # create contingency table settings menu
-        self.contingencytable_menu = SettingsMenu(
-            plot_type="contingencytable", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.contingencytable_options = self.contingencytable_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.contingencytable_elements = self.contingencytable_menu.get_elements()
-        self.contingencytable_networkspecies = self.contingencytable_menu.comboboxes["networkspecies"]
-
         # get contingency table interactive dictionary
         self.interactive_elements["contingencytable"] = {"hidden": True}
 
         # HEATMAP PLOT SETTINGS MENU #
-        # create heatmap settings menu
-        self.heatmap_menu = SettingsMenu(plot_type="heatmap", canvas_instance=self,
-                                         read_instance=self.read_instance)
-        self.heatmap_options = self.heatmap_menu.checkable_comboboxes["options"]
-        self.heatmap_networkspecies = self.heatmap_menu.checkable_comboboxes["networkspecies"]
-        self.heatmap_elements = self.heatmap_menu.get_elements()
         self.heatmap_xlabels = self.heatmap_menu.checkboxes["xlabels"]
 
         # get stats
@@ -6421,13 +6315,6 @@ class Canvas(FigureCanvas):
         self.interactive_elements["heatmap"] = {"hidden": True}
 
         # TABLE PLOT SETTINGS MENU #
-        # create table settings menu
-        self.table_menu = SettingsMenu(plot_type="table", canvas_instance=self,
-                                         read_instance=self.read_instance)
-        self.table_options = self.table_menu.checkable_comboboxes["options"]
-        self.table_networkspecies = self.table_menu.checkable_comboboxes["networkspecies"]
-        self.table_elements = self.table_menu.get_elements()
-
         # get stats
         self.table_stat = self.table_menu.comboboxes["stat"]
 

@@ -436,6 +436,27 @@ class SettingsMenu(object):
         if sliders:
             sliders[0].fit_group()
 
+        # keep the menu and what every menu has on the canvas as
+        # "<plot_type>_menu", "<plot_type>_elements", "<plot_type>_options"
+        # (not in every menu) and "<plot_type>_networkspecies", the names the
+        # rest of the canvas uses. Named from self.plot_type, as the local
+        # plot_type is changed by correct_plot_type_name above
+        setattr(self.canvas_instance, f"{self.plot_type}_menu", self)
+        setattr(self.canvas_instance, f"{self.plot_type}_elements", self.get_elements())
+        if "options" in self.checkable_comboboxes:
+            setattr(
+                self.canvas_instance,
+                f"{self.plot_type}_options",
+                self.checkable_comboboxes["options"],
+            )
+        # a checkable combobox in the plots that show several networks or
+        # species at once (statsummary, boxplot, heatmap, table)
+        if "networkspecies" in self.comboboxes:
+            networkspecies = self.comboboxes["networkspecies"]
+        else:
+            networkspecies = self.checkable_comboboxes["networkspecies"]
+        setattr(self.canvas_instance, f"{self.plot_type}_networkspecies", networkspecies)
+
     def add_button(self, element_settings):
         """
         Add button as settings menu
