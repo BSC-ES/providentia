@@ -3,7 +3,6 @@ import matplotlib.gridspec as gridspec
 from matplotlib.offsetbox import AnchoredOffsetbox
 import matplotlib.pyplot as plt
 import mpl_toolkits.axisartist.floating_axes as fa
-import numpy as np
 
 from ...plot_aux import get_taylor_diagram_ghelper
 from ...plot_formatting import (
@@ -13,11 +12,12 @@ from ...plot_formatting import (
     set_axis_title,
 )
 from .plot_options import format_plot_options
-from ...plotting import Plotting, fairmode_settings
+from ...plotting import Plotting
 from .plots.timeseries import TimeseriesMatplotlib
 from .plots.map import MapMatplotlib
 from .plots.distribution import DistributionMatplotlib
 from .plots.table import TableMatplotlib
+from .plots.fairmode_statsummary import FairmodeStatsummaryMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -43,6 +43,7 @@ class PlottingMatplotlib(Plotting):
         self.map = MapMatplotlib(self)
         self.distribution = DistributionMatplotlib(self)
         self.table = TableMatplotlib(self)
+        self.fairmode_statsummary = FairmodeStatsummaryMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -528,12 +529,12 @@ class PlottingMatplotlib(Plotting):
         plot_options,
     ):
         """
-        Renders a FAIRMODE statistical summary plot to provide a detailed breakdown of model performance indicators.
+        Draws the FAIRMODE statsummary, see FairmodeStatsummaryMatplotlib.make_fairmode_statsummary.
 
         Parameters
         ----------
-        relevant_axis : object
-            Axis to plot on.
+        relevant_axis : list
+            Axes to plot on, four per row of the summary.
         networkspeci : str
             Current networkspeci (e.g. EBAS|sconco3).
         data_labels : list
@@ -544,328 +545,13 @@ class PlottingMatplotlib(Plotting):
             Options to configure plot.
         """
 
-        data = self.get_fairmode_statsummary_data(
-            networkspeci, data_labels, plot_characteristics
+        return self.fairmode_statsummary.make_fairmode_statsummary(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
         )
-
-        # skip making plot if there is no valid data
-        if data is None:
-            msg = "No valid data to create FAIRMODE statistic summary plot after filtering by coverage."
-            show_message(self.read_instance, msg)
-            self.read_instance.handle_layout_update(
-                "None",
-                sender=self.canvas_instance.get_plot_type_position(
-                    "fairmode-statsummary"
-                ),
-            )
-            return
-        cut_data_labels, statistics, subplots, stations, exc_threshold = data
-        speci = networkspeci.split("|")[1]
-        n_stations = len(stations[1])
-
-        # number of observation rows (no exceedances row for a species without a threshold)
-        n_obs_rows = sum(row.startswith("observed_") for row in subplots)
-
-        # every row is built from arrays in this same station order -
-        # kept here so the hover annotation can name a hovered station
-        self.canvas_instance.fairmode_statsummary_stations = stations
-
-        self.fairmode_statsummary_row_titles = {}
-        # per (data_label, row) station indices behind the middle-zone dots -
-        # the collapsed left/right corner dots stand for more than one
-        # station, so no single index is kept for those
-        self.canvas_instance.fairmode_statsummary_row_station_indices = {}
-
-        # iterate through data labels
-        for data_label in cut_data_labels:
-            self.fairmode_statsummary_row_titles[data_label] = []
-
-            # get the statistics of each row
-            statistics_list = statistics[data_label]
-
-            # create list for track_plot_elements
-            self.fairmode_statsummary_plot = []
-
-            # apply configuration to each row
-            for i, (row, fairmode_data) in enumerate(zip(subplots, statistics_list)):
-                # for the observation rows, skip the models
-                if i < n_obs_rows and data_label != self.read_instance.observations_data_label:
-                    continue
-
-                # skip the observations in all the rows but the observation ones
-                if i >= n_obs_rows and data_label == self.read_instance.observations_data_label:
-                    continue
-
-                # get row dictionary
-                plot_dict = subplots[row]
-
-                # station indices behind fairmode_data, whittled down in
-                # step with it below (None for the two scalar summary rows,
-                # which are not per-station)
-                if isinstance(fairmode_data, np.ndarray):
-                    station_indices = np.arange(n_stations)
-                else:
-                    station_indices = None
-
-                # remove axis from the dot on right side
-                relevant_axis[i * 4 + 3].set_xticks([])
-
-                # remove the axis of the dot
-                for side in ["bottom", "top", "right"]:
-                    relevant_axis[i * 4 + 3].spines[side].set_linestyle("none")
-
-                # add dashed line on the left
-                relevant_axis[i * 4 + 3].spines["left"].set_linestyle((10, (8, 5)))
-
-                # configure color of the row and the dot on the right for rows 3 to 8
-                if "range_style" in plot_dict:
-                    # get the dictionary with the style of the row and its range
-                    range_style_dict = plot_characteristics["auxiliar"]["range_style"][
-                        plot_dict["range_style"]
-                    ]
-                    for span, color in zip(
-                        range_style_dict["spans"], range_style_dict["colors"]
-                    ):
-                        relevant_axis[i * 4 + 1].axvspan(*span, color=color, lw=0)
-
-                    # dot on the right configuration
-                    # get the lowest and highest number on the range
-                    min_span = range_style_dict["spans"][0][0]
-                    max_span = range_style_dict["spans"][-1][-1]
-
-                    # get the color of the dot on the right
-                    arr = np.array(fairmode_data)[~np.isnan(fairmode_data)]
-                    correct_arr = arr[(arr >= min_span) & (arr <= max_span)]
-
-                    dot_color = plot_characteristics["auxiliar"]["right_dot_colors"][
-                        "red"
-                    ]
-                    if len(arr) > 0 and len(correct_arr) / len(arr) >= 0.9:
-                        dot_color = plot_characteristics["auxiliar"][
-                            "right_dot_colors"
-                        ]["green"]
-
-                    # plot dot on the right
-                    relevant_axis[i * 4 + 3].scatter(
-                        **plot_characteristics["auxiliar"]["right_dot"],
-                        color=dot_color,
-                        edgecolor=dot_color,
-                    )
-
-                # y axis / grid
-                # remove y axis ticks
-                for j in range(4):
-                    relevant_axis[i * 4 + j].set_yticks([])
-                    relevant_axis[i * 4 + j].grid(False)
-
-                # x axis
-                # get the x axis limit for the current row
-                x_limit = plot_dict["x_axis_limits"]
-
-                # set x axis limits
-                relevant_axis[i * 4 + 1].set_xlim(*x_limit)
-
-                # right zone configuration
-                # remove x ticks from the right dashed zone
-                relevant_axis[i * 4 + 2].set_xticks([])
-
-                # remove vertical lines separating middle and right dashed zone
-                relevant_axis[i * 4 + 2].spines["left"].set_linestyle("none")
-                relevant_axis[i * 4 + 1].spines["right"].set_linestyle("none")
-
-                # change the linestyle to dashed
-                for side in ["bottom", "top", "right"]:
-                    relevant_axis[i * 4 + 2].spines[side].set_linestyle((10, (8, 5)))
-
-                # right zone dot configuration
-                # get the points that surpass the limit
-                right_zone_mask = x_limit[1] < fairmode_data
-
-                # set the right dashed zone range to (-1,1)
-                relevant_axis[i * 4 + 2].set_xlim(-1, 1)
-
-                # if there is a dot outside the limits
-                if np.any(right_zone_mask):
-                    # plot it in the middle of the right dashed zone
-                    stations_dots = relevant_axis[i * 4 + 2].plot(
-                        0,
-                        0,
-                        plot_characteristics["auxiliar"]["station_dots"]["marker"],
-                        color=self.read_instance.plotting_params[data_label]["colour"],
-                        markersize=plot_characteristics["auxiliar"]["station_dots"][
-                            "markersize"
-                        ],
-                    )
-
-                    # add the dots to the track plot elements list
-                    self.fairmode_statsummary_plot.append(stations_dots[0])
-                    self.fairmode_statsummary_row_titles[data_label].append(
-                        f"{row}_right"
-                    )
-
-                    # remove it from the data plotted in the middle zone
-                    fairmode_data = (
-                        fairmode_data[~right_zone_mask]
-                        if isinstance(fairmode_data, np.ndarray)
-                        else np.array([])
-                    )
-                    if station_indices is not None:
-                        station_indices = station_indices[~right_zone_mask]
-
-                # left zone configuration
-                # remove x ticks from the left dashed zone
-                relevant_axis[i * 4 + 0].set_xticks([])
-
-                # define left zone line style (can be dashed or no left zone)
-                left_dashed_zone_linestyle = plot_dict["left_dashed_zone_linestyle"]
-
-                # if left dashed zone exists in the current row
-                if left_dashed_zone_linestyle != "none":
-                    # convert to tuple [x,[x,x]] because yaml does not return python tuples
-                    left_dashed_zone_linestyle = (
-                        left_dashed_zone_linestyle[0],
-                        tuple(left_dashed_zone_linestyle[1]),
-                    )
-
-                    # remove vertical lines separating middle and left dashed zone
-                    relevant_axis[i * 4 + 1].spines["left"].set_linestyle("none")
-                    relevant_axis[i * 4 + 0].spines["right"].set_linestyle("none")
-
-                # change the linestyle to dashed or remove the dashed zone
-                for side in ["bottom", "top", "left"]:
-                    relevant_axis[i * 4 + 0].spines[side].set_linestyle(
-                        left_dashed_zone_linestyle
-                    )
-
-                # left zone dot configuration
-                # if left dashed zone exists in the current row
-                if left_dashed_zone_linestyle != "none":
-                    # get the points that surpass the limit
-                    left_zone_mask = x_limit[0] > fairmode_data
-
-                    # set the left dashed zone range to (-1,1)
-                    relevant_axis[i * 4 + 0].set_xlim(-1, 1)
-
-                    # if there is a dot outside the limits
-                    if np.any(left_zone_mask):
-                        # plot it in the middle of the left dashed zone
-                        stations_dots = relevant_axis[i * 4 + 0].plot(
-                            0,
-                            0,
-                            plot_characteristics["auxiliar"]["station_dots"]["marker"],
-                            color=self.read_instance.plotting_params[data_label][
-                                "colour"
-                            ],
-                            markersize=plot_characteristics["auxiliar"]["station_dots"][
-                                "markersize"
-                            ],
-                        )
-
-                        # add the dot to the track plot elements list
-                        self.fairmode_statsummary_plot.append(stations_dots[0])
-                        self.fairmode_statsummary_row_titles[data_label].append(
-                            f"{row}_left"
-                        )
-
-                        # remove it from the data plotted in the middle zone
-                        fairmode_data = (
-                            fairmode_data[~left_zone_mask]
-                            if isinstance(fairmode_data, np.ndarray)
-                            else np.array([])
-                        )
-                        if station_indices is not None:
-                            station_indices = station_indices[~left_zone_mask]
-
-                # plot stations as dots
-                stations_dots = relevant_axis[i * 4 + 1].plot(
-                    fairmode_data,
-                    np.zeros_like(fairmode_data),
-                    plot_characteristics["auxiliar"]["station_dots"]["marker"],
-                    color=self.read_instance.plotting_params[data_label]["colour"],
-                    markersize=plot_characteristics["auxiliar"]["station_dots"][
-                        "markersize"
-                    ],
-                )
-
-                # change the size of the x-axis tick labels
-                relevant_axis[i * 4 + 1].tick_params(
-                    **plot_characteristics["auxiliar"]["station_dots"]["tick_params"]
-                )
-
-                # add the dots to the track plot elements list
-                self.fairmode_statsummary_plot.append(stations_dots[0])
-                self.fairmode_statsummary_row_titles[data_label].append(f"{row}")
-                if station_indices is not None:
-                    self.canvas_instance.fairmode_statsummary_row_station_indices[
-                        (data_label, row)
-                    ] = station_indices
-
-            # track plot elements
-            if self.read_instance.mode not in ["report"]:
-                self.track_plot_elements(
-                    data_label,
-                    "fairmode-statsummary",
-                    "plot",
-                    self.fairmode_statsummary_plot,
-                    bias=False,
-                )
-
-        # plot the row titles, descriptions, separators and units
-        for i, (row, fairmode_data) in enumerate(zip(subplots, statistics_list)):
-            # get row dictionary
-            plot_dict = subplots[row]
-
-            # get the row title
-            row_title = plot_dict["title"]
-
-            # write the threshold on the exceedances row title
-            if row == "observed_exceedances":
-                exc_threshold = round(
-                    exc_threshold, plot_characteristics["round_decimal_places"]["title"]
-                )
-                row_title = row_title.format(exc_threshold)
-
-            # add units to the first two rows
-            if "units" in plot_dict:
-                relevant_axis[i * 4 + 3].text(
-                    *plot_characteristics["auxiliar"]["units"]["position"],
-                    plot_dict["units"],
-                    fontsize=plot_characteristics["auxiliar"]["units"]["fontsize"],
-                )
-
-            # add row title
-            relevant_axis[i * 4 + 0].text(
-                *plot_characteristics["auxiliar"]["row_title"]["position"],
-                row_title,
-                **plot_characteristics["auxiliar"]["row_title"],
-                transform=relevant_axis[i * 4 + 0].transAxes,
-            )
-
-            # add left description
-            relevant_axis[i * 4 + 0].text(
-                *plot_characteristics["auxiliar"]["description"]["position"],
-                plot_dict["description"],
-                **plot_characteristics["auxiliar"]["description"],
-                transform=relevant_axis[i * 4 + 0].transAxes,
-            )
-
-            # add separator
-            if "separator" in plot_dict:
-                relevant_axis[i * 4 + 0].text(
-                    *plot_characteristics["auxiliar"]["separator"]["position"],
-                    plot_characteristics["auxiliar"]["separator_text"],
-                    **plot_characteristics["auxiliar"]["separator"],
-                    transform=relevant_axis[i * 4 + 0].transAxes,
-                )
-
-        # add title if using dashboard
-        if self.read_instance.mode not in ["report", "library"]:
-            set_axis_title(
-                self.read_instance,
-                relevant_axis,
-                fairmode_settings[speci]["title"],
-                plot_characteristics,
-            )
 
     def remove_axis_objects(
         self, ax_elements, elements_to_skip=None, types_to_remove=None
