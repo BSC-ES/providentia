@@ -23,8 +23,7 @@ PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia"))
 
-from interpolation.aux_interp import (
-    get_aeronet_bin_radius_from_bin_variable,
+from interpolation.interp_aux import (
     get_model_bin_radii,
     check_for_ghost,
     get_read_chunk_timesteps,
@@ -43,6 +42,10 @@ temporal_resolution_map = yaml.safe_load(
 )
 interp_print_variables = yaml.safe_load(
     open(join(PROVIDENTIA_ROOT, "settings", "internal", "interpolation_fields.yaml"))
+)
+# radius of each AERONET size distribution bin
+sizedist_bins = yaml.safe_load(
+    open(join(PROVIDENTIA_ROOT, "settings", "internal", "aeronet_sizedist_bins.yaml"))
 )
 
 
@@ -468,9 +471,7 @@ class SubmitInterpolation(object):
                                                 speci_to_check = copy.deepcopy(
                                                     speci_to_map
                                                 )
-                                            bin_radius = get_aeronet_bin_radius_from_bin_variable(
-                                                speci_to_check
-                                            )
+                                            bin_radius = sizedist_bins[speci_to_check]["radius"]
                                             if (bin_radius >= r_edges[0]) & (
                                                 bin_radius <= r_edges[-1]
                                             ):
@@ -531,9 +532,7 @@ class SubmitInterpolation(object):
                                                 speci_to_check = copy.deepcopy(
                                                     speci_to_map
                                                 )
-                                            bin_radius = get_aeronet_bin_radius_from_bin_variable(
-                                                speci_to_check
-                                            )
+                                            bin_radius = sizedist_bins[speci_to_check]["radius"]
                                             if (bin_radius >= r_edges[0]) & (
                                                 bin_radius <= r_edges[-1]
                                             ):
@@ -1315,7 +1314,7 @@ class SubmitInterpolation(object):
         Get conservative estimate of peak RSS per worker in GB.
 
         experiment_interpolation.py reads/holds at most one memory-bounded chunk of one model
-        file's (y, x) grid at a time (see get_read_chunk_timesteps() in aux_interp.py), rather
+        file's (y, x) grid at a time (see get_read_chunk_timesteps() in interp_aux.py), rather
         than every model file for the whole job at once. So a job's payload is estimated as the
         largest single chunk read across its model files, not their sum, and that chunk is
         itself capped independent of file size (except for upsampling, which is read unchunked -

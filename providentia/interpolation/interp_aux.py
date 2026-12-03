@@ -5,51 +5,6 @@ import os
 import numpy as np
 
 
-def get_aeronet_bin_radius_from_bin_variable(binvar):
-    """
-    Returns the specific AERONET particle radius associated with a given bin variable name.
-    AERONET bins are not bins in the classical sense in that they have a radius min/max,
-    rather they represent an instance on the distribution curve across all sizes.
-
-    Parameters
-    ----------
-    binvar : str
-        The AERONET bin variable identifier (e.g. 'vconcaerobin1').
-
-    Returns
-    -------
-    float
-        The radius value in micrometres corresponding to the size distribution instance.
-    """
-
-    aeronet_bin_variable_to_bin_radius = {
-        "vconcaerobin1": 0.05,
-        "vconcaerobin2": 0.065604,
-        "vconcaerobin3": 0.086077,
-        "vconcaerobin4": 0.112939,
-        "vconcaerobin5": 0.148184,
-        "vconcaerobin6": 0.194429,
-        "vconcaerobin7": 0.255105,
-        "vconcaerobin8": 0.334716,
-        "vconcaerobin9": 0.439173,
-        "vconcaerobin10": 0.576227,
-        "vconcaerobin11": 0.756052,
-        "vconcaerobin12": 0.991996,
-        "vconcaerobin13": 1.301571,
-        "vconcaerobin14": 1.707757,
-        "vconcaerobin15": 2.240702,
-        "vconcaerobin16": 2.939966,
-        "vconcaerobin17": 3.857452,
-        "vconcaerobin18": 5.061260,
-        "vconcaerobin19": 6.640745,
-        "vconcaerobin20": 8.71314,
-        "vconcaerobin21": 11.432287,
-        "vconcaerobin22": 15.00,
-    }
-
-    return aeronet_bin_variable_to_bin_radius[binvar]
-
-
 def get_model_bin_radii(model_name):
     """
     Returns the particle bin edge radii and bin particle densities for a specified model.

@@ -21,7 +21,7 @@ import xarray as xr
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, pad_array
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 

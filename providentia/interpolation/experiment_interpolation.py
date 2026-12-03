@@ -27,12 +27,11 @@ from shapely.geometry import Polygon, Point
 import xarray as xr
 import yaml
 
-from aux_interp import (
+from interp_aux import (
     check_for_ghost,
     findMiddle,
     check_directory_existence,
     set_file_permissions_ownership,
-    get_aeronet_bin_radius_from_bin_variable,
     get_aeronet_model_bin,
     get_model_to_aeronet_bin_transform_factor,
     get_resampling_direction,
@@ -59,6 +58,10 @@ PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 # load the defined models paths and agrupations jsons
 interp_models = yaml.safe_load(
     open(join(PROVIDENTIA_ROOT, "settings", "interp_models.yaml"))
+)
+# radius of each AERONET size distribution bin
+sizedist_bins = yaml.safe_load(
+    open(join(PROVIDENTIA_ROOT, "settings", "internal", "aeronet_sizedist_bins.yaml"))
 )
 
 
@@ -1241,9 +1244,7 @@ class ModelInterpolation(object):
         # -- get index of model bin to use for transformation of bin types (and rmin/rmax)
         # -- get transform factor to go between model bin and aeronet bin
         if self.have_bin_dimension:
-            aeronet_bin_radius = get_aeronet_bin_radius_from_bin_variable(
-                self.original_mod_speci_to_process
-            )
+            aeronet_bin_radius = sizedist_bins[self.original_mod_speci_to_process]["radius"]
             bin_index, rmin, rmax, rho_bin = get_aeronet_model_bin(
                 self.model_name, aeronet_bin_radius
             )

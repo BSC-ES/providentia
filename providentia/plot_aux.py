@@ -67,7 +67,7 @@ def get_multispecies_aliases(networkspecies):
     """
 
     networkspecies_aliases = [
-        sizedist_bins[networkspeci]["radius"]
+        f"{sizedist_bins[networkspeci]['radius']:.3f}"
         if networkspeci in sizedist_bins
         else networkspeci
         for networkspeci in networkspecies

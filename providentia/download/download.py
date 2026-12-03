@@ -17,12 +17,12 @@ import yaml
 from .actris import Actris
 from .cams import Cams, cams_options
 from providentia.auxiliar import CURRENT_PATH, file_in_date_range, join
-from .configuration import ProvConfiguration, load_conf
+from ..configuration import ProvConfiguration, load_conf
 from .icap import ICAP
-from .read_aux import check_for_ghost
+from ..read_aux import check_for_ghost
 from .bdrc import BDRC
 from .tropopause import Tropopause
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 from .zenodo import Zenodo
 from .download_aux import (
     find_model,
