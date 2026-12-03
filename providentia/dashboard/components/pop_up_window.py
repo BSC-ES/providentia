@@ -16,13 +16,13 @@ from PyQt5 import QtCore, QtWidgets
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, Tee
-from .read_aux import get_default_qa, get_valid_models
-from .dashboard.components.combobox import ComboBox
-from .dashboard.components.checkable_combobox import CheckableComboBox
-from .dashboard.formatting import set_formatting, wrap_tooltip_text
-from .dashboard.search import search_field_labels
-from .warnings_prv import show_message
-from .writing import export_basic_configuration
+from ...read_aux import get_default_qa, get_valid_models
+from .combobox import ComboBox
+from .checkable_combobox import CheckableComboBox
+from ..formatting import set_formatting, wrap_tooltip_text
+from ..search import search_field_labels
+from ...warnings_prv import show_message
+from ...writing import export_basic_configuration
 
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])

@@ -1004,7 +1004,7 @@ def period_conf(instance):
         An object instance to be updated with period menu configurations.
     """
 
-    from .configuration import split_options
+    from ..configuration import split_options
 
     if hasattr(instance, "period"):
         keeps, removes = split_options(instance, instance.period)
@@ -1022,7 +1022,7 @@ def metadata_conf(instance):
         An object instance to be updated with metadata menu configurations.
     """
 
-    from .configuration import split_options
+    from ..configuration import split_options
 
     for menu_type in instance.metadata_types:
         # treat first ranges

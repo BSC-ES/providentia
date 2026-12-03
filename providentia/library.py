@@ -16,7 +16,7 @@ import warnings
 from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, Tee
 from .configuration import load_conf
 from .configuration import ProvConfiguration
-from .fields_menus import (
+from .dashboard.fields_menus import (
     init_metadata,
     init_period,
     init_coverage,

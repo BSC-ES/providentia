@@ -11,18 +11,18 @@ from packaging.version import Version
 from PyQt5 import QtGui, QtWidgets
 
 from providentia.auxiliar import CURRENT_PATH, join
-from .auxiliar import join_unique
-from .configuration import ProvConfiguration
-from .configuration import load_conf
-from .dashboard.components.input_dialog import InputDialog
-from .dashboard.components.cursor import set_cursor, unset_cursor
-from .dashboard_interactivity import LassoSelector
-from .fields_menus import init_flags, init_qa, multispecies_conf
-from .plot_aux import get_map_extent
-from .plot_formatting import harmonise_xy_lims_paradigm
-from .read_aux import generate_file_trees
-from .warnings_prv import show_message
-from .writing import export_configuration, export_data_npz, export_netcdf
+from ...auxiliar import join_unique
+from ...configuration import ProvConfiguration
+from ...configuration import load_conf
+from .input_dialog import InputDialog
+from .cursor import set_cursor, unset_cursor
+from .lasso_selector import LassoSelector
+from ..fields_menus import init_flags, init_qa, multispecies_conf
+from ...plot_aux import get_map_extent
+from ...plot_formatting import harmonise_xy_lims_paradigm
+from ...read_aux import generate_file_trees
+from ...warnings_prv import show_message
+from ...writing import export_configuration, export_data_npz, export_netcdf
 
 
 @contextmanager

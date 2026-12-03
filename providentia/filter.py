@@ -15,7 +15,7 @@ from providentia.auxiliar import (
 )
 from .calculate import Stats, ModBias
 from .configuration import split_options
-from .fields_menus import update_metadata_fields
+from .dashboard.fields_menus import update_metadata_fields
 from .plot_aux import update_plotting_parameters
 from .read_aux import remove_forecast_suffix, replace_forecast_suffix
 from .statistics import merge_forecast_days, get_z_statistic_info, exceedance_lim

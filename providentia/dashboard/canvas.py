@@ -32,12 +32,12 @@ from providentia.auxiliar import (
     get_map_colours,
     get_role_colourmap
 )
-from .dashboard.components.settings_menu import SettingsMenu
-from .dashboard.components.combobox import ComboBox
-from .dashboard.components.date_time_picker import DateTimePicker
-from .dashboard.formatting import set_formatting, set_highlight_color
-from .dashboard.components.cursor import set_cursor, unset_cursor
-from .dashboard.colour_options import (
+from .components.settings_menu import SettingsMenu
+from .components.combobox import ComboBox
+from .components.date_time_picker import DateTimePicker
+from .formatting import set_formatting, set_highlight_color
+from .components.cursor import set_cursor, unset_cursor
+from .colour_options import (
     populate_colourmap_combobox,
     select_colourmap,
     populate_projection_combobox,
@@ -45,21 +45,21 @@ from .dashboard.colour_options import (
     LAND_COLOUR_OPTIONS,
     OCEAN_COLOUR_OPTIONS,
 )
-from .dashboard.components.hover_annotation import HoverAnnotation
+from .components.hover_annotation import HoverAnnotation
 from .dashboard_interactivity import (
     legend_picker_func,
     picker_block_func,
     zoom_map_func,
 )
 from .fields_menus import update_metadata_fields
-from .filter import DataFilter
-from .plotting_matplotlib import PlottingMatplotlib
-from .plot_aux import (
+from ..filter import DataFilter
+from ..plotting_matplotlib import PlottingMatplotlib
+from ..plot_aux import (
     download_plot_data_to_csv,
     get_map_extent,
 )
-from .plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
-from .plot_formatting import (
+from ..plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
+from ..plot_formatting import (
     format_axis,
     fit_xticklabels,
     harmonise_xy_lims_paradigm,
@@ -70,12 +70,12 @@ from .plot_formatting import (
     remove_map_features,
     draw_map_gridlines,
 )
-from .plot_options_matplotlib import annotation, linear_regression, log_axes, smooth, threshold
-from .read_aux import (
+from ..plot_options_matplotlib import annotation, linear_regression, log_axes, smooth, threshold
+from ..read_aux import (
     get_possible_resampling_resolutions, get_frequency_code, get_grid_title, get_map_lead_days,
     is_gridded_model_forecast
 )
-from .statistics import (
+from ..statistics import (
     get_gridded_statistic,
     get_z_statistic_comboboxes,
     generate_colourbar,
@@ -85,7 +85,7 @@ from .statistics import (
     resolve_colourmap,
     get_colourmap_role,
 )
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 # make sure that we are using Qt5 backend with matplotlib
 matplotlib.use("Qt5Agg")

@@ -18,7 +18,7 @@ from PyQt5 import QtCore, QtWidgets, QtGui
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, correct_plot_type_name
-from ..canvas import Canvas
+from .canvas import Canvas
 from ..configuration import load_conf
 from ..configuration import ProvConfiguration
 from .components.checkable_combobox import CheckableComboBox
@@ -31,7 +31,7 @@ from .components.menu_edit_commit_filter import MenuEditCommitFilter
 from .components.multi_switch import MultiSwitch
 from .components.cursor import set_cursor, unset_cursor
 from .formatting import set_formatting
-from ..fields_menus import (
+from .fields_menus import (
     init_models,
     init_flags,
     init_qa,
@@ -48,7 +48,7 @@ from ..fields_menus import (
 )
 from ..plot_aux import get_taylor_diagram_ghelper
 from ..plot_formatting import format_axis
-from ..pop_up_window import PopUpWindow
+from .components.pop_up_window import PopUpWindow
 from ..read import DataReader
 from ..read_aux import (
     check_for_ghost,
@@ -60,7 +60,7 @@ from ..read_aux import (
     get_valid_models,
     get_valid_obs_files_in_date_range,
 )
-from ..toolbar import NavigationToolbar
+from .components.toolbar import NavigationToolbar
 from ..warnings_prv import show_message
 
 # set font DPI for uniform dashboard appearance across systems

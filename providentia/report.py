@@ -24,7 +24,7 @@ from providentia.auxiliar import (
 )
 from .configuration import load_conf
 from .configuration import ProvConfiguration
-from .fields_menus import (
+from .dashboard.fields_menus import (
     init_coverage,
     init_period,
     init_metadata,
