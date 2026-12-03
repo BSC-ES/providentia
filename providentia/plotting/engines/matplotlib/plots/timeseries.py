@@ -38,7 +38,7 @@ class TimeseriesMatplotlib(TimeseriesPlot):
         """
 
         # create list for timeseries plot
-        self.timeseries_plot = []
+        self.plotting.timeseries_plot = []
 
         # get timeseries per data label, and position of bias line (None if there is none)
         timeseries, bias_line_y, bias = self.get_timeseries_data(
@@ -72,7 +72,7 @@ class TimeseriesMatplotlib(TimeseriesPlot):
                 )
 
             # make timeseries plot
-            self.timeseries_plot.append(
+            self.plotting.timeseries_plot.append(
                 relevant_axis.plot(
                     ts,
                     color=self.plotting.read_instance.plotting_params[data_label]["colour"],
@@ -96,6 +96,6 @@ class TimeseriesMatplotlib(TimeseriesPlot):
                     data_label,
                     "timeseries",
                     "plot",
-                    self.timeseries_plot[-1],
+                    self.plotting.timeseries_plot[-1],
                     bias=bias,
                 )
