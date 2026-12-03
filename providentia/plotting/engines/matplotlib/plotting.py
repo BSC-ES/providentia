@@ -1,4 +1,3 @@
-import copy
 from itertools import groupby
 
 import matplotlib
@@ -18,6 +17,7 @@ from ...plot_formatting import (
 from .plot_options import add_bias_line, format_plot_options
 from ...plotting import Plotting, fairmode_settings
 from .plots.timeseries import TimeseriesMatplotlib
+from .plots.map import MapMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -40,6 +40,7 @@ class PlottingMatplotlib(Plotting):
 
         # each plot moved to plots/ is drawn by its own object, reached through make_<plot> below
         self.timeseries = TimeseriesMatplotlib(self)
+        self.map = MapMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -366,7 +367,7 @@ class PlottingMatplotlib(Plotting):
         map_extent=None,
     ):
         """
-        Renders a geospatial scatter plot of stations onto a map axis, coloured by a calculated statistical metric.
+        Draws the map, see MapMatplotlib.make_map.
 
         Parameters
         ----------
@@ -398,106 +399,20 @@ class PlottingMatplotlib(Plotting):
             the stations that will actually be on show.
         """
 
-        # get statistic per station (None if only model gridded data is loaded)
-        z_statistic, active_map_valid_station_inds = self.get_map_data(
-            networkspeci, zstat, labela=labela, labelb=labelb, date_range=date_range
+        return self.map.make_map(
+            relevant_axis,
+            networkspeci,
+            plot_characteristics,
+            plot_options,
+            zstat=zstat,
+            labela=labela,
+            labelb=labelb,
+            var=var,
+            lat=lat,
+            lon=lon,
+            date_range=date_range,
+            map_extent=map_extent,
         )
-        plot_stations = z_statistic is not None
-
-        # if not only model gridded data is loaded
-        if plot_stations:
-            # get marker size (for report and library). The size is restored
-            # afterwards, as plot_characteristics is shared between every map a
-            # report draws - left in place, the first map's size would be reused
-            # for all the rest, whatever their own station count and extent
-            original_markersize = plot_characteristics["plot"]["stations"]["s"]
-            if self.read_instance.mode in ["report", "library"]:
-                self.get_markersize(
-                    relevant_axis,
-                    "map",
-                    networkspeci,
-                    plot_characteristics,
-                    active_map_valid_station_inds=active_map_valid_station_inds,
-                    map_extent=map_extent,
-                )
-            # if using dashboard make z_statistic and active_map_valid_station_inds class variables
-            else:
-                self.canvas_instance.z_statistic = z_statistic
-                self.canvas_instance.active_map_valid_station_inds = (
-                    active_map_valid_station_inds
-                )
-
-        # plot model gridded data
-        plot_grid = var is not None and lon is not None and lat is not None
-        if plot_grid:
-            grid_mesh = relevant_axis.pcolormesh(
-                lon,
-                lat,
-                var,
-                transform=self.canvas_instance.datacrs,
-                **plot_characteristics["plot"]["grid"],
-            )
-
-            # save grid edges of gridded model (first gridded model is the one read),
-            # from mesh cell corners (bottom, right, top, left edges), to plot model domain
-            gridded_label = next(
-                label
-                for label, label_raw in zip(
-                    self.read_instance.data_labels, self.read_instance.data_labels_raw
-                )
-                if label_raw.endswith("::gridded")
-            )
-            corners = grid_mesh.get_coordinates()
-            grid_edges = np.concatenate(
-                (
-                    corners[0, :],
-                    corners[1:, -1],
-                    corners[-1, -2::-1],
-                    corners[-2:0:-1, 0],
-                )
-            )
-            self.read_instance.plotting_params[gridded_label]["grid_edge_longitude"] = grid_edges[:, 0]
-            self.read_instance.plotting_params[gridded_label]["grid_edge_latitude"] = grid_edges[:, 1]
-
-            # allow axis margins around the grid (pcolormesh sticks limits to the grid edges)
-            grid_mesh.sticky_edges.x[:] = []
-            grid_mesh.sticky_edges.y[:] = []
-            relevant_axis.autoscale_view()
-
-        # if not only model gridded data is loaded
-        if plot_stations:
-            # the stations_over_grid style (an edge, by default) only serves to separate
-            # the stations from the gridded field underneath, so apply it only then.
-            # copied, as plot_characteristics is shared between every map a report draws
-            stations_kwargs = copy.deepcopy(plot_characteristics["plot"]["stations"])
-            if plot_grid:
-                stations_kwargs.update(
-                    plot_characteristics["plot"].get("stations_over_grid", {})
-                )
-
-            # plot new station points on map - coloured by currently active z statisitic
-            self.stations_scatter = relevant_axis.scatter(
-                self.read_instance.station_longitudes[networkspeci][
-                    active_map_valid_station_inds
-                ],
-                self.read_instance.station_latitudes[networkspeci][
-                    active_map_valid_station_inds
-                ],
-                c=z_statistic,
-                transform=self.canvas_instance.datacrs,
-                **stations_kwargs,
-            )
-            plot_characteristics["plot"]["stations"]["s"] = original_markersize
-
-            # track plot elements
-            if self.read_instance.mode not in ["report"]:
-                self.track_plot_elements(
-                    self.read_instance.observations_data_label,
-                    "map",
-                    "plot",
-                    [self.stations_scatter],
-                    bias=False,
-                )
 
     def make_distribution(
         self,
