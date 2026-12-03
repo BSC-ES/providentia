@@ -14,7 +14,6 @@ from matplotlib.backend_bases import MouseButton
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.gridspec as gridspec
-from matplotlib.offsetbox import AnchoredOffsetbox
 from matplotlib.path import Path
 import matplotlib.style as mplstyle
 import numpy as np
@@ -1212,8 +1211,8 @@ class Canvas(FigureCanvas):
         """
 
         # remove axis elements from map/cb
-        self.remove_axis_elements(self.plot_axes["map"], "map")
-        self.remove_axis_elements(self.plot_axes["cb"], "cb")
+        self.plotting.remove_axis_elements(self.plot_axes["map"], "map")
+        self.plotting.remove_axis_elements(self.plot_axes["cb"], "cb")
         
         # get speci
         networkspeci = self.get_plot_networkspeci('map')
@@ -1644,7 +1643,7 @@ class Canvas(FigureCanvas):
                         return
 
                 # clear all previously plotted artists for plot type
-                self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
+                self.plotting.remove_axis_elements(self.plot_axes[plot_type], plot_type)
 
                 # get relevant axis
                 ax = self.plot_axes[plot_type]
@@ -1963,7 +1962,7 @@ class Canvas(FigureCanvas):
             if len(self.relative_selected_station_inds) == 0:
                 for plot_type in active_plots:
                     if plot_type != "None":
-                        self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
+                        self.plotting.remove_axis_elements(self.plot_axes[plot_type], plot_type)
                 self.cover_plot_axes()
 
             elif len(self.relative_selected_station_inds) > 0:
@@ -1993,7 +1992,7 @@ class Canvas(FigureCanvas):
         """
 
         # remove grid domain polygon if previously plotted
-        self.remove_axis_objects(
+        self.plotting.remove_axis_objects(
             self.plot_axes["map"].patches, types_to_remove=[matplotlib.patches.Polygon]
         )
 
@@ -4427,149 +4426,6 @@ class Canvas(FigureCanvas):
 
             # restore mouse cursor to normal
             self.read_instance.busy_cursor.unset("handle_fairmode_target_legend_update")
-
-        return None
-
-    def remove_axis_objects(
-        self, ax_elements, elements_to_skip=None, types_to_remove=None
-    ):
-        """
-        Remove objects (artists, lines, collections, patches) from axis
-        """
-
-        # define default argument mutables
-        if elements_to_skip is None:
-            elements_to_skip = []
-        if types_to_remove is None:
-            types_to_remove = []
-
-        # put elements from dicts in lists for periodic plots
-        if isinstance(elements_to_skip, dict):
-            elements_to_skip = list(elements_to_skip.values())
-
-        # it is not possible to remove the elements directly with index from a FeatureArtist
-        # first we need to find the indices of the elements to be removed and remove them
-        # by index one by one (sorting is needed)
-        inds_to_remove = []
-        for element_ii, element in enumerate(ax_elements):
-            if element not in elements_to_skip:
-                if len(types_to_remove) > 0:
-                    if isinstance(element, tuple(types_to_remove)):
-                        inds_to_remove.append(element_ii)
-                else:
-                    inds_to_remove.append(element_ii)
-
-        # remove
-        for element_ii in sorted(inds_to_remove, reverse=True):
-            ax_elements[element_ii].remove()
-
-        return None
-
-    def remove_axis_elements(self, ax, plot_type):
-        """
-        Remove all plotted axis elements
-        """
-
-        # get appropriate axes for nested axes
-        axs_to_remove = []
-        if isinstance(ax, dict):
-            axs_to_remove = list(ax.values())
-        elif isinstance(ax, list):
-            axs_to_remove = ax
-        else:
-            if plot_type == "taylor":
-                axs_to_remove.append(self.plotting.taylor_polar_relevant_axis)
-            axs_to_remove.append(ax)
-
-        # iterate through axes
-        for ax_to_remove in axs_to_remove:
-            # remove all plotted axis elements
-            if plot_type == "legend":
-                leg = ax_to_remove.get_legend()
-                if leg:
-                    leg.remove()
-
-            elif plot_type == "map":
-                self.remove_axis_objects(
-                    ax_to_remove.artists, types_to_remove=[AnchoredOffsetbox]
-                )
-                # PathCollection corresponds to the scatter
-                # QuadMesh corresponds to the pcolormesh from the gridded model
-                self.remove_axis_objects(
-                    ax_to_remove.collections,
-                    types_to_remove=[matplotlib.collections.PathCollection,
-                                     matplotlib.collections.QuadMesh],
-                )
-                # # TODO: Put line collection back into place when we turn on the auto_update in gridlines
-                # self.remove_axis_objects(ax_to_remove.collections, types_to_remove=[matplotlib.collections.PathCollection],
-                #                                                                     matplotlib.collections.LineCollection])
-
-            elif plot_type == "cb":
-                for objects in [ax_to_remove.artists, ax_to_remove.collections]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "timeseries":
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "periodic":
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "periodic-violin":
-                for objects in [
-                    ax_to_remove.lines,
-                    ax_to_remove.artists,
-                    ax_to_remove.collections,
-                ]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "metadata":
-                self.remove_axis_objects(ax_to_remove.texts)
-
-            elif plot_type in ["distribution", "histogram"]:
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type in ["statsummary", "contingencytable", "table"]:
-                self.remove_axis_objects(ax_to_remove.tables)
-
-            elif plot_type in ["taylor", "scatter"]:
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type in ["boxplot"]:
-                for objects in [
-                    ax_to_remove.artists,
-                    ax_to_remove.patches,
-                    ax_to_remove.lines,
-                ]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "fairmode-target":
-                for objects in [
-                    ax_to_remove.lines,
-                    ax_to_remove.artists,
-                    ax_to_remove.patches,
-                    ax_to_remove.texts,
-                ]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "fairmode-statsummary":
-                self.remove_axis_objects(ax_to_remove.lines)
-
-            elif plot_type == "heatmap":
-                for objects in [
-                    ax_to_remove.texts,
-                    ax_to_remove.collections
-                ]:
-                    self.remove_axis_objects(objects)
-
-        # remove tracked plot elements
-        if plot_type in self.plot_elements:
-            self.plot_elements[plot_type]["absolute"] = {}
-            if "bias" in self.plot_elements[plot_type]:
-                del self.plot_elements[plot_type]["bias"]
 
         return None
 

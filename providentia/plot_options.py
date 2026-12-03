@@ -298,7 +298,7 @@ def update_plot_option(canvas_instance, event_source):
                         else:
                             if plot_type == 'heatmap':
                                 # clear all previously plotted artists for plot type
-                                canvas_instance.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
+                                canvas_instance.plotting.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
                                 
                                 # make plot again considering plot option
                                 func = getattr(canvas_instance.plotting, "make_heatmap")
@@ -326,7 +326,7 @@ def update_plot_option(canvas_instance, event_source):
                     else:
                         if plot_type == 'heatmap':
                             # clear all previously plotted artists for plot type
-                            canvas_instance.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
+                            canvas_instance.plotting.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
 
                             # make plot again considering plot option
                             func = getattr(canvas_instance.plotting, "make_heatmap")
@@ -409,7 +409,7 @@ def update_plot_option(canvas_instance, event_source):
                         canvas_instance.update_model_domain_edges()
                     else:
                         # remove grid domain polygon if previously plotted
-                        canvas_instance.remove_axis_objects(
+                        canvas_instance.plotting.remove_axis_objects(
                             canvas_instance.plot_axes["map"].patches,
                             types_to_remove=[matplotlib.patches.Polygon],
                         )
@@ -443,7 +443,7 @@ def update_plot_option(canvas_instance, event_source):
                 # option 'gerrity'
                 elif option == "gerrity":
                     # clear all previously plotted artists for plot type
-                    canvas_instance.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
+                    canvas_instance.plotting.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
 
                     # make plot again considering plot option
                     func = getattr(canvas_instance.plotting, "make_contingencytable")
@@ -460,7 +460,7 @@ def update_plot_option(canvas_instance, event_source):
                 # per-station cloud, so the whole diagram needs remaking
                 elif option == "perstation":
                     # clear all previously plotted artists for plot type
-                    canvas_instance.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
+                    canvas_instance.plotting.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
 
                     # make plot again considering plot option
                     func = getattr(canvas_instance.plotting, "make_taylor")
@@ -478,7 +478,7 @@ def update_plot_option(canvas_instance, event_source):
                 # per-station cloud, so the whole diagram needs remaking
                 elif option == "perstation":
                     # clear all previously plotted artists for plot type
-                    canvas_instance.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
+                    canvas_instance.plotting.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
 
                     # make plot again considering plot option
                     func = getattr(canvas_instance.plotting, "make_taylor")
@@ -1072,7 +1072,7 @@ def redraw_active_options(canvas_instance, data_labels, plot_type, active, plot_
             else:
                 if plot_type == 'heatmap':
                     # clear all previously plotted artists for plot type
-                    canvas_instance.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
+                    canvas_instance.plotting.remove_axis_elements(canvas_instance.plot_axes[plot_type], plot_type)
                     
                     # make plot again considering plot option
                     func = getattr(canvas_instance.plotting, "make_heatmap")

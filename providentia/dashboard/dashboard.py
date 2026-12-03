@@ -2391,7 +2391,7 @@ class Dashboard(QtWidgets.QWidget):
                 previous_plot_type in self.mpl_canvas.plot_axes
             ):
                 ax = self.mpl_canvas.plot_axes[previous_plot_type]
-                self.mpl_canvas.remove_axis_elements(ax, previous_plot_type)
+                self.mpl_canvas.plotting.remove_axis_elements(ax, previous_plot_type)
                 if isinstance(ax, dict):
                     for sub_ax in ax.values():
                         sub_ax.remove()
@@ -2428,7 +2428,7 @@ class Dashboard(QtWidgets.QWidget):
                 changed_plot_type in self.mpl_canvas.plot_axes
             ):
                 ax = self.mpl_canvas.plot_axes[changed_plot_type]
-                self.mpl_canvas.remove_axis_elements(ax, changed_plot_type)
+                self.mpl_canvas.plotting.remove_axis_elements(ax, changed_plot_type)
                 if isinstance(ax, dict):
                     for sub_ax in ax.values():
                         sub_ax.remove()
@@ -3296,7 +3296,7 @@ class Dashboard(QtWidgets.QWidget):
 
             # clear all axes elements
             for plot_type, ax in self.mpl_canvas.plot_axes.items():
-                self.mpl_canvas.remove_axis_elements(ax, plot_type)
+                self.mpl_canvas.plotting.remove_axis_elements(ax, plot_type)
 
             # set current time array, as previous time array
             self.previous_time_array = self.time_array
