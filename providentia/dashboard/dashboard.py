@@ -30,10 +30,9 @@ from ..dashboard_elements import (
     InputDialog,
     MenuEditCommitFilter,
     MultiSwitch,
-    set_cursor,
-    unset_cursor,
 )
-from ..dashboard_elements import set_formatting
+from .components.cursor import set_cursor, unset_cursor
+from .formatting import set_formatting
 from ..fields_menus import (
     init_models,
     init_flags,

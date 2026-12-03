@@ -11,13 +11,9 @@ import numpy as np
 from PyQt5 import QtCore, QtGui
 from PyQt5.QtWidgets import QApplication, QToolTip, QWidget
 
-from .dashboard_elements import (
-    set_formatting,
-    set_cursor,
-    unset_cursor,
-    LegendInlineEditor,
-    LegendEditorCommitFilter,
-)
+from .dashboard_elements import LegendInlineEditor, LegendEditorCommitFilter
+from .dashboard.formatting import set_formatting
+from .dashboard.components.cursor import set_cursor, unset_cursor
 from .plot_aux import get_display_label, get_hex_code, get_map_extent
 
 

@@ -34,12 +34,10 @@ from providentia.auxiliar import (
 )
 from .canvas_menus import SettingsMenu
 from .dashboard_elements import ComboBox, DateTimePicker
-from .dashboard_elements import (
-    set_formatting, 
-    set_cursor, 
-    unset_cursor, 
-    set_highlight_color,
-    populate_colourmap_combobox, 
+from .dashboard.formatting import set_formatting, set_highlight_color
+from .dashboard.components.cursor import set_cursor, unset_cursor
+from .dashboard.colour_options import (
+    populate_colourmap_combobox,
     select_colourmap,
     populate_projection_combobox,
     populate_colour_combobox,

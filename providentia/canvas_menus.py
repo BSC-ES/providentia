@@ -8,7 +8,8 @@ import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, correct_plot_type_name
 from .dashboard_elements import CheckableComboBox, ComboBox, MenuLineEdit
-from .dashboard_elements import set_formatting, ValueSlider
+from .dashboard_elements import ValueSlider
+from .dashboard.formatting import set_formatting
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 settings_dict = yaml.safe_load(
