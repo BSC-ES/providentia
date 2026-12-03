@@ -59,14 +59,20 @@ from ..plot_formatting import (
     format_axis,
     fit_xticklabels,
     harmonise_xy_lims_paradigm,
-    log_validity,
     set_axis_label,
     set_axis_title,
     draw_map_features,
     remove_map_features,
     draw_map_gridlines,
 )
-from ..plot_options_matplotlib import annotation, linear_regression, log_axes, smooth, threshold
+from ..plot_options_matplotlib import (
+    annotation,
+    linear_regression,
+    log_axes,
+    log_validity,
+    smooth,
+    threshold,
+)
 from ..read_aux import (
     get_possible_resampling_resolutions, get_frequency_code, get_grid_title, get_map_lead_days,
     is_gridded_model_forecast
