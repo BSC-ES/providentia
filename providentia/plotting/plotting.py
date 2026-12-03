@@ -4724,7 +4724,6 @@ class Plotting:
                 # currently in view - shared with the dashboard's automatic
                 # sizing, so the same map reads the same way in every mode
                 coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = self.map.get_map_view(
-                    relevant_axis,
                     self.canvas_instance.datacrs,
                     self.read_instance.station_longitudes[networkspeci][active_map_valid_station_inds],
                     self.read_instance.station_latitudes[networkspeci][active_map_valid_station_inds],

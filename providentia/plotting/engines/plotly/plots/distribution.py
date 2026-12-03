@@ -9,6 +9,23 @@ from ....plots.distribution import DistributionPlot
 class DistributionPlotly(DistributionPlot):
     """Distribution drawn with plotly, held by PlottingPlotly as self.distribution"""
 
+    def __init__(self, plotting):
+        """
+        Initialise the DistributionPlotly instance.
+
+        Parameters
+        ----------
+        plotting : object
+            The plotting instance (PlottingPlotly) that holds this object.
+        """
+
+        super().__init__(plotting)
+
+        # figure the plot was last drawn on and its characteristics, set by the drawing method,
+        # so that the methods called on that plot afterwards do not need them passed
+        self.fig = None
+        self.plot_characteristics = None
+
     def make_distribution(
         self,
         fig,
@@ -46,11 +63,15 @@ class DistributionPlotly(DistributionPlot):
             Minimum and maximum of the statistic's own per-station values, see get_distribution_data.
         """
 
+        # keep the figure drawn on and its characteristics for the methods called on this plot afterwards
+        self.fig = fig
+        self.plot_characteristics = plot_characteristics
+
         # get PDF per data label (None if the plot is not made)
         distribution_data = self.get_distribution_data(
             networkspeci,
             data_labels,
-            plot_characteristics,
+            self.plot_characteristics,
             plot_options,
             data_range_min=data_range_min,
             data_range_max=data_range_max,
@@ -62,17 +83,17 @@ class DistributionPlotly(DistributionPlot):
         x_grid, PDFs_sampled, bias = distribution_data
 
         # keep only the room that the tick labels and the titles need (see make_timeseries)
-        fig.update_layout(margin=plot_characteristics["margin"])
+        self.fig.update_layout(margin=self.plot_characteristics["margin"])
 
         # plot horizontal line across x axis at 0 if bias plot
         if bias:
             add_bias_line(
-                fig, plot_characteristics["bias_line"], plot_characteristics["bias_line"]["y"]
+                self.fig, self.plot_characteristics["bias_line"], self.plot_characteristics["bias_line"]["y"]
             )
 
         # iterate through data labels, with every point of the PDF as in matplotlib
         for data_label, PDF_sampled in PDFs_sampled.items():
-            fig.add_trace(
+            self.fig.add_trace(
                 go.Scatter(
                     x=x_grid,
                     y=PDF_sampled,
@@ -80,6 +101,6 @@ class DistributionPlotly(DistributionPlot):
                     name=data_label,
                     # model colours are RGB tuples (0-1), which plotly does not accept
                     line_color=to_hex(self.plotting.read_instance.plotting_params[data_label]["colour"]),
-                    line_width=plot_characteristics["plot"]["linewidth"],
+                    line_width=self.plot_characteristics["plot"]["linewidth"],
                 )
             )

@@ -6,6 +6,23 @@ from ....plots.distribution import DistributionPlot
 class DistributionMatplotlib(DistributionPlot):
     """Distribution drawn with matplotlib, held by PlottingMatplotlib as self.distribution"""
 
+    def __init__(self, plotting):
+        """
+        Initialise the DistributionMatplotlib instance.
+
+        Parameters
+        ----------
+        plotting : object
+            The plotting instance (PlottingMatplotlib) that holds this object.
+        """
+
+        super().__init__(plotting)
+
+        # axis the plot was last drawn on and its characteristics, set by the drawing method, so that the methods
+        # called on that plot afterwards do not need it passed
+        self.ax = None
+        self.plot_characteristics = None
+
     def make_distribution(
         self,
         relevant_axis,
@@ -44,11 +61,15 @@ class DistributionMatplotlib(DistributionPlot):
             Minimum and maximum of the statistic's own per-station values, see get_distribution_data.
         """
 
+        # keep the axis drawn on and its characteristics for the methods called on this plot afterwards
+        self.ax = relevant_axis
+        self.plot_characteristics = plot_characteristics
+
         # get PDF per data label (None if the plot is not made)
         distribution_data = self.get_distribution_data(
             networkspeci,
             data_labels,
-            plot_characteristics,
+            self.plot_characteristics,
             plot_options,
             data_range_min=data_range_min,
             data_range_max=data_range_max,
@@ -62,7 +83,7 @@ class DistributionMatplotlib(DistributionPlot):
         # plot horizontal line across x axis at 0 if bias plot
         if bias:
             bias_line = add_bias_line(
-                relevant_axis, plot_characteristics["bias_line"], plot_characteristics["bias_line"]["y"]
+                self.ax, self.plot_characteristics["bias_line"], self.plot_characteristics["bias_line"]["y"]
             )
             # track plot elements
             if self.plotting.read_instance.mode not in ["report"]:
@@ -73,11 +94,11 @@ class DistributionMatplotlib(DistributionPlot):
         # iterate through data labels
         for data_label, PDF_sampled in PDFs_sampled.items():
             # make plot
-            self.plotting.distribution_plot = relevant_axis.plot(
+            self.plotting.distribution_plot = self.ax.plot(
                 x_grid,
                 PDF_sampled,
                 color=self.plotting.read_instance.plotting_params[data_label]["colour"],
-                **plot_characteristics["plot"],
+                **self.plot_characteristics["plot"],
             )
 
             # track plot elements

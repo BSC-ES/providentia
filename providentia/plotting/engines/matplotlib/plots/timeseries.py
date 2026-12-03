@@ -6,6 +6,23 @@ from ....plots.timeseries import TimeseriesPlot
 class TimeseriesMatplotlib(TimeseriesPlot):
     """Timeseries drawn with matplotlib, held by PlottingMatplotlib as self.timeseries"""
 
+    def __init__(self, plotting):
+        """
+        Initialise the TimeseriesMatplotlib instance.
+
+        Parameters
+        ----------
+        plotting : object
+            The plotting instance (PlottingMatplotlib) that holds this object.
+        """
+
+        super().__init__(plotting)
+
+        # axis the plot was last drawn on and its characteristics, set by the drawing method, so that the methods
+        # called on that plot afterwards do not need it passed
+        self.ax = None
+        self.plot_characteristics = None
+
     def make_timeseries(
         self,
         relevant_axis,
@@ -37,6 +54,10 @@ class TimeseriesMatplotlib(TimeseriesPlot):
             Chunk resolution.
         """
 
+        # keep the axis drawn on and its characteristics for the methods called on this plot afterwards
+        self.ax = relevant_axis
+        self.plot_characteristics = plot_characteristics
+
         # create list for timeseries plot
         self.plotting.timeseries_plot = []
 
@@ -44,7 +65,7 @@ class TimeseriesMatplotlib(TimeseriesPlot):
         timeseries, bias_line_y, bias = self.get_timeseries_data(
             networkspeci,
             data_labels,
-            plot_characteristics,
+            self.plot_characteristics,
             plot_options,
             chunk_stat=chunk_stat,
             chunk_resolution=chunk_resolution,
@@ -52,7 +73,7 @@ class TimeseriesMatplotlib(TimeseriesPlot):
 
         # plot horizontal line across x axis if bias plot
         if bias_line_y is not None:
-            bias_line = add_bias_line(relevant_axis, plot_characteristics["bias_line"], bias_line_y)
+            bias_line = add_bias_line(self.ax, self.plot_characteristics["bias_line"], bias_line_y)
             # track plot elements
             if self.plotting.read_instance.mode not in ["report"]:
                 self.plotting.track_plot_elements(
@@ -64,19 +85,19 @@ class TimeseriesMatplotlib(TimeseriesPlot):
             # get marker size (for report and library)
             if self.plotting.read_instance.mode in ["report", "library"]:
                 self.plotting.get_markersize(
-                    relevant_axis,
+                    self.ax,
                     "timeseries",
                     networkspeci,
-                    plot_characteristics,
+                    self.plot_characteristics,
                     data=ts,
                 )
 
             # make timeseries plot
             self.plotting.timeseries_plot.append(
-                relevant_axis.plot(
+                self.ax.plot(
                     ts,
                     color=self.plotting.read_instance.plotting_params[data_label]["colour"],
-                    **plot_characteristics["plot"],
+                    **self.plot_characteristics["plot"],
                 )
             )
 

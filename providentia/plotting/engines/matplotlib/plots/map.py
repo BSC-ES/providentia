@@ -11,6 +11,23 @@ from ....plots.map import MapPlot
 class MapMatplotlib(MapPlot):
     """Map drawn with matplotlib, held by PlottingMatplotlib as self.map"""
 
+    def __init__(self, plotting):
+        """
+        Initialise the MapMatplotlib instance.
+
+        Parameters
+        ----------
+        plotting : object
+            The plotting instance (PlottingMatplotlib) that holds this object.
+        """
+
+        super().__init__(plotting)
+
+        # axis the plot was last drawn on and its characteristics, set by the drawing method, so that the methods
+        # called on that plot afterwards do not need it passed
+        self.ax = None
+        self.plot_characteristics = None
+
     def make_map(
         self,
         relevant_axis,
@@ -59,6 +76,10 @@ class MapMatplotlib(MapPlot):
             the stations that will actually be on show.
         """
 
+        # keep the axis drawn on and its characteristics for the methods called on this plot afterwards
+        self.ax = relevant_axis
+        self.plot_characteristics = plot_characteristics
+
         # get statistic per station (None if only model gridded data is loaded)
         z_statistic, active_map_valid_station_inds = self.get_map_data(
             networkspeci, zstat, labela=labela, labelb=labelb, date_range=date_range
@@ -71,13 +92,13 @@ class MapMatplotlib(MapPlot):
             # afterwards, as plot_characteristics is shared between every map a
             # report draws - left in place, the first map's size would be reused
             # for all the rest, whatever their own station count and extent
-            original_markersize = plot_characteristics["plot"]["stations"]["s"]
+            original_markersize = self.plot_characteristics["plot"]["stations"]["s"]
             if self.plotting.read_instance.mode in ["report", "library"]:
                 self.plotting.get_markersize(
-                    relevant_axis,
+                    self.ax,
                     "map",
                     networkspeci,
-                    plot_characteristics,
+                    self.plot_characteristics,
                     active_map_valid_station_inds=active_map_valid_station_inds,
                     map_extent=map_extent,
                 )
@@ -91,12 +112,12 @@ class MapMatplotlib(MapPlot):
         # plot model gridded data
         plot_grid = var is not None and lon is not None and lat is not None
         if plot_grid:
-            grid_mesh = relevant_axis.pcolormesh(
+            grid_mesh = self.ax.pcolormesh(
                 lon,
                 lat,
                 var,
                 transform=self.plotting.canvas_instance.datacrs,
-                **plot_characteristics["plot"]["grid"],
+                **self.plot_characteristics["plot"]["grid"],
             )
 
             # save grid edges of gridded model (first gridded model is the one read),
@@ -123,21 +144,21 @@ class MapMatplotlib(MapPlot):
             # allow axis margins around the grid (pcolormesh sticks limits to the grid edges)
             grid_mesh.sticky_edges.x[:] = []
             grid_mesh.sticky_edges.y[:] = []
-            relevant_axis.autoscale_view()
+            self.ax.autoscale_view()
 
         # if not only model gridded data is loaded
         if plot_stations:
             # the stations_over_grid style (an edge, by default) only serves to separate
             # the stations from the gridded field underneath, so apply it only then.
             # copied, as plot_characteristics is shared between every map a report draws
-            stations_kwargs = copy.deepcopy(plot_characteristics["plot"]["stations"])
+            stations_kwargs = copy.deepcopy(self.plot_characteristics["plot"]["stations"])
             if plot_grid:
                 stations_kwargs.update(
-                    plot_characteristics["plot"].get("stations_over_grid", {})
+                    self.plot_characteristics["plot"].get("stations_over_grid", {})
                 )
 
             # plot new station points on map - coloured by currently active z statisitic
-            self.plotting.stations_scatter = relevant_axis.scatter(
+            self.plotting.stations_scatter = self.ax.scatter(
                 self.plotting.read_instance.station_longitudes[networkspeci][
                     active_map_valid_station_inds
                 ],
@@ -148,7 +169,7 @@ class MapMatplotlib(MapPlot):
                 transform=self.plotting.canvas_instance.datacrs,
                 **stations_kwargs,
             )
-            plot_characteristics["plot"]["stations"]["s"] = original_markersize
+            self.plot_characteristics["plot"]["stations"]["s"] = original_markersize
 
             # track plot elements
             if self.plotting.read_instance.mode not in ["report"]:
@@ -160,17 +181,15 @@ class MapMatplotlib(MapPlot):
                     bias=False,
                 )
 
-    def get_map_view(self, ax, datacrs, longitudes, latitudes, map_extent=None):
+    def get_map_view(self, datacrs, longitudes, latitudes, map_extent=None):
         """
-        Read from a matplotlib map axis the inputs self.calculate_map_marker_size() needs
+        Read from a matplotlib map axis the inputs calculate_map_marker_size() needs
         to size the markers by how densely the stations fill the visible map:
         the station positions, the visible area (in the same coordinates as
         the positions) and the size of the axis in pixels.
 
         Parameters
         ----------
-        ax : matplotlib.axes.Axes
-            Map axis the stations are plotted on
         datacrs : cartopy.crs.CRS
             CRS the station coordinates are given in
         longitudes : numpy array
@@ -212,9 +231,9 @@ class MapMatplotlib(MapPlot):
         elif longitudes.size > 0:
             # count against the axis's current view, in the axis's own projected
             # coordinates rather than lon/lat, so this holds for every projection
-            projected = ax.projection.transform_points(datacrs, longitudes, latitudes)
+            projected = self.ax.projection.transform_points(datacrs, longitudes, latitudes)
             coords_x, coords_y = projected[:, 0], projected[:, 1]
-            xlim, ylim = ax.get_xlim(), ax.get_ylim()
+            xlim, ylim = self.ax.get_xlim(), self.ax.get_ylim()
             view_x = (min(xlim), max(xlim))
             view_y = (min(ylim), max(ylim))
         else:
@@ -225,12 +244,12 @@ class MapMatplotlib(MapPlot):
             coords_y,
             view_x,
             view_y,
-            ax.bbox.width,
-            ax.bbox.height,
-            ax.figure.dpi,
+            self.ax.bbox.width,
+            self.ax.bbox.height,
+            self.ax.figure.dpi,
         )
 
-    def get_map_marker_sizes(self, ax, datacrs, longitudes, latitudes):
+    def get_map_marker_sizes(self, datacrs, longitudes, latitudes):
         """
         Get the automatic size of the unselected and selected stations of a
         matplotlib map, from how densely the stations fill the visible map
@@ -239,8 +258,6 @@ class MapMatplotlib(MapPlot):
 
         Parameters
         ----------
-        ax : matplotlib.axes.Axes
-            Map axis the stations are plotted on
         datacrs : cartopy.crs.CRS
             CRS the station coordinates are given in
         longitudes : numpy array
@@ -260,7 +277,7 @@ class MapMatplotlib(MapPlot):
         # bigger markers - as well as how crowded the network is and how large
         # the panel is, none of which a zoom ratio on its own can see
         coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = self.get_map_view(
-            ax, datacrs, longitudes, latitudes
+            datacrs, longitudes, latitudes
         )
         unsel_size = self.calculate_map_marker_size(
             coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi
@@ -269,7 +286,7 @@ class MapMatplotlib(MapPlot):
 
         return unsel_size, sel_size
 
-    def get_map_marker_opacities(self, ax, any_selected):
+    def get_map_marker_opacities(self, any_selected):
         """
         Get the automatic opacity of the unselected and selected stations of a
         matplotlib map, from how far it is zoomed in: fainter when it shows the
@@ -278,8 +295,6 @@ class MapMatplotlib(MapPlot):
 
         Parameters
         ----------
-        ax : matplotlib.axes.Axes
-            Map axis the stations are plotted on
         any_selected : bool
             Whether any station is selected
 
@@ -295,11 +310,11 @@ class MapMatplotlib(MapPlot):
         # extent as a "fully zoomed out" reference - both in the same
         # (projected) coordinate space, so this ratio is meaningful
         # regardless of which projection is currently selected
-        xlim = ax.get_xlim()
-        ylim = ax.get_ylim()
+        xlim = self.ax.get_xlim()
+        ylim = self.ax.get_ylim()
         current_area = abs(xlim[1] - xlim[0]) * abs(ylim[1] - ylim[0])
-        x0, x1 = ax.projection.x_limits
-        y0, y1 = ax.projection.y_limits
+        x0, x1 = self.ax.projection.x_limits
+        y0, y1 = self.ax.projection.y_limits
         global_area = abs(x1 - x0) * abs(y1 - y0)
 
         if (current_area <= 0) or (global_area <= 0):

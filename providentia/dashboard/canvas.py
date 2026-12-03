@@ -3085,7 +3085,6 @@ class Canvas(FigureCanvas):
         networkspeci = self.read_instance.networkspeci
         station_inds = getattr(self, "active_map_valid_station_inds", [])
         unsel_size, sel_size = self.plotting.map.get_map_marker_sizes(
-            ax,
             self.datacrs,
             self.read_instance.station_longitudes[networkspeci][station_inds],
             self.read_instance.station_latitudes[networkspeci][station_inds],
@@ -3094,7 +3093,7 @@ class Canvas(FigureCanvas):
             self, "absolute_selected_station_inds", np.array([], dtype=np.int32)
         )
         any_selected = len(selected) > 0
-        unsel_opacity, sel_opacity = self.plotting.map.get_map_marker_opacities(ax, any_selected)
+        unsel_opacity, sel_opacity = self.plotting.map.get_map_marker_opacities(any_selected)
 
         # keep the underlying config in sync too - read by anything resolving
         # marker style from it directly, and by the manual sliders if

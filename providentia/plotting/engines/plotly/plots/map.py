@@ -36,6 +36,11 @@ class MapPlotly(MapPlot):
         # change with the data
         self.projected_map_lines = {}
 
+        # figure the plot was last drawn on and its characteristics, set by the drawing method,
+        # so that the methods called on that plot afterwards do not need them passed
+        self.fig = None
+        self.plot_characteristics = None
+
     def make_map(
         self,
         fig,
@@ -87,6 +92,10 @@ class MapPlotly(MapPlot):
             Extent of the map (not used yet in plotly, which shows all the data).
         """
 
+        # keep the figure drawn on and its characteristics for the methods called on this plot afterwards
+        self.fig = fig
+        self.plot_characteristics = plot_characteristics
+
         # get statistic per station (None if only model gridded data is loaded)
         z_statistic, active_map_valid_station_inds = self.get_map_data(
             networkspeci, zstat, labela=labela, labelb=labelb, date_range=date_range
@@ -98,7 +107,7 @@ class MapPlotly(MapPlot):
         map_template = self.plotting.canvas_instance.plot_characteristics_templates["map"]
         # decimals of the values on hover: only the dashboard has them in its characteristics
         # (2), so the same number is used when they are not given
-        rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+        rounding = self.plot_characteristics.get("marker_annotate_rounding", 2)
         plot_grid = var is not None and lon is not None and lat is not None
 
         # points of the data in projected coordinates, to set the limits of the map
@@ -122,7 +131,7 @@ class MapPlotly(MapPlot):
             # regular raster in projected coordinates, each pixel with the value of its
             # nearest cell, so that the values on hover are the ones of the model
             cell_tree = cKDTree(cells)
-            raster_shape = plot_characteristics["raster_shape"]
+            raster_shape = self.plot_characteristics["raster_shape"]
             raster_x = np.linspace(cells[:, 0].min(), cells[:, 0].max(), raster_shape[1])
             raster_y = np.linspace(cells[:, 1].min(), cells[:, 1].max(), raster_shape[0])
             pixels_x, pixels_y = np.meshgrid(raster_x, raster_y)
@@ -137,14 +146,14 @@ class MapPlotly(MapPlot):
             # longitude and latitude of each pixel, for the hover box
             pixels_lonlat = datacrs.transform_points(projection, pixels_x, pixels_y)[..., :2]
 
-            fig.add_trace(
+            self.fig.add_trace(
                 go.Heatmap(
                     x=raster_x,
                     y=raster_y,
                     z=raster,
                     customdata=pixels_lonlat.astype(np.float32),
                     coloraxis="coloraxis",
-                    opacity=plot_characteristics["plot"]["grid"]["alpha"],
+                    opacity=self.plot_characteristics["plot"]["grid"]["alpha"],
                     hovertemplate=(
                         "Grid: %{{z:.{}f}}<br>Longitude: %{{customdata[0]:.2f}}"
                         "<br>Latitude: %{{customdata[1]:.2f}}<extra></extra>"
@@ -189,7 +198,7 @@ class MapPlotly(MapPlot):
                 geometries = []
             for geometry in geometries:
                 projected = projection.project_geometry(geometry, datacrs).simplify(
-                    plot_characteristics["land_tolerance"]
+                    self.plot_characteristics["land_tolerance"]
                 )
                 for polygon in getattr(projected, "geoms", [projected]):
                     if polygon.is_empty:
@@ -239,7 +248,7 @@ class MapPlotly(MapPlot):
                     np.array(line_y, dtype=np.float32),
                 )
             line_x, line_y = self.projected_map_lines[key]
-            fig.add_trace(
+            self.fig.add_trace(
                 go.Scattergl(
                     x=line_x,
                     y=line_y,
@@ -250,7 +259,7 @@ class MapPlotly(MapPlot):
             )
 
         # edge of the world, over the grid as the coastlines
-        fig.add_trace(
+        self.fig.add_trace(
             go.Scattergl(
                 x=np.array(boundary_x, dtype=np.float32),
                 y=np.array(boundary_y, dtype=np.float32),
@@ -303,7 +312,7 @@ class MapPlotly(MapPlot):
             # an edge separates the stations from the gridded field underneath
             marker_line = {"width": 0}
             if plot_grid:
-                stations_over_grid = plot_characteristics["plot"].get("stations_over_grid", {})
+                stations_over_grid = self.plot_characteristics["plot"].get("stations_over_grid", {})
                 marker_line = {
                     "color": stations_over_grid.get("edgecolor", "black"),
                     "width": 2 * stations_over_grid.get("linewidth", 0.4),
@@ -318,9 +327,8 @@ class MapPlotly(MapPlot):
                 selected = np.isin(
                     shown_station_inds, self.plotting.read_instance.relative_selected_station_inds
                 )
-            if plot_characteristics.get("marker_automatic", False):
+            if self.plot_characteristics.get("marker_automatic", False):
                 view_x, view_y, panel_width, panel_height = self.get_map_view(
-                    plot_characteristics,
                     self.plotting.figure_size,
                     np.concatenate(extent_points + [stations[shown]]),
                 )
@@ -337,7 +345,7 @@ class MapPlotly(MapPlot):
                     projection, view_x, view_y, len(stations[shown]), has_selection, selected
                 )
             else:
-                zero_selected = plot_characteristics["marker_zero_stations_selected"]
+                zero_selected = self.plot_characteristics["marker_zero_stations_selected"]
                 sizes = np.full(len(shown_station_inds), zero_selected["size"], dtype=np.float64)
                 opacities = np.full(
                     len(shown_station_inds), zero_selected["opacity"], dtype=np.float64
@@ -347,10 +355,10 @@ class MapPlotly(MapPlot):
                         ("marker_selected", selected),
                         ("marker_unselected", ~selected),
                     ]:
-                        sizes[points] = plot_characteristics[style]["size"]
-                        opacities[points] = plot_characteristics[style]["opacity"]
+                        sizes[points] = self.plot_characteristics[style]["size"]
+                        opacities[points] = self.plot_characteristics[style]["opacity"]
 
-            fig.add_trace(
+            self.fig.add_trace(
                 go.Scattergl(
                     x=stations[shown, 0],
                     y=stations[shown, 1],
@@ -375,12 +383,12 @@ class MapPlotly(MapPlot):
         # axes without ticks and with the same scale, limited to the data with a margin; the
         # fixed style is in the layout of the plot characteristics, copied as they are shared
         # between every map drawn
-        layout = copy.deepcopy(plot_characteristics["layout"])
+        layout = copy.deepcopy(self.plot_characteristics["layout"])
         layout["shapes"] = shapes
         # room under the map, in pixels, for the colourbar and white space above it
         layout["margin"] = {
-            **plot_characteristics["margin"],
-            "b": plot_characteristics["colourbar_height"],
+            **self.plot_characteristics["margin"],
+            "b": self.plot_characteristics["colourbar_height"],
         }
         if extent_points:
             extent_points = np.concatenate(extent_points)
@@ -399,7 +407,7 @@ class MapPlotly(MapPlot):
                 zstat,
                 np.nanmin(plotted_values),
                 np.nanmax(plotted_values),
-                plot_characteristics,
+                self.plot_characteristics,
                 speci,
             )
             color_palettes = yaml.safe_load(
@@ -425,9 +433,9 @@ class MapPlotly(MapPlot):
             ).tolist()
             coloraxis["colorbar"]["title"]["text"] = z_label
             layout["coloraxis"] = coloraxis
-        fig.update_layout(**layout)
+        self.fig.update_layout(**layout)
 
-    def get_map_view(self, plot_characteristics, figure_size, extent_points):
+    def get_map_view(self, figure_size, extent_points):
         """
         Get the part of the world a plotly map shows as it is first shown, and the panel it
         is drawn in, which the automatic size and opacity of its stations are measured on
@@ -435,8 +443,6 @@ class MapPlotly(MapPlot):
 
         Parameters
         ----------
-        plot_characteristics : dict
-            Plot characteristics of the map.
         figure_size : tuple
             Width and height in pixels of where the figure is shown.
         extent_points : np.ndarray
@@ -457,9 +463,9 @@ class MapPlotly(MapPlot):
 
         # panel of the map: the figure without its margins, the colourbar under it included
         width, height = figure_size
-        margin = plot_characteristics["margin"]
+        margin = self.plot_characteristics["margin"]
         panel_width = max(width - margin.get("l", 0) - margin.get("r", 0), 1)
-        panel_height = max(height - margin.get("t", 0) - plot_characteristics["colourbar_height"], 1)
+        panel_height = max(height - margin.get("t", 0) - self.plot_characteristics["colourbar_height"], 1)
 
         # range of the axes as the layout sets it, the data with a margin of 5% on each side,
         # which plotly widens along one axis to fill the panel, as both have the same scale
