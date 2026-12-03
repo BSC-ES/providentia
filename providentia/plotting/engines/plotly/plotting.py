@@ -18,6 +18,7 @@ from .plot_aux import (
 )
 from .plot_options import add_bias_line, format_plot_options
 from ...plotting import Plotting
+from .plots.timeseries import TimeseriesPlotly
 from ....statistics import generate_colourbar_detail
 
 
@@ -45,6 +46,9 @@ class PlottingPlotly(Plotting):
         # projection and resolution as projecting them takes about a second and they do not
         # change with the data
         self.projected_map_lines = {}
+
+        # each plot moved to plots/ is drawn by its own object, reached through make_<plot> below
+        self.timeseries = TimeseriesPlotly(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -197,6 +201,47 @@ class PlottingPlotly(Plotting):
 
         # apply the plot options (log axes, ...)
         format_plot_options(fig, plot_options)
+
+    def make_timeseries(
+        self,
+        fig,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        chunk_stat=None,
+        chunk_resolution=None,
+    ):
+        """
+        Draws the timeseries, see TimeseriesPlotly.make_timeseries.
+
+        Parameters
+        ----------
+        fig : plotly.graph_objects.Figure
+            Figure to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        chunk_stat : str, optional
+            Chunk statistic.
+        chunk_resolution : str, optional
+            Chunk resolution.
+        """
+
+        return self.timeseries.make_timeseries(
+            fig,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            chunk_stat=chunk_stat,
+            chunk_resolution=chunk_resolution,
+        )
 
     def make_map(
         self,
@@ -589,73 +634,6 @@ class PlottingPlotly(Plotting):
             layout["coloraxis"] = coloraxis
         fig.update_layout(**layout)
 
-
-    def make_timeseries(
-        self,
-        fig,
-        networkspeci,
-        data_labels,
-        plot_characteristics,
-        plot_options,
-        chunk_stat=None,
-        chunk_resolution=None,
-    ):
-        """
-        Renders temporal data as a plotly scatter, optionally applying statistical chunking or bias calculations.
-
-        Parameters
-        ----------
-        fig : plotly.graph_objects.Figure
-            Figure to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
-        data_labels : list
-            Data arrays to plot.
-        plot_characteristics : dict
-            Plot characteristics.
-        plot_options : list
-            Options to configure plot.
-        chunk_stat : str, optional
-            Chunk statistic.
-        chunk_resolution : str, optional
-            Chunk resolution.
-        """
-
-        # get timeseries per data label, and position of bias line (None if there is none)
-        timeseries, bias_line_y, bias = self.get_timeseries_data(
-            networkspeci,
-            data_labels,
-            plot_characteristics,
-            plot_options,
-            chunk_stat=chunk_stat,
-            chunk_resolution=chunk_resolution,
-        )
-
-        # plotly leaves 80px on the left, right and bottom and 100px on top by default: only the
-        # room that the tick labels and the title need is kept, so that the plot takes more of
-        # the figure
-        fig.update_layout(margin=plot_characteristics["margin"])
-
-        # plot horizontal line across x axis if bias plot
-        if bias_line_y is not None:
-            add_bias_line(fig, plot_characteristics["bias_line"], bias_line_y)
-
-        # iterate through data labels
-        for data_label, ts in timeseries.items():
-            # drop missing values, otherwise plotly fits the time axis to the whole period
-            # (matplotlib skips them when autoscaling)
-            ts_valid = ts.dropna()
-            fig.add_trace(
-                go.Scatter(
-                    x=ts_valid.index,
-                    y=ts_valid.values,
-                    mode="markers",
-                    name=data_label,
-                    marker_size=plot_characteristics["marker_size"],
-                    # model colours are RGB tuples (0-1), which plotly does not accept
-                    marker_color=to_hex(self.read_instance.plotting_params[data_label]["colour"]),
-                )
-            )
 
     def make_distribution(
         self,

@@ -17,11 +17,29 @@ from ...plot_formatting import (
 )
 from .plot_options import add_bias_line, format_plot_options
 from ...plotting import Plotting, fairmode_settings
+from .plots.timeseries import TimeseriesMatplotlib
 from ....warnings_prv import show_message
 
 
 class PlottingMatplotlib(Plotting):
     """Class for plotting with matplotlib: PyQt dashboard (desktop app), report and library"""
+
+    def __init__(self, read_instance=None, canvas_instance=None):
+        """
+        Initialise the PlottingMatplotlib instance.
+
+        Parameters
+        ----------
+        read_instance : object, optional
+            The data management instance containing configuration and raw data.
+        canvas_instance : object, optional
+            The instance that holds the plot characteristics and the selected data.
+        """
+
+        super().__init__(read_instance=read_instance, canvas_instance=canvas_instance)
+
+        # each plot moved to plots/ is drawn by its own object, reached through make_<plot> below
+        self.timeseries = TimeseriesMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -291,6 +309,47 @@ class PlottingMatplotlib(Plotting):
             if not cb:
                 cb_ax.set_visible(False)
 
+    def make_timeseries(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        chunk_stat=None,
+        chunk_resolution=None,
+    ):
+        """
+        Draws the timeseries, see TimeseriesMatplotlib.make_timeseries.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        chunk_stat : str, optional
+            Chunk statistic.
+        chunk_resolution : str, optional
+            Chunk resolution.
+        """
+
+        return self.timeseries.make_timeseries(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            chunk_stat=chunk_stat,
+            chunk_resolution=chunk_resolution,
+        )
+
     def make_map(
         self,
         relevant_axis,
@@ -438,100 +497,6 @@ class PlottingMatplotlib(Plotting):
                     "plot",
                     [self.stations_scatter],
                     bias=False,
-                )
-
-    def make_timeseries(
-        self,
-        relevant_axis,
-        networkspeci,
-        data_labels,
-        plot_characteristics,
-        plot_options,
-        chunk_stat=None,
-        chunk_resolution=None,
-    ):
-        """
-        Renders temporal data as a line plot, optionally applying statistical chunking or bias calculations.
-
-        Parameters
-        ----------
-        relevant_axis : object
-            Axis to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
-        data_labels : list
-            Data arrays to plot.
-        plot_characteristics : dict
-            Plot characteristics.
-        plot_options : list
-            Options to configure plot.
-        chunk_stat : str, optional
-            Chunk statistic.
-        chunk_resolution : str, optional
-            Chunk resolution.
-        """
-
-        # create list for timeseries plot
-        self.timeseries_plot = []
-
-        # get timeseries per data label, and position of bias line (None if there is none)
-        timeseries, bias_line_y, bias = self.get_timeseries_data(
-            networkspeci,
-            data_labels,
-            plot_characteristics,
-            plot_options,
-            chunk_stat=chunk_stat,
-            chunk_resolution=chunk_resolution,
-        )
-
-        # plot horizontal line across x axis if bias plot
-        if bias_line_y is not None:
-            bias_line = add_bias_line(relevant_axis, plot_characteristics["bias_line"], bias_line_y)
-            # track plot elements
-            if self.read_instance.mode not in ["report"]:
-                self.track_plot_elements(
-                    "ALL", "timeseries", "bias_line", [bias_line], bias=bias
-                )
-
-        # iterate through data labels
-        for data_label, ts in timeseries.items():
-            # get marker size (for report and library)
-            if self.read_instance.mode in ["report", "library"]:
-                self.get_markersize(
-                    relevant_axis,
-                    "timeseries",
-                    networkspeci,
-                    plot_characteristics,
-                    data=ts,
-                )
-
-            # make timeseries plot
-            self.timeseries_plot.append(
-                relevant_axis.plot(
-                    ts,
-                    color=self.read_instance.plotting_params[data_label]["colour"],
-                    **plot_characteristics["plot"],
-                )
-            )
-
-            # update maximum smooth value
-            if self.read_instance.mode not in ["report", "library"]:
-                self.canvas_instance.timeseries_smooth_window_sl.setMaximum(len(ts))
-                # the window is shown as the time it spans, which changes with
-                # the resolution drawn at whether or not its step count does
-                self.canvas_instance.timeseries_smooth_window_sl.refresh_readout()
-                # To get straight line
-                # if self.canvas_instance.timeseries_smooth_window_sl.value() != (len(ts)*2 - 1):
-                #     self.canvas_instance.timeseries_smooth_window_sl.setMaximum(int(len(ts)*2 - 1))
-
-            # track plot elements
-            if self.read_instance.mode not in ["report"]:
-                self.track_plot_elements(
-                    data_label,
-                    "timeseries",
-                    "plot",
-                    self.timeseries_plot[-1],
-                    bias=bias,
                 )
 
     def make_distribution(
