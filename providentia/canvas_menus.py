@@ -30,33 +30,6 @@ elif operating_system in ["Windows", "MINGW32_NT", "MINGW64_NT"]:
     )
 
 
-def get_smoothing_timestep(canvas_instance):
-    """
-    Get the temporal resolution of the points the timeseries smoothing window
-    counts: the chunks when the timeseries is chunked, otherwise the data's
-    own (see plot_options.smooth()).
-
-    Parameters
-    ----------
-    canvas_instance : instance
-        Canvas instance
-
-    Returns
-    -------
-    str or None
-        Temporal resolution, or None if it cannot be told yet
-    """
-
-    chunk_stat = getattr(canvas_instance, "timeseries_chunk_stat", None)
-    chunk_resolution = getattr(canvas_instance, "timeseries_chunk_resolution", None)
-    if (chunk_stat is not None) and (chunk_resolution is not None):
-        chunk_texts = [chunk_stat.currentText(), chunk_resolution.currentText()]
-        if not any(text in ["", "None"] for text in chunk_texts):
-            return chunk_resolution.currentText()
-
-    return getattr(canvas_instance.read_instance, "active_resolution", None)
-
-
 class SettingsMenu(object):
     def __init__(self, plot_type, canvas_instance, read_instance):
         """
@@ -326,7 +299,7 @@ class SettingsMenu(object):
             self.canvas_instance,
             value_divisor=element_settings.get("value_divisor", 1),
             unit=element_settings.get("value_unit"),
-            get_timestep=partial(get_smoothing_timestep, self.canvas_instance),
+            get_timestep=self.get_smoothing_timestep,
         )
         slider.setTracking(element_settings["tracking"])
         slider.setTickInterval(element_settings["tick_interval"])
@@ -352,6 +325,29 @@ class SettingsMenu(object):
         slider.valueChanged.connect(partial(self.connect, element_settings["function"]))
 
         return slider
+
+    def get_smoothing_timestep(self):
+        """
+        Get the temporal resolution of the points the timeseries smoothing
+        window counts: the chunks when the timeseries is chunked, otherwise
+        the data's own (see plot_options.smooth()).
+
+        Returns
+        -------
+        str or None
+            Temporal resolution, or None if it cannot be told yet
+        """
+
+        chunk_stat = getattr(self.canvas_instance, "timeseries_chunk_stat", None)
+        chunk_resolution = getattr(
+            self.canvas_instance, "timeseries_chunk_resolution", None
+        )
+        if (chunk_stat is not None) and (chunk_resolution is not None):
+            chunk_texts = [chunk_stat.currentText(), chunk_resolution.currentText()]
+            if not any(text in ["", "None"] for text in chunk_texts):
+                return chunk_resolution.currentText()
+
+        return getattr(self.canvas_instance.read_instance, "active_resolution", None)
 
     def add_checkable_combobox(self, element_settings):
         """

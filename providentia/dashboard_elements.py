@@ -738,7 +738,7 @@ class ValueSlider(QtWidgets.QSlider):
             i.e. no unit)
         get_timestep : callable, optional
             Returns the temporal resolution of the steps a "timesteps" slider
-            counts - see get_smoothing_timestep()
+            counts - see SettingsMenu.get_smoothing_timestep()
         """
 
         super().__init__(QtCore.Qt.Horizontal, parent)
