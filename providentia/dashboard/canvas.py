@@ -43,7 +43,6 @@ from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from ..plotting.plot_aux import (
     download_plot_data_to_csv,
 )
-from ..plotting.engines.matplotlib.plots.map import MapMatplotlib
 from ..plotting.plot_formatting import (
     format_axis,
     fit_xticklabels,
@@ -3085,7 +3084,7 @@ class Canvas(FigureCanvas):
         ax = self.plot_axes["map"]
         networkspeci = self.read_instance.networkspeci
         station_inds = getattr(self, "active_map_valid_station_inds", [])
-        unsel_size, sel_size = MapMatplotlib.get_map_marker_sizes(
+        unsel_size, sel_size = self.plotting.map.get_map_marker_sizes(
             ax,
             self.datacrs,
             self.read_instance.station_longitudes[networkspeci][station_inds],
@@ -3095,7 +3094,7 @@ class Canvas(FigureCanvas):
             self, "absolute_selected_station_inds", np.array([], dtype=np.int32)
         )
         any_selected = len(selected) > 0
-        unsel_opacity, sel_opacity = MapMatplotlib.get_map_marker_opacities(ax, any_selected)
+        unsel_opacity, sel_opacity = self.plotting.map.get_map_marker_opacities(ax, any_selected)
 
         # keep the underlying config in sync too - read by anything resolving
         # marker style from it directly, and by the manual sliders if
@@ -3199,7 +3198,7 @@ class Canvas(FigureCanvas):
             "map",
             self.plot_characteristics["map"],
         )
-        self.read_instance.map_extent = MapMatplotlib.get_map_extent(self)
+        self.read_instance.map_extent = self.plotting.map.get_map_extent()
 
         # redraw station data, colourbar, and any toggled options (domain
         # edges/annotations) onto the new axes
@@ -4338,7 +4337,7 @@ class Canvas(FigureCanvas):
             self.read_instance.busy_cursor.set("select_extent_stations")
 
             # get map extent (in data coords)
-            self.read_instance.map_extent = MapMatplotlib.get_map_extent(self)
+            self.read_instance.map_extent = self.plotting.map.get_map_extent()
 
             # make copy of current full array relative selected stations indices, before selecting new ones
             self.previous_relative_selected_station_inds = copy.deepcopy(
@@ -4486,7 +4485,7 @@ class Canvas(FigureCanvas):
         # if have no valid selected indices, add a small tolerance (variable by visible map extent) to try get a match
         if len(absolute_selected_station_inds) == 0:
             # take first selected point coordinates and get matches of stations within tolerance
-            self.read_instance.map_extent = MapMatplotlib.get_map_extent(self)
+            self.read_instance.map_extent = self.plotting.map.get_map_extent()
             tolerance = (
                 np.average(
                     [

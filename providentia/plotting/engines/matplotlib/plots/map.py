@@ -160,10 +160,9 @@ class MapMatplotlib(MapPlot):
                     bias=False,
                 )
 
-    @staticmethod
-    def get_map_view(ax, datacrs, longitudes, latitudes, map_extent=None):
+    def get_map_view(self, ax, datacrs, longitudes, latitudes, map_extent=None):
         """
-        Read from a matplotlib map axis the inputs MapPlot.calculate_map_marker_size() needs
+        Read from a matplotlib map axis the inputs self.calculate_map_marker_size() needs
         to size the markers by how densely the stations fill the visible map:
         the station positions, the visible area (in the same coordinates as
         the positions) and the size of the axis in pixels.
@@ -231,12 +230,11 @@ class MapMatplotlib(MapPlot):
             ax.figure.dpi,
         )
 
-    @staticmethod
-    def get_map_marker_sizes(ax, datacrs, longitudes, latitudes):
+    def get_map_marker_sizes(self, ax, datacrs, longitudes, latitudes):
         """
         Get the automatic size of the unselected and selected stations of a
         matplotlib map, from how densely the stations fill the visible map
-        (MapPlot.calculate_map_marker_size() in plots/map.py, shared with every mode), the
+        (self.calculate_map_marker_size() in plots/map.py, shared with every mode), the
         selected ones larger.
 
         Parameters
@@ -261,18 +259,17 @@ class MapMatplotlib(MapPlot):
         # density already carries the zoom - fewer stations left in view means
         # bigger markers - as well as how crowded the network is and how large
         # the panel is, none of which a zoom ratio on its own can see
-        coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = MapMatplotlib.get_map_view(
+        coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = self.get_map_view(
             ax, datacrs, longitudes, latitudes
         )
-        unsel_size = MapPlot.calculate_map_marker_size(
+        unsel_size = self.calculate_map_marker_size(
             coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi
         )
         sel_size = unsel_size * map_markers["map_auto_sizing_selected_size_boost"]
 
         return unsel_size, sel_size
 
-    @staticmethod
-    def get_map_marker_opacities(ax, any_selected):
+    def get_map_marker_opacities(self, ax, any_selected):
         """
         Get the automatic opacity of the unselected and selected stations of a
         matplotlib map, from how far it is zoomed in: fainter when it shows the
@@ -324,16 +321,13 @@ class MapMatplotlib(MapPlot):
 
         return unsel_opacity, sel_opacity
 
-    @staticmethod
-    def set_map_extent(canvas_instance, ax, map_extent):
+    def set_map_extent(self, ax, map_extent):
         """
         Set map extent, done set_xlim and set_ylim rather than set_extent
         to avoid axis cutting off slightly (https://github.com/SciTools/cartopy/issues/697).
 
         Parameters
         ----------
-        canvas_instance : object
-            Canvas instance containing the data CRS (`datacrs` attribute).
         ax : matplotlib.axes._subplots.AxesSubplot
             Axis on which to set the map extent.
         map_extent : array-like, shape (4,)
@@ -350,20 +344,14 @@ class MapMatplotlib(MapPlot):
                 [mlon, map_extent[3]],
             ]
         )
-        proj_to_data = canvas_instance.datacrs._as_mpl_transform(ax) - ax.transData
+        proj_to_data = self.plotting.canvas_instance.datacrs._as_mpl_transform(ax) - ax.transData
         xtrm = proj_to_data.transform(xtrm_data)
         ax.set_xlim(xtrm[:, 0].min(), xtrm[:, 0].max())
         ax.set_ylim(xtrm[:, 1].min(), xtrm[:, 1].max())
 
-    @staticmethod
-    def get_map_extent(canvas_instance):
+    def get_map_extent(self):
         """
         Get the map extent from the xlim and ylim of a map axis.
-
-        Parameters
-        ----------
-        canvas_instance : object
-            Canvas instance containing the plot axes (`plot_axes`) and the data CRS (`datacrs`).
 
         Returns
         -------
@@ -372,7 +360,7 @@ class MapMatplotlib(MapPlot):
         """
 
         # get plot extent
-        ax = canvas_instance.plot_axes["map"]
+        ax = self.plotting.canvas_instance.plot_axes["map"]
         coords = np.array(ax.get_extent())
         current_xlim = coords[0:2]
         current_ylim = coords[2:4]
@@ -386,8 +374,8 @@ class MapMatplotlib(MapPlot):
         ycoords = np.array([mlat, current_ylim[0], mlat, current_ylim[1]])
 
         # transform coordinates to projected data
-        transformed_coords = canvas_instance.datacrs.transform_points(
-            canvas_instance.plotcrs, xcoords, ycoords
+        transformed_coords = self.plotting.canvas_instance.datacrs.transform_points(
+            self.plotting.canvas_instance.plotcrs, xcoords, ycoords
         )[:, :2]
 
         # keep longitudes between -180 and 180

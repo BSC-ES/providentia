@@ -427,8 +427,7 @@ class MapPlotly(MapPlot):
             layout["coloraxis"] = coloraxis
         fig.update_layout(**layout)
 
-    @staticmethod
-    def get_map_view(plot_characteristics, figure_size, extent_points):
+    def get_map_view(self, plot_characteristics, figure_size, extent_points):
         """
         Get the part of the world a plotly map shows as it is first shown, and the panel it
         is drawn in, which the automatic size and opacity of its stations are measured on
@@ -474,8 +473,7 @@ class MapPlotly(MapPlot):
 
         return view_x, view_y, panel_width, panel_height
 
-    @staticmethod
-    def get_map_marker_sizes(
+    def get_map_marker_sizes(self, 
         stations, view_x, view_y, panel_width, panel_height, has_selection, selected
     ):
         """
@@ -508,7 +506,7 @@ class MapPlotly(MapPlot):
         """
 
         # plotly's pixels are CSS pixels, 96 to the inch, and the size is in points squared
-        size = MapPlot.calculate_map_marker_size(
+        size = self.calculate_map_marker_size(
             stations[:, 0], stations[:, 1], view_x, view_y, panel_width, panel_height, 96
         )
 
@@ -520,8 +518,7 @@ class MapPlotly(MapPlot):
 
         return sizes
 
-    @staticmethod
-    def get_map_marker_opacities(projection, view_x, view_y, n_stations, has_selection, selected):
+    def get_map_marker_opacities(self, projection, view_x, view_y, n_stations, has_selection, selected):
         """
         Get the opacity of each station of a plotly map, as the automatic sizing of Providentia
         dashboard: from how much of the world the map shows, and, when there is a selection,

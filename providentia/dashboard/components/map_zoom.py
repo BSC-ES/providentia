@@ -1,6 +1,5 @@
 """ MapZoom: zoom of the map with the mouse wheel """
 
-from ...plotting.engines.matplotlib.plots.map import MapMatplotlib
 
 
 class MapZoom:
@@ -77,7 +76,7 @@ class MapZoom:
                 )
 
                 # save map extent (in data coords)
-                self.canvas_instance.read_instance.map_extent = MapMatplotlib.get_map_extent(self.canvas_instance)
+                self.canvas_instance.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
 
                 # re-derive automatic marker size/opacity for the new zoom
                 # level (a no-op if automatic sizing is off)

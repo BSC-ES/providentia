@@ -19,8 +19,6 @@ from PIL import Image
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, get_map_colours
-from .plots.map import MapPlot
-from .engines.matplotlib.plots.map import MapMatplotlib
 from ..read_aux import get_periodic_relevant_temporal_resolutions
 from .engines.matplotlib.plot_options import get_data_lims, get_no_margin_lim
 from ..warnings_prv import show_message
@@ -1999,7 +1997,7 @@ def draw_map_features(canvas_instance, ax):
     """
 
     map_template = canvas_instance.plot_characteristics_templates["map"]
-    resolution = MapPlot.get_land_polygon_resolution(map_template["map_resolution"])
+    resolution = canvas_instance.plotting.map.get_land_polygon_resolution(map_template["map_resolution"])
     artists = {"ocean": None, "land": None, "borders": None}
 
     # land/ocean colours come from the active preset unless set explicitly
@@ -2361,7 +2359,7 @@ def format_axis(
 
             # set map extent (if wanted)
             if map_extent:
-                MapMatplotlib.set_map_extent(canvas_instance, ax_to_format, map_extent)
+                canvas_instance.plotting.map.set_map_extent(ax_to_format, map_extent)
 
         elif base_plot_type == "fairmode-target":
             # the fixed xticks/yticks list was applied once at plot creation
