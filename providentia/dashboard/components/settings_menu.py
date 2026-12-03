@@ -12,6 +12,8 @@ from .combobox import ComboBox
 from .map_combobox import (
     MapColourmapCombobox,
     MapColourPresetCombobox,
+    MapColourmapScaleCombobox,
+    MapResolutionCombobox,
     MapProjectionCombobox,
     MapStyleCombobox,
 )
@@ -286,6 +288,8 @@ class SettingsMenu(object):
             "MapProjectionCombobox": MapProjectionCombobox,
             "MapStyleCombobox": MapStyleCombobox,
             "MapColourPresetCombobox": MapColourPresetCombobox,
+            "MapResolutionCombobox": MapResolutionCombobox,
+            "MapColourmapScaleCombobox": MapColourmapScaleCombobox,
         }
         if "combobox_class" in element_settings:
             combobox_class = combobox_classes[element_settings["combobox_class"]]

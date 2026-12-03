@@ -513,7 +513,7 @@ class MapColourPresetCombobox(MapCombobox):
                 return None
 
             self.canvas_instance.read_instance.busy_cursor.set("handle_map_colour_preset_update")
-            # see handle_map_colourmap_scale_update() for why this is here
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             # held across all three controls, so their own handlers no-op
             # and the map is redrawn once at the end rather than per control
@@ -642,9 +642,119 @@ class MapColourPresetCombobox(MapCombobox):
             map_template["ocean_polygon"]["facecolor"] = current_ocean
         else:
             self.set_preset(matched)
-        # setCurrentIndex(), not setCurrentText() - see the comment on
-        # map_colourmap_scale in generate_interactive_elements()
+        # setCurrentIndex(), not setCurrentText() - see
+        # MapColourmapScaleCombobox.populate()
         names = list(presets) + [COLOUR_PRESET_CUSTOM]
         self.setCurrentIndex(names.index(matched))
+
+        return None
+
+
+class MapResolutionCombobox(MapCombobox):
+    """
+    Combobox of the resolution of the map's coastlines and land polygons. Its
+    items have no icon, so it does not use fill().
+    """
+
+    def populate(self, current):
+        """
+        Fill the combobox with the resolutions and select one
+
+        Parameters
+        ----------
+        current : str
+            Resolution to select, "low", "medium" or "high"
+        """
+
+        resolution_options = ["low", "medium", "high"]
+        self.addItems(resolution_options)
+        # setCurrentIndex(), not setCurrentText() - see
+        # MapColourmapScaleCombobox.populate()
+        self.setCurrentIndex(resolution_options.index(current))
+
+        return None
+
+    def handle_update(self):
+        """
+        Function which handles update of the map (coastline/land polygon) resolution
+        upon interaction with this combobox
+        """
+
+        if not self.canvas_instance.read_instance.block_config_bar_handling_updates:
+            self.canvas_instance.read_instance.busy_cursor.set("handle_map_resolution_update")
+            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = True
+
+            self.canvas_instance.plot_characteristics_templates["map"][
+                "map_resolution"
+            ] = self.currentText()
+            if not self.canvas_instance.read_instance.block_MPL_canvas_updates:
+                self.canvas_instance.refresh_map_features()
+                # borders and gridlines both take their colour from the
+                # basemap's brightness (see map_feature_ink()), so a
+                # land/ocean/resolution change has to redraw the
+                # gridlines as well or they keep the old contrast
+                self.canvas_instance.refresh_map_gridlines()
+
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = False
+
+            self.canvas_instance.read_instance.busy_cursor.unset("handle_map_resolution_update")
+
+        return None
+
+
+class MapColourmapScaleCombobox(MapCombobox):
+    """
+    Combobox of the map colourbar's scale, continuous or discrete. Its items
+    have no icon, so it does not use fill().
+    """
+
+    def populate(self, is_discrete):
+        """
+        Fill the combobox with the two scales and select one
+
+        Parameters
+        ----------
+        is_discrete : bool
+            Whether to select the discrete scale
+        """
+
+        self.addItems(["Continuous", "Discrete"])
+        # setCurrentIndex(), not setCurrentText() - on this editable ComboBox
+        # the latter updates the line edit's text without moving
+        # currentIndex, so the selection silently reverts to index 0 the next
+        # time something reads it
+        self.setCurrentIndex(1 if is_discrete else 0)
+
+        return None
+
+    def handle_update(self):
+        """
+        Function which handles update of the map colourbar's discrete/
+        continuous scale upon interaction with this combobox
+        """
+
+        if not self.canvas_instance.read_instance.block_config_bar_handling_updates:
+            self.canvas_instance.read_instance.busy_cursor.set("handle_map_colourmap_scale_update")
+            # force the cursor change to paint before the work below restores
+            # it, as the set+unset can otherwise happen within one event loop
+            # pass and never show. ExcludeUserInputEvents so this pump cannot
+            # process a fresh click mid-handler
+            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = True
+
+            is_discrete = self.currentText() == "Discrete"
+            self.canvas_instance.read_instance.map_discrete_override = is_discrete
+            self.canvas_instance.sync_map_n_sections_visibility()
+
+            # update plotted map z statistic (re-generates the colourbar too)
+            if not self.canvas_instance.read_instance.block_MPL_canvas_updates:
+                self.canvas_instance.update_map()
+
+            # allow handling updates to the configuration bar again
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = False
+
+            # restore mouse cursor to normal
+            self.canvas_instance.read_instance.busy_cursor.unset("handle_map_colourmap_scale_update")
 
         return None

@@ -338,6 +338,7 @@
       "resolution":
         {
           "element_type": "combobox",
+          "combobox_class": "MapResolutionCombobox",
           "formatting_dict": "menu_combobox",
           "fixed_width": 230,
           "relative_position": [40, 250],
@@ -472,6 +473,7 @@
       "colourmap_scale":
         {
           "element_type": "combobox",
+          "combobox_class": "MapColourmapScaleCombobox",
           "formatting_dict": "menu_combobox",
           "fixed_width": 230,
           "relative_position": [40, 200],

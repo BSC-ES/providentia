@@ -2140,35 +2140,10 @@ class Canvas(FigureCanvas):
     @restores_settings_guard
     def handle_map_colourmap_scale_update(self):
         """
-        Function which handles update of the map colourbar's discrete/
-        continuous scale upon interaction with the map colourmap scale
-        combobox
+        Handler named in canvas_menus.yaml - see MapColourmapScaleCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.busy_cursor.set("handle_map_colourmap_scale_update")
-            # force the cursor change to paint before the work below restores
-            # it, as the set+unset can otherwise happen within one event loop
-            # pass and never show. ExcludeUserInputEvents so this pump cannot
-            # process a fresh click mid-handler
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            is_discrete = self.map_colourmap_scale.currentText() == "Discrete"
-            self.read_instance.map_discrete_override = is_discrete
-            self.sync_map_n_sections_visibility()
-
-            # update plotted map z statistic (re-generates the colourbar too)
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.update_map()
-
-            # allow handling updates to the configuration bar again
-            self.read_instance.block_config_bar_handling_updates = False
-
-            # restore mouse cursor to normal
-            self.read_instance.busy_cursor.unset("handle_map_colourmap_scale_update")
-
-        return None
+        return self.map_colourmap_scale.handle_update()
 
     @restores_settings_guard
     def handle_map_n_sections_update(self):
@@ -2179,7 +2154,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             self.read_instance.busy_cursor.set("handle_map_n_sections_update")
-            # see handle_map_colourmap_scale_update() for why this is here
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2210,7 +2185,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             self.read_instance.busy_cursor.set("handle_map_n_ticks_update")
-            # see handle_map_colourmap_scale_update() for why this is here
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2334,7 +2309,7 @@ class Canvas(FigureCanvas):
             self.apply_map_cb_fields()
 
             self.read_instance.busy_cursor.set(name)
-            # see handle_map_colourmap_scale_update() for why this is here
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             # held across every control this sets, so their own change
             # handlers all no-op and the redraw happens once, below
@@ -2525,7 +2500,7 @@ class Canvas(FigureCanvas):
             self.apply_map_cb_fields()
 
             self.read_instance.busy_cursor.set("handle_map_cb_limits_reset")
-            # see handle_map_colourmap_scale_update() for why this is here
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2561,7 +2536,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             self.read_instance.busy_cursor.set("handle_map_cb_limits_update")
-            # see handle_map_colourmap_scale_update() for why this is here
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2697,31 +2672,10 @@ class Canvas(FigureCanvas):
     @restores_settings_guard
     def handle_map_resolution_update(self):
         """
-        Function which handles update of the map (coastline/land polygon) resolution
-        upon interaction with the map resolution combobox
+        Handler named in canvas_menus.yaml - see MapResolutionCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.busy_cursor.set("handle_map_resolution_update")
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            self.plot_characteristics_templates["map"][
-                "map_resolution"
-            ] = self.map_resolution.currentText()
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.refresh_map_features()
-                # borders and gridlines both take their colour from the
-                # basemap's brightness (see map_feature_ink()), so a
-                # land/ocean/resolution change has to redraw the
-                # gridlines as well or they keep the old contrast
-                self.refresh_map_gridlines()
-
-            self.read_instance.block_config_bar_handling_updates = False
-
-            self.read_instance.busy_cursor.unset("handle_map_resolution_update")
-
-        return None
+        return self.map_resolution.handle_update()
 
     def layout_map_nav_buttons(self):
         """
@@ -4880,16 +4834,11 @@ class Canvas(FigureCanvas):
         self.map_colourmap_scale = self.map_menu.comboboxes["colourmap_scale"]
         self.map_n_sections_label = self.map_menu.labels["n_sections_label"]
         self.map_n_sections = self.map_menu.lineedits["n_sections"]
-        self.map_colourmap_scale.addItems(["Continuous", "Discrete"])
         default_n_discrete = self.plot_characteristics_templates["map"]["cb"].get(
             "n_discrete"
         )
         is_discrete = bool(default_n_discrete)
-        # setCurrentIndex(), not setCurrentText() - on this editable ComboBox
-        # the latter updates the line edit's text without moving
-        # currentIndex, so the selection silently reverts to index 0 the next
-        # time something reads it
-        self.map_colourmap_scale.setCurrentIndex(1 if is_discrete else 0)
+        self.map_colourmap_scale.populate(is_discrete)
         # free-text integer fields rather than a fixed dropdown of counts,
         # so any number can be asked for; seeded with the same default the
         # dropdown used to preselect. setText() (not placeholder) so the
@@ -4967,13 +4916,7 @@ class Canvas(FigureCanvas):
             self.plot_characteristics["map"]["gridlines"]["visible"]
         )
         self.map_resolution = self.map_menu.comboboxes["resolution"]
-        resolution_options = ["low", "medium", "high"]
-        self.map_resolution.addItems(resolution_options)
-        # setCurrentIndex(), not setCurrentText() - see the comment above
-        # on map_colourmap_scale
-        self.map_resolution.setCurrentIndex(
-            resolution_options.index(map_template["map_resolution"])
-        )
+        self.map_resolution.populate(map_template["map_resolution"])
 
         # elements belonging to each sub-panel, listed separately so
         # handle_map_subpanel_toggle() can show/hide just one panel's worth,
@@ -5362,7 +5305,7 @@ class Canvas(FigureCanvas):
         # not instant, and without this the slider was one of the few
         # controls that left the plain arrow cursor up while it worked
         self.read_instance.busy_cursor.set("update_markersize_func")
-        # see handle_map_colourmap_scale_update() for why this is here
+        # see MapColourmapScaleCombobox.handle_update() for why this is here
         QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
         self.update_markersize(self.plot_axes[key], key, markersize, event_source)
