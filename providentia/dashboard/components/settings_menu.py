@@ -11,6 +11,7 @@ from .checkable_combobox import CheckableComboBox
 from .combobox import ComboBox
 from .map_combobox import (
     MapColourmapCombobox,
+    MapColourPresetCombobox,
     MapProjectionCombobox,
     MapStyleCombobox,
 )
@@ -284,6 +285,7 @@ class SettingsMenu(object):
             "MapColourmapCombobox": MapColourmapCombobox,
             "MapProjectionCombobox": MapProjectionCombobox,
             "MapStyleCombobox": MapStyleCombobox,
+            "MapColourPresetCombobox": MapColourPresetCombobox,
         }
         if "combobox_class" in element_settings:
             combobox_class = combobox_classes[element_settings["combobox_class"]]

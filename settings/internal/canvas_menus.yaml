@@ -278,6 +278,7 @@
       "colour_preset":
         {
           "element_type": "combobox",
+          "combobox_class": "MapColourPresetCombobox",
           "formatting_dict": "menu_combobox",
           "fixed_width": 230,
           "relative_position": [40, 150],

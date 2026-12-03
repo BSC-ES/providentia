@@ -3,8 +3,19 @@
 import matplotlib
 from PyQt5 import QtCore, QtGui
 
-from providentia.auxiliar import CURRENT_PATH, join
+from providentia.auxiliar import (
+    COLOUR_PRESET_CUSTOM,
+    CURRENT_PATH,
+    get_colour_presets,
+    get_map_colours,
+    join,
+)
 from ...plot_aux import maps
+from ...statistics import (
+    get_colourmap_role,
+    get_z_statistic_comboboxes,
+    resolve_colourmap,
+)
 from .combobox import ComboBox
 
 
@@ -12,7 +23,22 @@ class MapCombobox(ComboBox):
     """
     Combobox of the map's settings whose items are shown with an icon. Each
     subclass makes the icons of its items; filling the combobox is shared.
+    Each also handles its own changes, called from the canvas's handler named
+    in canvas_menus.yaml.
     """
+
+    def __init__(self, canvas_instance):
+        """
+        Initialise the combobox, a child of the canvas
+
+        Parameters
+        ----------
+        canvas_instance : object
+            Canvas instance
+        """
+
+        super().__init__(canvas_instance)
+        self.canvas_instance = canvas_instance
 
     def fill(self, labels, icons, icon_size, current):
         """
@@ -91,6 +117,79 @@ class MapColourmapCombobox(MapCombobox):
         index = self.findText(name)
         if index != -1:
             self.setCurrentIndex(index)
+
+        return None
+
+    def handle_update(self):
+        """
+        Function which handles update of the map colourbar's colourmap upon
+        interaction with this combobox
+        """
+
+        if not self.canvas_instance.read_instance.block_config_bar_handling_updates:
+            self.canvas_instance.read_instance.busy_cursor.set("handle_map_colourmap_update")
+            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = True
+
+            self.canvas_instance.read_instance.map_colourmap_override = self.currentText()
+            self.canvas_instance.map_colour_preset.sync()
+
+            # update plotted map z statistic (re-generates the colourbar too)
+            if not self.canvas_instance.read_instance.block_MPL_canvas_updates:
+                self.canvas_instance.update_map()
+
+            # allow handling updates to the configuration bar again
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = False
+
+            # restore mouse cursor to normal
+            self.canvas_instance.read_instance.busy_cursor.unset("handle_map_colourmap_update")
+
+        return None
+
+    def sync(self):
+        """
+        Function which points the colourmap selector at the colourmap the
+        current statistic actually resolves to, so the box always reports what
+        is on screen.
+
+        The colourmap a statistic gets depends on what it measures - an error
+        that is never negative reads differently to a signed bias - so it is
+        resolved per statistic rather than held fixed. Only an explicit choice
+        in the selector overrides it, and that is cleared whenever the
+        statistic changes, same as the colourbar limits.
+        """
+
+        resolved = getattr(self.canvas_instance.read_instance, "map_colourmap_override", None)
+        if not resolved and not self.canvas_instance.map_z_stat.currentText():
+            # nothing plotted yet, so there is no statistic to resolve against
+            return None
+
+        if not resolved:
+            # compose the statistic exactly as update_map() does:
+            # with a second dataset selected the map shows the bias form, which
+            # needs a different colourmap to the absolute one of the same name
+            zstat = get_z_statistic_comboboxes(
+                self.canvas_instance.map_z_stat.currentText(),
+                bias=self.canvas_instance.map_z2.currentText() != "",
+            )
+            resolved = resolve_colourmap(
+                self.canvas_instance.read_instance,
+                zstat,
+                self.canvas_instance.plot_characteristics_templates["map"],
+                self.canvas_instance.read_instance.networkspeci.split("|")[-1],
+            )
+
+        if resolved:
+            # showing the resolved colourmap must not read as choosing it, so
+            # the settings guard is held while it is set - not blockSignals(),
+            # which on this editable combobox also stops Qt updating the line
+            # edit the closed box actually displays, leaving the old name on
+            # screen (see dashboard/components/combobox.py). Restored to what
+            # it was rather than cleared, as callers already hold it
+            previous = self.canvas_instance.read_instance.block_config_bar_handling_updates
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = True
+            self.select(resolved)
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = previous
 
         return None
 
@@ -191,6 +290,26 @@ class MapProjectionCombobox(MapCombobox):
 
         return None
 
+    def handle_update(self):
+        """
+        Function which handles update of the map's projection upon
+        interaction with this combobox
+        """
+
+        if not self.canvas_instance.read_instance.block_config_bar_handling_updates:
+            self.canvas_instance.read_instance.busy_cursor.set("handle_map_projection_update")
+            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = True
+
+            if not self.canvas_instance.read_instance.block_MPL_canvas_updates:
+                self.canvas_instance.rebuild_map_axes(self.currentText())
+
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = False
+
+            self.canvas_instance.read_instance.busy_cursor.unset("handle_map_projection_update")
+
+        return None
+
     @staticmethod
     def make_icon(name, width=34, height=18):
         """
@@ -260,7 +379,7 @@ class MapStyleCombobox(MapCombobox):
     # quiet enough for the station colours to carry the information. "Custom" is
     # not a preset - it is what the selector shows once land, ocean or colourmap
 
-    def populate(self, options, current):
+    def populate(self, options, current, polygon):
         """
         Fill the combobox with a curated set of named colours, each shown with a
         flat swatch icon.
@@ -272,7 +391,14 @@ class MapStyleCombobox(MapCombobox):
         current : str
             Hex colour to select initially (matched against options' values, not
             the labels). Falls back to the first option if not a match.
+        polygon : str
+            The polygon of the map's plot characteristics this combobox sets,
+            "land_polygon" or "ocean_polygon"
         """
+
+        # kept for handle_update()
+        self.options = options
+        self.polygon = polygon
 
         labels = list(options.keys())
         matches = [label for label, hex_colour in options.items() if hex_colour == current]
@@ -282,6 +408,36 @@ class MapStyleCombobox(MapCombobox):
             (34, 13),
             matches[0] if matches else labels[0],
         )
+
+        return None
+
+    def handle_update(self):
+        """
+        Function which handles update of the map's land or ocean colour (the
+        polygon this combobox sets) upon interaction with this combobox
+        """
+
+        if not self.canvas_instance.read_instance.block_config_bar_handling_updates:
+            self.canvas_instance.read_instance.busy_cursor.set("handle_map_style_update")
+            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = True
+
+            selected_label = self.currentText()
+            self.canvas_instance.plot_characteristics_templates["map"][self.polygon][
+                "facecolor"
+            ] = self.options[selected_label]
+            self.canvas_instance.map_colour_preset.sync()
+            if not self.canvas_instance.read_instance.block_MPL_canvas_updates:
+                self.canvas_instance.refresh_map_features()
+                # borders and gridlines both take their colour from the
+                # basemap's brightness (see map_feature_ink()), so a
+                # land/ocean/resolution change has to redraw the
+                # gridlines as well or they keep the old contrast
+                self.canvas_instance.refresh_map_gridlines()
+
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = False
+
+            self.canvas_instance.read_instance.busy_cursor.unset("handle_map_style_update")
 
         return None
 
@@ -318,3 +474,177 @@ class MapStyleCombobox(MapCombobox):
         painter.end()
 
         return QtGui.QIcon(pixmap)
+
+
+class MapColourPresetCombobox(MapCombobox):
+    """
+    Combobox of the map's colour preset: a ready-made land/ocean/colourmap
+    combination, or "Custom" when what is on screen matches none. Its items
+    have no icon, so it does not use fill().
+    """
+
+    def populate(self):
+        """
+        Fill the combobox with the colour presets (see settings/colourmaps.yaml)
+        and "Custom"
+        """
+
+        self.addItems(list(get_colour_presets()) + [COLOUR_PRESET_CUSTOM])
+
+        return None
+
+    def handle_update(self):
+        """
+        Function which applies a ready-made land/ocean/colourmap
+        combination (see settings/colourmaps.yaml) upon interaction with the map
+        colour preset combobox - one selection instead of setting the
+        three individually.
+
+        Selecting "Custom" does nothing: it isn't a preset, it's what the
+        box falls back to showing once any of the three has been changed
+        on its own, so the selector never claims a preset that no longer
+        matches what's on screen (see sync()).
+        """
+
+        if not self.canvas_instance.read_instance.block_config_bar_handling_updates:
+            preset_name = self.currentText()
+            preset = get_colour_presets().get(preset_name)
+            if preset is None:
+                return None
+
+            self.canvas_instance.read_instance.busy_cursor.set("handle_map_colour_preset_update")
+            # see handle_map_colourmap_scale_update() for why this is here
+            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            # held across all three controls, so their own handlers no-op
+            # and the map is redrawn once at the end rather than per control
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = True
+
+            map_template = self.canvas_instance.plot_characteristics_templates["map"]
+            self.set_preset(preset_name)
+            map_template["land_polygon"]["facecolor"] = preset["land"]
+            map_template["ocean_polygon"]["facecolor"] = preset["ocean"]
+            self.canvas_instance.map_land_colour.populate(
+                MapStyleCombobox.LAND_COLOUR_OPTIONS,
+                current=preset["land"],
+                polygon="land_polygon",
+            )
+            self.canvas_instance.map_ocean_colour.populate(
+                MapStyleCombobox.OCEAN_COLOUR_OPTIONS,
+                current=preset["ocean"],
+                polygon="ocean_polygon",
+            )
+            # a preset gives a colourmap per statistic type rather than one
+            # colourmap, so clear any explicit choice and let the statistic's
+            # own role pick from the preset
+            self.canvas_instance.read_instance.map_colourmap_override = None
+            self.canvas_instance.map_colourmap.sync()
+
+            if not self.canvas_instance.read_instance.block_MPL_canvas_updates:
+                # the colourmap change goes through the z statistic
+                # redraw, which rebuilds the colourbar; the land/ocean
+                # colours are cartopy features and need their own refresh
+                self.canvas_instance.refresh_map_features()
+                self.canvas_instance.refresh_map_gridlines()
+                self.canvas_instance.update_map()
+
+            self.canvas_instance.read_instance.block_config_bar_handling_updates = False
+
+            self.canvas_instance.read_instance.busy_cursor.unset("handle_map_colour_preset_update")
+
+        return None
+
+    def set_preset(self, preset_name):
+        """
+        Function which records the active map colour preset.
+
+        Written to the map's plot characteristics as well as the template it
+        was copied from: the two are separate dicts (see Plotting.make_plot(),
+        which deep copies the template once), and the colourbar resolves its
+        colourmap from the copy while the basemap features are drawn from the
+        template.
+
+        Parameters
+        ----------
+        preset_name : str
+            Name of the preset, or an empty string for a custom combination
+        """
+
+        self.canvas_instance.plot_characteristics_templates["map"]["colour_preset"] = preset_name
+        if "map" in self.canvas_instance.plot_characteristics:
+            self.canvas_instance.plot_characteristics["map"]["colour_preset"] = preset_name
+
+        return None
+
+    def sync(self):
+        """
+        Function which points the colour preset selector at whichever preset
+        the current land and ocean colours match, or at "Custom" when they
+        match none of them.
+
+        Called after either colour changes individually, so the box stops
+        naming a preset the moment the basemap stops being that preset. The
+        colourmap takes no part in the match: a preset now carries one
+        colourmap per statistic type rather than a single one, and a choice
+        made in the colourmap selector only lasts until the statistic changes.
+        """
+
+        # compare colours as resolved RGB, not as the strings they happen to
+        # be written as - the config stores the default land colour as "0.85"
+        # where the preset spells it "#D9D9D9", so a string comparison never
+        # matched and the selector opened on "Custom"
+        def same_colour(first, second):
+            try:
+                return matplotlib.colors.to_hex(
+                    first
+                ).lower() == matplotlib.colors.to_hex(second).lower()
+            except ValueError:
+                return first == second
+
+        # the resolved colours, not the raw ones - land/ocean are left empty in
+        # the config when they come from the preset, and comparing those empty
+        # values against every preset would always fall through to "Custom"
+        map_template = self.canvas_instance.plot_characteristics_templates["map"]
+        current_land, current_ocean = get_map_colours(map_template)
+        # a preset is its basemap and its colourmaps together, so a colourmap
+        # chosen by hand takes the selector off the preset just as a changed
+        # land or ocean colour does. A preset carries one colourmap per
+        # statistic type, so the comparison is against the one for the
+        # statistic on screen. With no choice made there is nothing to compare
+        # and the basemap alone decides
+        presets = get_colour_presets()
+        chosen_colourmap = getattr(self.canvas_instance.read_instance, "map_colourmap_override", None)
+        role = None
+        if chosen_colourmap:
+            role = get_colourmap_role(
+                get_z_statistic_comboboxes(
+                    self.canvas_instance.map_z_stat.currentText(),
+                    bias=self.canvas_instance.map_z2.currentText() != "",
+                )
+            )
+        matched = next(
+            (
+                name
+                for name, preset in presets.items()
+                if same_colour(preset["land"], current_land)
+                and same_colour(preset["ocean"], current_ocean)
+                and (role is None or preset.get(role) == chosen_colourmap)
+            ),
+            COLOUR_PRESET_CUSTOM,
+        )
+        if matched == COLOUR_PRESET_CUSTOM:
+            # the basemap no longer matches a preset exactly, so write the
+            # resolved colours back - nothing is left to be filled in later.
+            # colour_preset is deliberately left naming the preset it came
+            # from: it still says where the colourmaps come from, and a
+            # basemap tweaked from a dark preset needs to keep that preset's
+            # colourmaps rather than fall back to the light ones in defaults
+            map_template["land_polygon"]["facecolor"] = current_land
+            map_template["ocean_polygon"]["facecolor"] = current_ocean
+        else:
+            self.set_preset(matched)
+        # setCurrentIndex(), not setCurrentText() - see the comment on
+        # map_colourmap_scale in generate_interactive_elements()
+        names = list(presets) + [COLOUR_PRESET_CUSTOM]
+        self.setCurrentIndex(names.index(matched))
+
+        return None
