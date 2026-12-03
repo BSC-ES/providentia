@@ -883,55 +883,18 @@ class PopUpWindow(QtWidgets.QWidget):
 
             # add column headers to menu type grid if needed
             if have_column_headers:
-                # checkbox and rangebox headers are placed by the same method
-                # a search uses, so that they are known to it and can be put
-                # back over whichever columns the search leaves in use
+                # checkbox, rangebox and model headers are placed by the same
+                # method a search uses, so that they are known to it and can
+                # be put back over whichever columns the search leaves in use;
+                # only the multispecies headers, which no search narrows, are
+                # placed here
                 self.place_column_headers(menu_type, column_n)
 
                 for column_number in np.arange(
                     0, column_n +
                         1, self.page_memory[menu_type]["n_column_consumed"]
                 ):
-                    if menu_type == "checkboxes":
-                        texts = ["K", "R"]
-                        for i, text in enumerate(texts):
-                            column_label = set_formatting(
-                                QtWidgets.QLabel(self, text=text),
-                                formatting_dict["popup_label_column_header"],
-                            )
-                            self.grid.addWidget(
-                                column_label,
-                                0,
-                                column_number + i + 1,
-                                QtCore.Qt.AlignCenter,
-                            )
-                    elif menu_type == "rangeboxes":
-                        texts = ["Min", "Max", "A"]
-                        for i, text in enumerate(texts):
-                            column_label = set_formatting(
-                                QtWidgets.QLabel(self, text=text),
-                                formatting_dict["popup_label_column_header"],
-                            )
-                            self.grid.addWidget(
-                                column_label,
-                                0,
-                                column_number + i + 1,
-                                QtCore.Qt.AlignCenter,
-                            )
-                    elif menu_type == "models":
-                        texts = ["Interpolated", "Gridded", "Interpolation"]
-                        for i, text in enumerate(texts):
-                            column_label = set_formatting(
-                                QtWidgets.QLabel(self, text=text),
-                                formatting_dict["popup_label_column_header"],
-                            )
-                            self.grid.addWidget(
-                                column_label,
-                                0,
-                                column_number + i + 1,
-                                QtCore.Qt.AlignCenter,
-                            )
-                    elif menu_type == "multispecies":
+                    if menu_type == "multispecies":
                         if len(self.menu_current["multispecies"]["labels"]) > 0:
                             texts = [
                                 "Network",
@@ -981,7 +944,8 @@ class PopUpWindow(QtWidgets.QWidget):
         """
 
         header_texts = {"checkboxes": ["K", "R"],
-                        "rangeboxes": ["Min", "Max", "A"]}
+                        "rangeboxes": ["Min", "Max", "A"],
+                        "models": ["Interpolated", "Gridded", "Interpolation"]}
         if menu_type not in header_texts:
             return None
 
