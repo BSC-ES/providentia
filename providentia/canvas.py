@@ -5500,8 +5500,6 @@ class Canvas(FigureCanvas):
         Function to create settings menus for each plot and their elements
         """
 
-        self.interactive_elements = {}
-
         # LAYOUT OPTIONS #
         # add position 2 plot selector
         self.read_instance.cb_position_2 = set_formatting(
@@ -5550,11 +5548,16 @@ class Canvas(FigureCanvas):
         # create every plot's settings menu, in the order of canvas_menus.yaml;
         # each menu keeps itself and its elements on the canvas as
         # "<plot_type>_menu", "<plot_type>_elements", "<plot_type>_options"
-        # and "<plot_type>_networkspecies" (see SettingsMenu.__init__)
+        # and "<plot_type>_networkspecies" (see SettingsMenu.__init__). Their
+        # interactive_elements entries are only set on the canvas after the
+        # per-plot code below: SettingsMenu.connect calls no handler until
+        # every plot type has one, so setting up the elements calls none
+        interactive_elements = {}
         for plot_type in settings_dict:
-            SettingsMenu(
+            menu = SettingsMenu(
                 plot_type=plot_type, canvas_instance=self, read_instance=self.read_instance
             )
+            interactive_elements[plot_type] = menu.get_interactive_elements()
 
         # MAP SETTINGS MENU #
         # get stats
@@ -5596,13 +5599,6 @@ class Canvas(FigureCanvas):
         self.map_opacity_unsel_sl = self.map_menu.sliders["opacity_unsel_sl"]
         self.map_markersize_sel_sl = self.map_menu.sliders["markersize_sel_sl"]
         self.map_opacity_sel_sl = self.map_menu.sliders["opacity_sel_sl"]
-
-        # get map interactive dictionary
-        self.interactive_elements["map"] = {
-            "hidden": True,
-            "markersize_sl": [self.map_markersize_unsel_sl, self.map_markersize_sel_sl],
-            "opacity_sl": [self.map_opacity_unsel_sl, self.map_opacity_sel_sl],
-        }
 
         # add date and hour picker for map date range selector
         highlight_color = self.plot_characteristics_templates["general"]["highlight_color"]
@@ -5959,10 +5955,6 @@ class Canvas(FigureCanvas):
         ]
 
         # get sliders
-        self.timeseries_markersize_sl = self.timeseries_menu.sliders["markersize_sl"]
-        self.timeseries_smooth_linewidth_sl = self.timeseries_menu.sliders[
-            "smooth_linewidth_sl"
-        ]
         self.timeseries_smooth_window_sl = self.timeseries_menu.sliders[
             "smooth_window_sl"
         ]
@@ -5975,53 +5967,10 @@ class Canvas(FigureCanvas):
         self.timeseries_smooth_window_sl.setValue(0)
         self.plot_characteristics["timeseries"]["smooth"]["window"] = 0
         self.plot_characteristics_templates["timeseries"]["smooth"]["window"] = 0
-        self.timeseries_smooth_min_points_sl = self.timeseries_menu.sliders[
-            "smooth_min_points_sl"
-        ]
-
-        # get timeseries interactive dictionary
-        self.interactive_elements["timeseries"] = {
-            "hidden": True,
-            "markersize_sl": [self.timeseries_markersize_sl],
-            "linewidth_sl": [self.timeseries_smooth_linewidth_sl],
-            "smooth_window_sl": [self.timeseries_smooth_window_sl],
-            "smooth_min_points_sl": [self.timeseries_smooth_min_points_sl],
-        }
 
         # PERIODIC PLOT SETTINGS MENU #
         # get stats
         self.periodic_stat = self.periodic_menu.comboboxes["stat"]
-
-        # get sliders
-        self.periodic_markersize_sl = self.periodic_menu.sliders["markersize_sl"]
-        self.periodic_linewidth_sl = self.periodic_menu.sliders["linewidth_sl"]
-
-        # get periodic interactive dictionary
-        self.interactive_elements["periodic"] = {
-            "hidden": True,
-            "markersize_sl": [self.periodic_markersize_sl],
-            "linewidth_sl": [self.periodic_linewidth_sl],
-        }
-
-        # PERIODIC VIOLIN PLOT SETTINGS MENU #
-        # get sliders
-        self.periodic_violin_markersize_sl = self.periodic_violin_menu.sliders[
-            "markersize_sl"
-        ]
-        self.periodic_violin_linewidth_sl = self.periodic_violin_menu.sliders[
-            "linewidth_sl"
-        ]
-
-        # get periodic violin interactive dictionary
-        self.interactive_elements["periodic_violin"] = {
-            "hidden": True,
-            "markersize_sl": [self.periodic_violin_markersize_sl],
-            "linewidth_sl": [self.periodic_violin_linewidth_sl],
-        }
-
-        # METADATA PLOT SETTINGS MENU #
-        # get metadata interactive dictionary
-        self.interactive_elements["metadata"] = {"hidden": True}
 
         # DISTRIBUTION PLOT SETTINGS MENU #
         # "None" plus whichever statistics are currently offered
@@ -6033,15 +5982,6 @@ class Canvas(FigureCanvas):
             self.plot_characteristics["distribution"]["station_statistic"]
         )
 
-        # get sliders
-        self.distribution_linewidth_sl = self.distribution_menu.sliders["linewidth_sl"]
-
-        # get distribution interactive dictionary
-        self.interactive_elements["distribution"] = {
-            "hidden": True,
-            "linewidth_sl": [self.distribution_linewidth_sl],
-        }
-
         # HISTOGRAM PLOT SETTINGS MENU #
         # "Station statistic" combobox - see the equivalent on the
         # distribution menu above
@@ -6050,9 +5990,6 @@ class Canvas(FigureCanvas):
         self.histogram_station_stat.setCurrentText(
             self.plot_characteristics["histogram"]["station_statistic"]
         )
-
-        # get sliders
-        self.histogram_linewidth_sl = self.histogram_menu.sliders["linewidth_sl"]
 
         # the bin count slider spans the range the automatic count is held to,
         # and is set to whatever count is drawn until it is moved - see
@@ -6075,17 +6012,8 @@ class Canvas(FigureCanvas):
         )
         self.sync_histogram_bins_slider_enabled()
 
-        # get histogram interactive dictionary
-        self.interactive_elements["histogram"] = {
-            "hidden": True,
-            "linewidth_sl": [self.histogram_linewidth_sl],
-            "auto_bins": [self.histogram_auto_bins],
-            "bins_sl": [self.histogram_bins_sl],
-        }
-
         # SCATTER PLOT SETTINGS MENU #
         # get sliders
-        self.scatter_markersize_sl = self.scatter_menu.sliders["markersize_sl"]
         self.scatter_regression_linewidth_sl = self.scatter_menu.sliders[
             "regression_linewidth_sl"
         ]
@@ -6095,13 +6023,6 @@ class Canvas(FigureCanvas):
         self.scatter_regression_linewidth_sl.setValue(0)
         self.plot_characteristics["scatter"]["regression"]["linewidth"] = 0.0
         self.plot_characteristics_templates["scatter"]["regression"]["linewidth"] = 0.0
-
-        # get scatter interactive dictionary
-        self.interactive_elements["scatter"] = {
-            "hidden": True,
-            "markersize_sl": [self.scatter_markersize_sl],
-            "linewidth_sl": [self.scatter_regression_linewidth_sl],
-        }
 
         # FAIRMODE TARGET PLOT SETTINGS MENU #
         self.fairmode_target_classification = self.fairmode_target_menu.comboboxes[
@@ -6117,30 +6038,6 @@ class Canvas(FigureCanvas):
             )
         )
 
-        # get sliders
-        self.fairmode_target_markersize_sl = self.fairmode_target_menu.sliders[
-            "markersize_sl"
-        ]
-
-        # get fairmode target interactive dictionary
-        self.interactive_elements["fairmode_target"] = {
-            "hidden": True,
-            "legend": [self.fairmode_target_legend],
-            "markersize_sl": [self.fairmode_target_markersize_sl],
-        }
-
-        # FAIRMODE STATSUMMARY PLOT SETTINGS MENU #
-        # get sliders
-        self.fairmode_statsummary_markersize_sl = (
-            self.fairmode_statsummary_menu.sliders["markersize_sl"]
-        )
-
-        # get fairmode statsummary interactive dictionary
-        self.interactive_elements["fairmode_statsummary"] = {
-            "hidden": True,
-            "markersize_sl": [self.fairmode_statsummary_markersize_sl],
-        }
-
         # STATSUMMARY PLOT SETTINGS MENU #
         # get stats and add items to cycle
         self.statsummary_stat = self.statsummary_menu.checkable_comboboxes["stat"]
@@ -6153,9 +6050,6 @@ class Canvas(FigureCanvas):
             "periodic_aggregation"
         ]
 
-        # get statsummary interactive dictionary
-        self.interactive_elements["statsummary"] = {"hidden": True}
-
         # BOXPLOT PLOT SETTINGS MENU #
         # whether the category labels fit along the x-axis (horizontal, or
         # rotated) is worked out fresh every time the boxplot is drawn (see
@@ -6166,9 +6060,6 @@ class Canvas(FigureCanvas):
         self.boxplot_xlabels = self.boxplot_menu.checkboxes["xlabels"]
         self.xtick_cache = {"boxplot": None, "heatmap": None}
 
-        # get boxplot interactive dictionary
-        self.interactive_elements["boxplot"] = {"hidden": True}
-
         # TAYLOR DIAGRAM SETTINGS MENU #
         # get stat
         self.taylor_corr_stat = self.taylor_menu.comboboxes["corr_stat"]
@@ -6176,31 +6067,17 @@ class Canvas(FigureCanvas):
         # get sliders
         self.taylor_markersize_sl = self.taylor_menu.sliders["markersize_sl"]
 
-        # get statsummary interactive dictionary
-        self.interactive_elements["taylor"] = {
-            "hidden": True,
-            "markersize_sl": [self.taylor_markersize_sl],
-        }
-
-        # CONTINGENCY TABLE SETTINGS MENU #
-        # get contingency table interactive dictionary
-        self.interactive_elements["contingencytable"] = {"hidden": True}
-
         # HEATMAP PLOT SETTINGS MENU #
         self.heatmap_xlabels = self.heatmap_menu.checkboxes["xlabels"]
 
         # get stats
         self.heatmap_stat = self.heatmap_menu.comboboxes["stat"]
 
-        # get heatmap interactive dictionary
-        self.interactive_elements["heatmap"] = {"hidden": True}
-
         # TABLE PLOT SETTINGS MENU #
         # get stats
         self.table_stat = self.table_menu.comboboxes["stat"]
 
-        # get heatmap interactive dictionary
-        self.interactive_elements["table"] = {"hidden": True}
+        self.interactive_elements = interactive_elements
 
         # create array with buttons and elements to edit when the canvas is resized or the plots are changed
         self.menu_buttons = []

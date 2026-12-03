@@ -725,6 +725,34 @@ class SettingsMenu(object):
             *self.lineedits.values(),
         ]
 
+    def get_interactive_elements(self):
+        """
+        Get the menu's entry of the canvas's interactive_elements: the menu
+        starts hidden, and each slider or checkbox with an "interactive_key"
+        in canvas_menus.yaml is listed under that key, in the order of the
+        YAML (the handlers pick some by position, e.g. the map's unselected
+        and selected marker sliders)
+
+        Returns
+        -------
+        dict
+            "hidden" and the lists of elements under their interactive keys
+        """
+
+        elements = {**self.sliders, **self.checkboxes}
+        interactive_elements = {"hidden": True}
+        for element_name, element_settings in settings_dict[self.plot_type].items():
+            if "interactive_key" not in element_settings:
+                continue
+            interactive_key = element_settings["interactive_key"]
+            # the first element of a key starts its list, the next ones are
+            # added to it (e.g. the map's two "markersize_sl" sliders)
+            if interactive_key not in interactive_elements:
+                interactive_elements[interactive_key] = []
+            interactive_elements[interactive_key].append(elements[element_name])
+
+        return interactive_elements
+
     def connect(self, function):
         """
         Connect element to functions in settings dictionary

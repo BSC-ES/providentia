@@ -574,6 +574,7 @@
       "markersize_unsel_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["map", "marker_unselected", "s"],
           "value_factor": 1,
           "size": [230, 20],
@@ -599,6 +600,7 @@
       "opacity_unsel_sl":
         {
           "element_type": "slider",
+          "interactive_key": "opacity_sl",
           "plot_characteristics": ["map", "marker_unselected", "alpha"],
           "value_factor": 10,
           "size": [230, 20],
@@ -633,6 +635,7 @@
       "markersize_sel_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["map", "marker_selected", "s"],
           "value_factor": 1,
           "size": [230, 20],
@@ -658,6 +661,7 @@
       "opacity_sel_sl":
         {
           "element_type": "slider",
+          "interactive_key": "opacity_sl",
           "plot_characteristics": ["map", "marker_selected", "alpha"],
           "value_factor": 10,
           "size": [230, 20],
@@ -806,6 +810,7 @@
       "markersize_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["timeseries", "plot", "markersize"],
           "maximum_factor": 10,
           "value_factor": 1,
@@ -831,6 +836,7 @@
       "smooth_window_sl":
         {
           "element_type": "slider",
+          "interactive_key": "smooth_window_sl",
           "size": [230, 20],
           "relative_position": [-220, 275],
           "object_name": "timeseries_smooth_window_sl",
@@ -854,6 +860,7 @@
       "smooth_min_points_sl":
         {
           "element_type": "slider",
+          "interactive_key": "smooth_min_points_sl",
           "plot_characteristics": ["timeseries", "smooth", "min_points_percentage"],
           "value_factor": 1,
           "size": [230, 20],
@@ -880,6 +887,7 @@
       "smooth_linewidth_sl":
         {
           "element_type": "slider",
+          "interactive_key": "linewidth_sl",
           "plot_characteristics": ["timeseries", "smooth", "format", "linewidth"],
           "maximum_factor": 100,
           "value_factor": 10,
@@ -1012,6 +1020,7 @@
       "markersize_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["periodic", "plot", "markersize"],
           "maximum_factor": 10,
           "value_factor": 1,
@@ -1037,6 +1046,7 @@
       "linewidth_sl":
         {
           "element_type": "slider",
+          "interactive_key": "linewidth_sl",
           "plot_characteristics": ["periodic", "plot", "linewidth"],
           "maximum_factor": 100,
           "value_factor": 10,
@@ -1151,6 +1161,7 @@
       "markersize_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["periodic-violin", "plot", "median", "markersize"],
           "maximum_factor": 10,
           "value_factor": 1,
@@ -1176,6 +1187,7 @@
       "linewidth_sl":
         {
           "element_type": "slider",
+          "interactive_key": "linewidth_sl",
           "plot_characteristics": ["periodic-violin", "plot", "median", "linewidth"],
           "maximum_factor": 100,
           "value_factor": 10,
@@ -1397,6 +1409,7 @@
       "linewidth_sl":
         {
           "element_type": "slider",
+          "interactive_key": "linewidth_sl",
           "plot_characteristics": ["distribution", "plot", "linewidth"],
           "maximum_factor": 100,
           "value_factor": 10,
@@ -1530,6 +1543,7 @@
       "auto_bins":
         {
           "element_type": "checkbox",
+          "interactive_key": "auto_bins",
           "formatting_dict": "menu_checkbox",
           "fixed_width": 230,
           "relative_position": [-220, 175],
@@ -1541,6 +1555,7 @@
       "bins_sl":
         {
           "element_type": "slider",
+          "interactive_key": "bins_sl",
           "size": [230, 20],
           "relative_position": [-220, 200],
           "object_name": "histogram_bins_sl",
@@ -1562,6 +1577,7 @@
       "linewidth_sl":
         {
           "element_type": "slider",
+          "interactive_key": "linewidth_sl",
           "plot_characteristics": ["histogram", "plot", "linewidth"],
           "maximum_factor": 100,
           "value_factor": 10,
@@ -1676,6 +1692,7 @@
       "markersize_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["scatter", "plot", "markersize"],
           "maximum_factor": 10,
           "value_factor": 1,
@@ -1701,6 +1718,7 @@
       "regression_linewidth_sl":
         {
           "element_type": "slider",
+          "interactive_key": "linewidth_sl",
           "plot_characteristics": ["scatter", "regression", "linewidth"],
           "maximum_factor": 100,
           "size": [230, 20],
@@ -2092,6 +2110,7 @@
       "markersize_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["taylor", "plot", "markersize"],
           "maximum_factor": 10,
           "value_factor": 1,
@@ -2214,6 +2233,7 @@
       "legend":
         {
           "element_type": "checkbox",
+          "interactive_key": "legend",
           "formatting_dict": "menu_checkbox",
           "fixed_width": 230,
           "relative_position": [-220, 150],
@@ -2234,6 +2254,7 @@
       "markersize_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["fairmode-target", "plot", "markersize"],
           "maximum_factor": 10,
           "value_factor": 1,
@@ -2346,6 +2367,7 @@
       "markersize_sl":
         {
           "element_type": "slider",
+          "interactive_key": "markersize_sl",
           "plot_characteristics": ["fairmode-target", "plot", "markersize"],
           "maximum_factor": 2,
           "value_factor": 1,
