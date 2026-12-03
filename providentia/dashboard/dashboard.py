@@ -1350,7 +1350,8 @@ class Dashboard(QtWidgets.QWidget):
         self.block_MPL_canvas_updates = True
 
         # reset per-session legend display name overrides (see
-        # get_display_label() in plot_aux.py) - this function runs on every
+        # Legend.get_display_label() in dashboard/components/legend.py) - this
+        # function runs on every
         # data load/reload, so a custom legend name doesn't survive one,
         # by design
         self.legend_label_overrides = {}

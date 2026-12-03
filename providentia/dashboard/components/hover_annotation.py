@@ -8,7 +8,8 @@ from PyQt5 import QtCore
 from PyQt5.QtWidgets import QToolTip, QWidget
 
 from ..formatting import set_formatting
-from ...plot_aux import get_display_label, get_hex_code
+from ...plot_aux import get_hex_code
+from .legend import Legend
 
 
 class HoverAnnotation(object):
@@ -439,7 +440,7 @@ class HoverAnnotation(object):
             # add text label
             text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
                 hex_colour,
-                get_display_label(self.canvas_instance.read_instance, data_label),
+                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
                 concentration,
                 self.canvas_instance.plot_characteristics["timeseries"][
                     "marker_annotate_rounding"
@@ -497,7 +498,7 @@ class HoverAnnotation(object):
         # add text label
         text_label += ('<font color="{0}">{1}</font>').format(
             hex_colour,
-            get_display_label(self.canvas_instance.read_instance, data_label),
+            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
         )
         # observations label
         text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
@@ -599,7 +600,7 @@ class HoverAnnotation(object):
         # add text label
         text_label += ('<font color="{0}">{1}</font>').format(
             hex_colour,
-            get_display_label(self.canvas_instance.read_instance, data_label),
+            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
         )
         # CRMSE
         text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
@@ -716,7 +717,7 @@ class HoverAnnotation(object):
                             ).format(hex_colour, classification)
 
         # add text label
-        display_label = get_display_label(
+        display_label = Legend.get_display_label(
             self.canvas_instance.read_instance, data_label
         )
         text_label += f'<font color="{hex_colour}">{display_label}</font>'
@@ -813,7 +814,7 @@ class HoverAnnotation(object):
             # add text label
             text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
                 hex_colour,
-                get_display_label(self.canvas_instance.read_instance, data_label),
+                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
                 density,
                 self.canvas_instance.plot_characteristics["distribution"][
                     "marker_annotate_rounding"
@@ -908,7 +909,7 @@ class HoverAnnotation(object):
             # add text label
             text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
                 hex_colour,
-                get_display_label(self.canvas_instance.read_instance, data_label),
+                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
                 density,
                 self.canvas_instance.plot_characteristics["histogram"][
                     "marker_annotate_rounding"
@@ -978,7 +979,7 @@ class HoverAnnotation(object):
         # add text label
         text_label += ('<font color="{0}">{1}</font>').format(
             hex_colour,
-            get_display_label(self.canvas_instance.read_instance, data_label),
+            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
         )
         # corr stat
         text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
@@ -1082,7 +1083,7 @@ class HoverAnnotation(object):
             # add text label
             text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
                 hex_colour,
-                get_display_label(self.canvas_instance.read_instance, data_label),
+                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
                 concentration,
                 self.canvas_instance.plot_characteristics["periodic"][
                     "marker_annotate_rounding"
@@ -1174,7 +1175,7 @@ class HoverAnnotation(object):
             # add text label
             text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
                 hex_colour,
-                get_display_label(self.canvas_instance.read_instance, data_label),
+                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
                 concentration,
                 self.canvas_instance.plot_characteristics["periodic-violin"][
                     "marker_annotate_rounding"

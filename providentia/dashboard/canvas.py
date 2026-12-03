@@ -45,11 +45,8 @@ from .colour_options import (
     OCEAN_COLOUR_OPTIONS,
 )
 from .components.hover_annotation import HoverAnnotation
-from .dashboard_interactivity import (
-    legend_picker_func,
-    picker_block_func,
-    zoom_map_func,
-)
+from .components.legend import Legend
+from .dashboard_interactivity import zoom_map_func
 from .fields_menus import update_metadata_fields
 from ..filter import DataFilter
 from ..plotting_matplotlib import PlottingMatplotlib
@@ -367,14 +364,18 @@ class Canvas(FigureCanvas):
         # initialise variable of valid station indices plotted on map as empty list
         self.active_map_valid_station_inds = np.array([], dtype=np.int32)
 
+        # the legend, whose labels can be picked only while the mouse is
+        # over the legend's axes
+        self.legend = Legend(self)
+
         # setup blocker for picker events
         self.axes_enter_event = self.figure.canvas.mpl_connect(
-            "axes_enter_event", lambda event: picker_block_func(self, event)
+            "axes_enter_event", self.legend.block_pick
         )
 
         # setup legend line selection
         self.legend_pick = self.figure.canvas.mpl_connect(
-            "pick_event", lambda event: legend_picker_func(self, event)
+            "pick_event", self.legend.pick
         )
 
         # setup picker for station selection (left and right click)
@@ -455,7 +456,7 @@ class Canvas(FigureCanvas):
             self.current_plot_options["map"].append("domain")
 
         # update legend
-        self.update_legend()
+        self.legend.update()
 
         # set limits of map date range selector to loaded period and show it
         start = self.read_instance.time_array[0]
@@ -839,7 +840,7 @@ class Canvas(FigureCanvas):
 
             # update legend, and plotted grid and its title
             if not self.read_instance.block_MPL_canvas_updates:
-                self.update_legend()
+                self.legend.update()
                 self.update_map()
 
             # allow handling updates to the configuration bar again
@@ -2000,44 +2001,6 @@ class Canvas(FigureCanvas):
         for grid_edge_polygon in grid_edge_polygons:
             self.plot_axes["map"].add_patch(grid_edge_polygon)
 
-    def update_legend(self):
-        """
-        Function that updates legend
-        """
-
-        # create legend element handles
-        legend_plot_characteristics = self.plotting.make_legend_handles(
-            copy.deepcopy(self.plot_characteristics["legend"]),
-            map_grid_lead_days=self.get_map_grid_lead_days(),
-        )
-
-        # plot legend
-        self.legend = self.plot_axes["legend"].legend(
-            **legend_plot_characteristics["plot"],
-            prop=legend_plot_characteristics["prop"],
-        )
-
-        # setup element picker in legend, and clip legend text to axis bounds.
-        # gid carries the real data label through, independent of the display
-        # text - matplotlib doesn't preserve a gid set on the handles passed
-        # into legend(), so it is redone here on the legend's own text
-        for legend_label, data_label in zip(
-            self.legend.texts, legend_plot_characteristics["data_labels_ordered"]
-        ):
-            legend_label.set_gid(data_label)
-            legend_label.set_picker(True)
-
-            # a label whose data has been clicked off is drawn in regular
-            # weight rather than bold (see _toggle_legend_visibility()), and
-            # this builds the legend afresh - so without putting that back,
-            # anything hidden returns looking as though it were showing,
-            # which a rename did every time it rebuilt the legend
-            active_labels = self.plot_elements.get("data_labels_active")
-            if (active_labels is not None) and (data_label not in active_labels):
-                legend_label.set_fontweight("regular")
-
-        return None
-
     @restores_settings_guard
     def handle_map_z_statistic_update(self):
         """
@@ -2163,7 +2126,7 @@ class Canvas(FigureCanvas):
 
             # update legend, and plotted map z statistic and grid
             if not self.read_instance.block_MPL_canvas_updates:
-                self.update_legend()
+                self.legend.update()
                 self.update_map()
 
             # allow handling updates to the configuration bar again
