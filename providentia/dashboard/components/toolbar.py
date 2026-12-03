@@ -576,7 +576,7 @@ class NavigationToolbar(NavigationToolbar2QT):
                 blit = True
             self.canvas_instance.lasso_event = LassoSelector(
                 self.canvas_instance.plot_axes["map"],
-                onselect=self.canvas_instance.onlassoselect,
+                self.canvas_instance,
                 useblit=blit,
                 props=self.canvas_instance.lasso,
                 button=[1],
