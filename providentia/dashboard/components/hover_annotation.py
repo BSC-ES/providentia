@@ -104,7 +104,7 @@ class HoverAnnotation(object):
             Whether a legend label is being hovered over
         """
 
-        legend = getattr(self.canvas_instance, "legend", None)
+        legend = self.canvas_instance.legend.matplotlib_legend
         figure_canvas = self.canvas_instance.figure.canvas
 
         hovered = None

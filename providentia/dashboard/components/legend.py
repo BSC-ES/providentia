@@ -947,8 +947,12 @@ class LegendLabelRename:
         # also re-decides whether its labels now fit (see
         # fit_xticklabels()), as a new name can be shorter or longer
         # than the one it last measured
-        for plot_type in ("statsummary", "table", "boxplot", "heatmap"):
-            if plot_type in read_instance.dashboard_plots:
+        # plots with the annotate option write the names in their annotation
+        # box when drawn, so they are redrawn too
+        for plot_type in read_instance.dashboard_plots:
+            if (plot_type in ("statsummary", "table", "boxplot", "heatmap")) or (
+                "annotate" in canvas_instance.current_plot_options.get(plot_type, [])
+            ):
                 canvas_instance.update_associated_active_dashboard_plot(plot_type)
 
         # draw(), not draw_idle(): a deferred repaint lands after the
