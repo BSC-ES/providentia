@@ -9,6 +9,11 @@ import yaml
 from providentia.auxiliar import CURRENT_PATH, join, correct_plot_type_name
 from .checkable_combobox import CheckableComboBox
 from .combobox import ComboBox
+from .map_combobox import (
+    MapColourmapCombobox,
+    MapProjectionCombobox,
+    MapStyleCombobox,
+)
 from .menu_line_edit import MenuLineEdit
 from .value_slider import ValueSlider
 from ..formatting import set_formatting
@@ -273,8 +278,20 @@ class SettingsMenu(object):
             Combobox
         """
 
+        # a combobox whose items are shown with an icon names its class in
+        # canvas_menus.yaml (e.g. the map's colourmap and projection)
+        combobox_classes = {
+            "MapColourmapCombobox": MapColourmapCombobox,
+            "MapProjectionCombobox": MapProjectionCombobox,
+            "MapStyleCombobox": MapStyleCombobox,
+        }
+        if "combobox_class" in element_settings:
+            combobox_class = combobox_classes[element_settings["combobox_class"]]
+        else:
+            combobox_class = ComboBox
+
         combobox = set_formatting(
-            ComboBox(self.canvas_instance),
+            combobox_class(self.canvas_instance),
             formatting_dict[element_settings["formatting_dict"]],
         )
         combobox.currentTextChanged.connect(

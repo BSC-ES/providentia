@@ -258,6 +258,7 @@
       "projection":
         {
           "element_type": "combobox",
+          "combobox_class": "MapProjectionCombobox",
           "formatting_dict": "menu_combobox",
           "fixed_width": 230,
           "relative_position": [40, 100],
@@ -296,6 +297,7 @@
       "land_colour":
         {
           "element_type": "combobox",
+          "combobox_class": "MapStyleCombobox",
           "formatting_dict": "menu_combobox",
           "fixed_width": 105,
           "relative_position": [40, 200],
@@ -315,6 +317,7 @@
       "ocean_colour":
         {
           "element_type": "combobox",
+          "combobox_class": "MapStyleCombobox",
           "formatting_dict": "menu_combobox",
           "fixed_width": 105,
           "relative_position": [165, 200],
@@ -448,6 +451,7 @@
       "colourmap":
         {
           "element_type": "combobox",
+          "combobox_class": "MapColourmapCombobox",
           "formatting_dict": "menu_combobox",
           "fixed_width": 230,
           "relative_position": [40, 150],

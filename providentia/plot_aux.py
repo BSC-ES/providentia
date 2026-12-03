@@ -39,11 +39,11 @@ from .warnings_prv import show_message
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 
-# bounds on the automatic map marker size and the automatic look of the map's
-# stations (opacity, size of selected stations), shared by every mode
-map_markers = yaml.safe_load(
-    open(join(PROVIDENTIA_ROOT, "settings/internal/map_markers.yaml"))
-)
+# settings of the maps: the automatic look of the map's stations (marker size
+# and opacity, size of selected stations), shared by every mode, and the land
+# and ocean colours and the colourmaps the dashboard offers
+maps = yaml.safe_load(open(join(PROVIDENTIA_ROOT, "settings/internal/maps.yaml")))
+map_markers = maps["markers"]
 # radius and axis label of each AERONET size distribution bin
 sizedist_bins = yaml.safe_load(
     open(join(PROVIDENTIA_ROOT, "settings/internal/aeronet_sizedist_bins.yaml"))

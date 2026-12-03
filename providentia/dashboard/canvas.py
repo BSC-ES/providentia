@@ -35,14 +35,7 @@ from .components.settings_menu import SettingsMenu
 from .components.combobox import ComboBox
 from .components.date_time_picker import DateTimePicker
 from .formatting import set_formatting, set_highlight_color
-from .colour_options import (
-    populate_colourmap_combobox,
-    select_colourmap,
-    populate_projection_combobox,
-    populate_colour_combobox,
-    LAND_COLOUR_OPTIONS,
-    OCEAN_COLOUR_OPTIONS,
-)
+from .components.map_combobox import MapStyleCombobox
 from .components.hover_annotation import HoverAnnotation
 from .components.legend import Legend
 from .components.map_zoom import MapZoom
@@ -2291,11 +2284,11 @@ class Canvas(FigureCanvas):
             self.set_map_colour_preset(preset_name)
             map_template["land_polygon"]["facecolor"] = preset["land"]
             map_template["ocean_polygon"]["facecolor"] = preset["ocean"]
-            populate_colour_combobox(
-                self.map_land_colour, LAND_COLOUR_OPTIONS, current=preset["land"]
+            self.map_land_colour.populate(
+                MapStyleCombobox.LAND_COLOUR_OPTIONS, current=preset["land"]
             )
-            populate_colour_combobox(
-                self.map_ocean_colour, OCEAN_COLOUR_OPTIONS, current=preset["ocean"]
+            self.map_ocean_colour.populate(
+                MapStyleCombobox.OCEAN_COLOUR_OPTIONS, current=preset["ocean"]
             )
             # a preset gives a colourmap per statistic type rather than one
             # colourmap, so clear any explicit choice and let the statistic's
@@ -2381,7 +2374,7 @@ class Canvas(FigureCanvas):
             # it was rather than cleared, as callers already hold it
             previous = self.read_instance.block_config_bar_handling_updates
             self.read_instance.block_config_bar_handling_updates = True
-            select_colourmap(self.map_colourmap, resolved)
+            self.map_colourmap.select(resolved)
             self.read_instance.block_config_bar_handling_updates = previous
 
         return None
@@ -2588,10 +2581,10 @@ class Canvas(FigureCanvas):
         # the map itself reads them from here, so both have to be put back
         map_template = self.plot_characteristics_templates["map"]
         map_template["projection"] = self.map_projection.currentText()
-        map_template["land_polygon"]["facecolor"] = LAND_COLOUR_OPTIONS[
+        map_template["land_polygon"]["facecolor"] = MapStyleCombobox.LAND_COLOUR_OPTIONS[
             self.map_land_colour.currentText()
         ]
-        map_template["ocean_polygon"]["facecolor"] = OCEAN_COLOUR_OPTIONS[
+        map_template["ocean_polygon"]["facecolor"] = MapStyleCombobox.OCEAN_COLOUR_OPTIONS[
             self.map_ocean_colour.currentText()
         ]
         map_template["map_resolution"] = self.map_resolution.currentText()
@@ -2875,7 +2868,7 @@ class Canvas(FigureCanvas):
             selected_label = self.map_land_colour.currentText()
             self.plot_characteristics_templates["map"]["land_polygon"][
                 "facecolor"
-            ] = LAND_COLOUR_OPTIONS[selected_label]
+            ] = MapStyleCombobox.LAND_COLOUR_OPTIONS[selected_label]
             self.sync_map_colour_preset()
             if not self.read_instance.block_MPL_canvas_updates:
                 self.refresh_map_features()
@@ -2906,7 +2899,7 @@ class Canvas(FigureCanvas):
             selected_label = self.map_ocean_colour.currentText()
             self.plot_characteristics_templates["map"]["ocean_polygon"][
                 "facecolor"
-            ] = OCEAN_COLOUR_OPTIONS[selected_label]
+            ] = MapStyleCombobox.OCEAN_COLOUR_OPTIONS[selected_label]
             self.sync_map_colour_preset()
             if not self.read_instance.block_MPL_canvas_updates:
                 self.refresh_map_features()
@@ -5146,8 +5139,7 @@ class Canvas(FigureCanvas):
         # re-resolves whenever the statistic changes; only an explicit choice
         # here overrides that. See sync_map_colourmap()
         self.map_colourmap = self.map_menu.comboboxes["colourmap"]
-        populate_colourmap_combobox(
-            self.map_colourmap,
+        self.map_colourmap.populate(
             current=get_role_colourmap(
                 "sequential",
                 self.plot_characteristics_templates["map"].get("colour_preset"),
@@ -5207,8 +5199,7 @@ class Canvas(FigureCanvas):
         # plot_characteristics.yaml's map.projection currently resolves to
         # (Robinson by default)
         self.map_projection = self.map_menu.comboboxes["projection"]
-        populate_projection_combobox(
-            self.map_projection,
+        self.map_projection.populate(
             current=self.plot_characteristics_templates["map"]["projection"],
             valid_projections=self.read_instance.available_projections,
         )
@@ -5223,12 +5214,12 @@ class Canvas(FigureCanvas):
         map_template = self.plot_characteristics_templates["map"]
         land_colour, ocean_colour = get_map_colours(map_template)
         self.map_land_colour = self.map_menu.comboboxes["land_colour"]
-        populate_colour_combobox(
-            self.map_land_colour, LAND_COLOUR_OPTIONS, current=land_colour
+        self.map_land_colour.populate(
+            MapStyleCombobox.LAND_COLOUR_OPTIONS, current=land_colour
         )
         self.map_ocean_colour = self.map_menu.comboboxes["ocean_colour"]
-        populate_colour_combobox(
-            self.map_ocean_colour, OCEAN_COLOUR_OPTIONS, current=ocean_colour
+        self.map_ocean_colour.populate(
+            MapStyleCombobox.OCEAN_COLOUR_OPTIONS, current=ocean_colour
         )
         # colour preset selector, sitting above the individual land/ocean
         # controls it drives - see handle_map_colour_preset_update()
