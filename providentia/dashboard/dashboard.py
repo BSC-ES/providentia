@@ -21,6 +21,7 @@ from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics
 from .canvas import Canvas
 from ..configuration import load_conf
 from ..configuration import ProvConfiguration
+from ..plot_options import update_plot_options
 from .components.checkable_combobox import CheckableComboBox
 from .components.combobox import ComboBox
 from .components.date_line_edit import DateLineEdit
@@ -3134,7 +3135,7 @@ class Dashboard(QtWidgets.QWidget):
             for plot_type in self.mpl_canvas.all_plots:
                 if "bias" in self.mpl_canvas.current_plot_options[plot_type]:
                     self.mpl_canvas.current_plot_options[plot_type].remove("bias")
-                    self.mpl_canvas.update_plot_options(plot_type)
+                    update_plot_options(self.mpl_canvas, plot_type)
                     if plot_type == "statsummary":
                         self.block_config_bar_handling_updates = True
                         self.mpl_canvas.check_statsummary_stats()
