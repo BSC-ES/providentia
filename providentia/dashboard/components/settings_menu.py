@@ -7,11 +7,11 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, correct_plot_type_name
-from .dashboard.components.checkable_combobox import CheckableComboBox
-from .dashboard.components.combobox import ComboBox
-from .dashboard.components.menu_line_edit import MenuLineEdit
-from .dashboard.components.value_slider import ValueSlider
-from .dashboard.formatting import set_formatting
+from .checkable_combobox import CheckableComboBox
+from .combobox import ComboBox
+from .menu_line_edit import MenuLineEdit
+from .value_slider import ValueSlider
+from ..formatting import set_formatting
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 settings_dict = yaml.safe_load(

@@ -32,7 +32,7 @@ from providentia.auxiliar import (
     get_map_colours,
     get_role_colourmap
 )
-from .canvas_menus import SettingsMenu
+from .dashboard.components.settings_menu import SettingsMenu
 from .dashboard.components.combobox import ComboBox
 from .dashboard.components.date_time_picker import DateTimePicker
 from .dashboard.formatting import set_formatting, set_highlight_color
