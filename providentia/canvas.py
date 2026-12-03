@@ -32,7 +32,7 @@ from providentia.auxiliar import (
     get_map_colours,
     get_role_colourmap
 )
-from .canvas_menus import SettingsMenu, set_slider_enabled
+from .canvas_menus import SettingsMenu
 from .dashboard_elements import ComboBox, DateTimePicker
 from .dashboard_elements import (
     set_formatting, 
@@ -3457,7 +3457,7 @@ class Canvas(FigureCanvas):
             self.map_markersize_sel_sl,
             self.map_opacity_sel_sl,
         ):
-            set_slider_enabled(slider, manual)
+            slider.set_enabled(manual)
 
         return None
 
@@ -6346,9 +6346,7 @@ class Canvas(FigureCanvas):
         obvious starting point.
         """
 
-        set_slider_enabled(
-            self.histogram_bins_sl, not self.histogram_auto_bins.isChecked()
-        )
+        self.histogram_bins_sl.set_enabled(not self.histogram_auto_bins.isChecked())
 
         return None
 
