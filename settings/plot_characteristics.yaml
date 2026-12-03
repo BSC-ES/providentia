@@ -2258,7 +2258,22 @@
         {
           "plot_options": ["bias", "multispecies"],
           "basic": ["Mean", "StdDev", "p5", "Median", "p95"],
+<<<<<<< HEAD
           "model_bias": ["Mean_bias", "StdDev_bias", "NMB", "NME", "RMSE", "r"],
+=======
+          "model_bias":
+            ["Mean_bias", "StdDev_bias", "MFB", "MFE", "r", "NUniqueStations"],
+          "orientation": "portrait",
+          "figure": { "ncols": 1, "nrows": 1 },
+          "page_title":
+            {
+              "t": "StatSummary",
+              "fontsize": 10,
+              "ha": "left",
+              "x": 0.05,
+              "y": 0.98,
+            },
+>>>>>>> f6f49f06 (latest local)
           "axis_title": { "fontsize": 12 },
           "legend":
             {
