@@ -1,10 +1,11 @@
 from matplotlib.colors import to_hex
 import plotly.graph_objects as go
 
-from .plot_options import add_bias_line, format_plot_options
+from .plot_options import format_plot_options
 from ...plotting import Plotting
 from .plots.timeseries import TimeseriesPlotly
 from .plots.map import MapPlotly
+from .plots.distribution import DistributionPlotly
 
 
 
@@ -30,6 +31,7 @@ class PlottingPlotly(Plotting):
         # each plot moved to plots/ is drawn by its own object, reached through make_<plot> below
         self.timeseries = TimeseriesPlotly(self)
         self.map = MapPlotly(self)
+        self.distribution = DistributionPlotly(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -299,7 +301,7 @@ class PlottingPlotly(Plotting):
         station_statistic_range=None,
     ):
         """
-        Renders the probability density functions of get_distribution_data as plotly lines.
+        Draws the distribution, see DistributionPlotly.make_distribution.
 
         Parameters
         ----------
@@ -323,8 +325,8 @@ class PlottingPlotly(Plotting):
             Minimum and maximum of the statistic's own per-station values, see get_distribution_data.
         """
 
-        # get PDF per data label (None if the plot is not made)
-        distribution_data = self.get_distribution_data(
+        return self.distribution.make_distribution(
+            fig,
             networkspeci,
             data_labels,
             plot_characteristics,
@@ -334,32 +336,6 @@ class PlottingPlotly(Plotting):
             zstat=zstat,
             station_statistic_range=station_statistic_range,
         )
-        if distribution_data is None:
-            return
-        x_grid, PDFs_sampled, bias = distribution_data
-
-        # keep only the room that the tick labels and the titles need (see make_timeseries)
-        fig.update_layout(margin=plot_characteristics["margin"])
-
-        # plot horizontal line across x axis at 0 if bias plot
-        if bias:
-            add_bias_line(
-                fig, plot_characteristics["bias_line"], plot_characteristics["bias_line"]["y"]
-            )
-
-        # iterate through data labels, with every point of the PDF as in matplotlib
-        for data_label, PDF_sampled in PDFs_sampled.items():
-            fig.add_trace(
-                go.Scatter(
-                    x=x_grid,
-                    y=PDF_sampled,
-                    mode="lines",
-                    name=data_label,
-                    # model colours are RGB tuples (0-1), which plotly does not accept
-                    line_color=to_hex(self.read_instance.plotting_params[data_label]["colour"]),
-                    line_width=plot_characteristics["plot"]["linewidth"],
-                )
-            )
 
     def make_table(
         self,

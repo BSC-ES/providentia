@@ -14,10 +14,11 @@ from ...plot_formatting import (
     set_axis_label,
     set_axis_title,
 )
-from .plot_options import add_bias_line, format_plot_options
+from .plot_options import format_plot_options
 from ...plotting import Plotting, fairmode_settings
 from .plots.timeseries import TimeseriesMatplotlib
 from .plots.map import MapMatplotlib
+from .plots.distribution import DistributionMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -41,6 +42,7 @@ class PlottingMatplotlib(Plotting):
         # each plot moved to plots/ is drawn by its own object, reached through make_<plot> below
         self.timeseries = TimeseriesMatplotlib(self)
         self.map = MapMatplotlib(self)
+        self.distribution = DistributionMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -427,7 +429,7 @@ class PlottingMatplotlib(Plotting):
         station_statistic_range=None,
     ):
         """
-        Renders the probability density functions of get_distribution_data as lines.
+        Draws the distribution, see DistributionMatplotlib.make_distribution.
 
         Parameters
         ----------
@@ -452,8 +454,8 @@ class PlottingMatplotlib(Plotting):
             Minimum and maximum of the statistic's own per-station values, see get_distribution_data.
         """
 
-        # get PDF per data label (None if the plot is not made)
-        distribution_data = self.get_distribution_data(
+        return self.distribution.make_distribution(
+            relevant_axis,
             networkspeci,
             data_labels,
             plot_characteristics,
@@ -463,40 +465,6 @@ class PlottingMatplotlib(Plotting):
             zstat=zstat,
             station_statistic_range=station_statistic_range,
         )
-        if distribution_data is None:
-            return
-        x_grid, PDFs_sampled, bias = distribution_data
-
-        # plot horizontal line across x axis at 0 if bias plot
-        if bias:
-            bias_line = add_bias_line(
-                relevant_axis, plot_characteristics["bias_line"], plot_characteristics["bias_line"]["y"]
-            )
-            # track plot elements
-            if self.read_instance.mode not in ["report"]:
-                self.track_plot_elements(
-                    "ALL", "distribution", "bias_line", [bias_line], bias=bias
-                )
-
-        # iterate through data labels
-        for data_label, PDF_sampled in PDFs_sampled.items():
-            # make plot
-            self.distribution_plot = relevant_axis.plot(
-                x_grid,
-                PDF_sampled,
-                color=self.read_instance.plotting_params[data_label]["colour"],
-                **plot_characteristics["plot"],
-            )
-
-            # track plot elements
-            if self.read_instance.mode not in ["report"]:
-                self.track_plot_elements(
-                    data_label,
-                    "distribution",
-                    "plot",
-                    self.distribution_plot,
-                    bias=bias,
-                )
 
     def make_fairmode_statsummary(
         self,
