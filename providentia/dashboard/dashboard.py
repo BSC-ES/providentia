@@ -29,7 +29,7 @@ from .components.vline import QVLine
 from .components.input_dialog import InputDialog
 from .components.menu_edit_commit_filter import MenuEditCommitFilter
 from .components.multi_switch import MultiSwitch
-from .components.cursor import set_cursor, unset_cursor
+from .components.cursor import Cursor
 from .formatting import set_formatting
 from .fields_menus import (
     init_models,
@@ -1382,7 +1382,7 @@ class Dashboard(QtWidgets.QWidget):
             self.previous_chunk_stat = "None"
             self.previous_chunk_resolution = "None"
             self.init_models = []
-            self.cursor_function = None
+            self.busy_cursor = Cursor()
 
             self.performing_read = False
 
@@ -2923,9 +2923,7 @@ class Dashboard(QtWidgets.QWidget):
                 return
 
         # update mouse cursor to a waiting cursor
-        self.cursor_function = set_cursor(
-            self.cursor_function, "handle_data_selection_update"
-        )
+        self.busy_cursor.set("handle_data_selection_update")
 
         # clear previously selected relative/absolute station indices
         self.mpl_canvas.relative_selected_station_inds = np.array([], dtype=np.int32)
@@ -3316,7 +3314,7 @@ class Dashboard(QtWidgets.QWidget):
 
             # restore mouse cursor to normal if have no valid data after read
             if self.invalid_read:
-                unset_cursor(self.cursor_function, "handle_data_selection_update")
+                self.busy_cursor.unset("handle_data_selection_update")
                 return
 
             # the active map networkspeci may have just been dropped (0 stations for it)
@@ -3452,7 +3450,7 @@ class Dashboard(QtWidgets.QWidget):
                 self.first_read = False
 
         # restore mouse cursor to normal
-        unset_cursor(self.cursor_function, "handle_data_selection_update")
+        self.busy_cursor.unset("handle_data_selection_update")
 
         # update performing read variable to false
         self.performing_read = False
@@ -3474,7 +3472,7 @@ class Dashboard(QtWidgets.QWidget):
             return
 
         # set mouse cursor
-        self.cursor_function = set_cursor(self.cursor_function, "reset_options")
+        self.busy_cursor.set("reset_options")
 
         # reset coverage fields
         init_coverage(self)
@@ -3521,7 +3519,7 @@ class Dashboard(QtWidgets.QWidget):
                 update_metadata_fields(self)
 
         # Restore mouse cursor to normal
-        unset_cursor(self.cursor_function, "reset_options")
+        self.busy_cursor.unset("reset_options")
 
     def update_ghost_buttons(self, event_source):
         """Update the state of GHOST-exclusive buttons based on the current data selection."""

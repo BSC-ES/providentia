@@ -8,7 +8,6 @@ from PyQt5.QtWidgets import QApplication
 
 from .components.legend_inline_editor import LegendInlineEditor
 from .components.legend_editor_commit_filter import LegendEditorCommitFilter
-from .components.cursor import set_cursor, unset_cursor
 from ..plot_aux import get_hex_code, get_map_extent
 
 
@@ -735,11 +734,9 @@ def rename_legend_label(canvas_instance, legend_label, data_label):
         cleanup()
 
         # Providentia logo busy cursor, same as every other action in the
-        # app that takes a perceptible moment - see set_cursor()/
-        # unset_cursor() in dashboard/components/cursor.py
-        read_instance.cursor_function = set_cursor(
-            read_instance.cursor_function, "rename_legend_label"
-        )
+        # app that takes a perceptible moment - see Cursor in
+        # dashboard/components/cursor.py
+        read_instance.busy_cursor.set("rename_legend_label")
         # force the cursor change to paint before the work below restores it,
         # as the set+unset can otherwise happen within one event loop pass.
         # ExcludeUserInputEvents so this pump cannot process a fresh click
@@ -773,7 +770,7 @@ def rename_legend_label(canvas_instance, legend_label, data_label):
         # rename showing the plain pointer instead of the Providentia one
         canvas_instance.figure.canvas.draw()
 
-        unset_cursor(read_instance.cursor_function, "rename_legend_label")
+        read_instance.busy_cursor.unset("rename_legend_label")
 
     def cancel():
         if handled["done"]:

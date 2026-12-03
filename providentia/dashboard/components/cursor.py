@@ -5,64 +5,66 @@ from PyQt5 import QtCore, QtWidgets, QtGui
 from providentia.auxiliar import CURRENT_PATH, join
 
 
-def create_custom_cursor(size=24):
+class Cursor:
     """
-    Create custom loading cursor (Providentia logo).
-
-    Parameters
-    ----------
-    size : int
-        Size of the cursor in pixels
+    Busy cursor (the Providentia logo) shown while a dashboard function that
+    takes time runs. The first function to set it owns it, and only that
+    function restores the normal cursor, so that functions it calls, which set
+    and unset the cursor too, do not restore it too early.
     """
 
-    PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
-    pix = QtGui.QPixmap(join(PROVIDENTIA_ROOT, "assets/logo.png"))
-    pix = pix.scaled(
-        size, size, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
-    )
-    return QtGui.QCursor(pix)
+    def __init__(self, size=24):
+        """
+        Create the custom loading cursor (Providentia logo), with no function
+        owning it.
 
+        Parameters
+        ----------
+        size : int
+            Size of the cursor in pixels
+        """
 
-def set_cursor(cursor_function, function, size=24):
-    """
-    Set custom cursor when performing a function that takes time to execute,
-    and restore it to normal when finished.
+        PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
+        pix = QtGui.QPixmap(join(PROVIDENTIA_ROOT, "assets/logo.png"))
+        pix = pix.scaled(
+            size, size, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+        )
+        self.custom_cursor = QtGui.QCursor(pix)
 
-    Parameters
-    ----------
-    cursor_function : str
-        Name of the function which currently owns the cursor, to avoid resetting the cursor if it is already set by another function
-    function : str
-        Name of the function which is trying to set the cursor
-    size : int
-        Size of the cursor in pixels
+        # name of the function which owns the cursor
+        self.owner = None
 
-    Returns
-    -------
-    str
-        Function which owns thr cursor, to be used for restoring the cursor to normal when function is finished
-    """
+    def set(self, function):
+        """
+        Set the custom cursor while a function that takes time to execute runs.
+        If the cursor is already set, by another function, that function keeps
+        owning it.
 
-    cursor = QtWidgets.QApplication.overrideCursor()
-    if cursor is None:
-        pix = create_custom_cursor(size)
-        QtWidgets.QApplication.setOverrideCursor(pix)
-        return function
-    else:
-        return cursor_function
+        Parameters
+        ----------
+        function : str
+            Name of the function which is trying to set the cursor
+        """
 
+        if QtWidgets.QApplication.overrideCursor() is None:
+            QtWidgets.QApplication.setOverrideCursor(self.custom_cursor)
+            self.owner = function
 
-def unset_cursor(cursor_function, function):
-    """
-    Unset custom cursor if the function which owns the cursor is the one trying to restore it,
-    to avoid restoring the cursor to normal if it is still being used by another function.
+        return None
 
-    Parameters
-    ----------
-    cursor_function : str
-        Name of the function which currently owns the cursor, to avoid resetting the cursor if it is already set by another function
-    function : str
-        Name of the function which is trying to set the cursor
-    """
-    if cursor_function == function:
-        QtWidgets.QApplication.restoreOverrideCursor()
+    def unset(self, function):
+        """
+        Restore the normal cursor if the function trying to restore it is the
+        one which owns it, so that it is not restored while another function
+        is still using it.
+
+        Parameters
+        ----------
+        function : str
+            Name of the function which is trying to restore the cursor
+        """
+
+        if self.owner == function:
+            QtWidgets.QApplication.restoreOverrideCursor()
+
+        return None

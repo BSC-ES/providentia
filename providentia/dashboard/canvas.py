@@ -36,7 +36,6 @@ from .components.settings_menu import SettingsMenu
 from .components.combobox import ComboBox
 from .components.date_time_picker import DateTimePicker
 from .formatting import set_formatting, set_highlight_color
-from .components.cursor import set_cursor, unset_cursor
 from .colour_options import (
     populate_colourmap_combobox,
     select_colourmap,
@@ -155,7 +154,7 @@ def restores_settings_guard(method):
         finally:
             self.read_instance.block_config_bar_handling_updates = previous
             # only restores if this call is the one that set it
-            unset_cursor(self.read_instance.cursor_function, method.__name__)
+            self.read_instance.busy_cursor.unset(method.__name__)
 
     return wrapper
 
@@ -562,9 +561,7 @@ class Canvas(FigureCanvas):
             return None
 
         # update mouse cursor to a waiting cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "handle_data_filter_update"
-        )
+        self.read_instance.busy_cursor.set("handle_data_filter_update")
 
         # filter data
         # if filter class not yet intialised, then do so
@@ -579,7 +576,7 @@ class Canvas(FigureCanvas):
             self.update_active_map()
 
         # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "handle_data_filter_update")
+        self.read_instance.busy_cursor.unset("handle_data_filter_update")
 
         return None
 
@@ -594,9 +591,7 @@ class Canvas(FigureCanvas):
                 return None
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_resampling_update"
-            )
+            self.read_instance.busy_cursor.set("handle_resampling_update")
 
             # update resampling statistics
             self.update_resampling_statistics()
@@ -636,7 +631,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(self.read_instance.cursor_function, "handle_resampling_update")
+            self.read_instance.busy_cursor.unset("handle_resampling_update")
 
         return None
 
@@ -776,9 +771,7 @@ class Canvas(FigureCanvas):
             return None
 
         # update mouse cursor to a waiting cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "handle_map_date_range_update"
-        )
+        self.read_instance.busy_cursor.set("handle_map_date_range_update")
 
         self.map_date_range_selection = (start, end)
 
@@ -786,7 +779,7 @@ class Canvas(FigureCanvas):
         self.update_map()
 
         # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "handle_map_date_range_update")
+        self.read_instance.busy_cursor.unset("handle_map_date_range_update")
 
         return None
 
@@ -840,9 +833,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_grid_lead_days_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_grid_lead_days_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -855,9 +846,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_grid_lead_days_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_grid_lead_days_update")
 
         return None
 
@@ -973,9 +962,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = True
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_statistic_mode_update"
-            )
+            self.read_instance.busy_cursor.set("handle_statistic_mode_update")
 
             # update mode
             self.read_instance.selected_statistic_mode = (
@@ -1003,9 +990,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_statistic_mode_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_statistic_mode_update")
 
         return None
 
@@ -1022,10 +1007,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = True
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statistic_aggregation_update",
-            )
+            self.read_instance.busy_cursor.set("handle_statistic_aggregation_update")
 
             # update aggregation statistic
             self.update_aggregation_statistic()
@@ -1040,10 +1022,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statistic_aggregation_update",
-            )
+            self.read_instance.busy_cursor.unset("handle_statistic_aggregation_update")
 
         return None
 
@@ -1054,9 +1033,7 @@ class Canvas(FigureCanvas):
         """
 
         # update mouse cursor to a waiting cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "handle_temporal_colocate_update"
-        )
+        self.read_instance.busy_cursor.set("handle_temporal_colocate_update")
 
         # else, if have loaded model data, check if colocate checkbox is checked or unchecked
         check_state = self.read_instance.ch_colocate.checkState()
@@ -1137,9 +1114,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
         # restore mouse cursor to normal
-        unset_cursor(
-            self.read_instance.cursor_function, "handle_temporal_colocate_update"
-        )
+        self.read_instance.busy_cursor.unset("handle_temporal_colocate_update")
 
         return None
 
@@ -2070,9 +2045,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_z_statistic_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_z_statistic_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
             # set variable that blocks configuration bar handling updates until all
@@ -2080,10 +2053,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = True
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_map_z_statistic_update",
-            )
+            self.read_instance.busy_cursor.set("handle_map_z_statistic_update")
 
             # get currently selected items
             selected_z_stat = self.map_z_stat.currentText()
@@ -2200,9 +2170,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_z_statistic_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_z_statistic_update")
 
         return None
 
@@ -2214,9 +2182,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_colourmap_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2231,9 +2197,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_colourmap_update")
 
         return None
 
@@ -2246,9 +2210,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_scale_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_colourmap_scale_update")
             # force the cursor change to paint before the work below restores
             # it, as the set+unset can otherwise happen within one event loop
             # pass and never show. ExcludeUserInputEvents so this pump cannot
@@ -2268,9 +2230,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_scale_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_colourmap_scale_update")
 
         return None
 
@@ -2282,9 +2242,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_n_sections_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_n_sections_update")
             # see handle_map_colourmap_scale_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
@@ -2303,9 +2261,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_n_sections_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_n_sections_update")
 
         return None
 
@@ -2317,9 +2273,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_n_ticks_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_n_ticks_update")
             # see handle_map_colourmap_scale_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
@@ -2336,9 +2290,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_n_ticks_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_n_ticks_update")
 
         return None
 
@@ -2362,9 +2314,7 @@ class Canvas(FigureCanvas):
             if preset is None:
                 return None
 
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_colour_preset_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_colour_preset_update")
             # see handle_map_colourmap_scale_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             # held across all three controls, so their own handlers no-op
@@ -2397,9 +2347,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_colour_preset_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_colour_preset_update")
 
         return None
 
@@ -2641,9 +2589,7 @@ class Canvas(FigureCanvas):
             # before undoing it
             self.apply_map_cb_fields()
 
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, name
-            )
+            self.read_instance.busy_cursor.set(name)
             # see handle_map_colourmap_scale_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             # held across every control this sets, so their own change
@@ -2657,7 +2603,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(self.read_instance.cursor_function, name)
+            self.read_instance.busy_cursor.unset(name)
 
         return None
 
@@ -2834,9 +2780,7 @@ class Canvas(FigureCanvas):
             # edit that prompted it - see apply_map_cb_fields()
             self.apply_map_cb_fields()
 
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_reset"
-            )
+            self.read_instance.busy_cursor.set("handle_map_cb_limits_reset")
             # see handle_map_colourmap_scale_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
@@ -2854,9 +2798,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_reset"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_cb_limits_reset")
 
         return None
 
@@ -2874,9 +2816,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_cb_limits_update")
             # see handle_map_colourmap_scale_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
@@ -2929,9 +2869,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_cb_limits_update")
 
         return None
 
@@ -2943,9 +2881,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_projection_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_projection_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2954,9 +2890,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_projection_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_projection_update")
 
         return None
 
@@ -2968,9 +2902,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_land_colour_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_land_colour_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2989,9 +2921,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_land_colour_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_land_colour_update")
 
         return None
 
@@ -3003,9 +2933,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_ocean_colour_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_ocean_colour_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3024,9 +2952,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_ocean_colour_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_ocean_colour_update")
 
         return None
 
@@ -3038,9 +2964,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_borders_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_borders_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3057,9 +2981,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_borders_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_borders_update")
 
         return None
 
@@ -3071,9 +2993,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_gridlines_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_gridlines_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3085,9 +3005,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_gridlines_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_gridlines_update")
 
         return None
 
@@ -3099,9 +3017,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_resolution_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_resolution_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3118,9 +3034,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_resolution_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_resolution_update")
 
         return None
 
@@ -3468,9 +3382,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_auto_sizing_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_auto_sizing_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3482,9 +3394,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_auto_sizing_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_auto_sizing_update")
 
         return None
 
@@ -3703,9 +3613,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_aggregation_statistic_update",
+            self.read_instance.busy_cursor.set(
+                "handle_timeseries_aggregation_statistic_update"
             )
 
             # update timeseries aggregation statistic
@@ -3728,9 +3637,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_aggregation_statistic_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_timeseries_aggregation_statistic_update"
             )
 
         return None
@@ -3743,9 +3651,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_chunk_statistic_update",
+            self.read_instance.busy_cursor.set(
+                "handle_timeseries_chunk_statistic_update"
             )
 
             # update chunk statistic / resolution
@@ -3819,9 +3726,8 @@ class Canvas(FigureCanvas):
                 self.read_instance.previous_chunk_resolution = new_chunk_resolution
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_chunk_statistic_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_timeseries_chunk_statistic_update"
             )
 
         return None
@@ -3932,9 +3838,7 @@ class Canvas(FigureCanvas):
         if not self.read_instance.block_config_bar_handling_updates:
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, f"handle_{plot_type}_statistic_update"
-            )
+            self.read_instance.busy_cursor.set(f"handle_{plot_type}_statistic_update")
 
             # set variable that blocks configuration bar handling updates until all changes
             # to the statistic combobox are made
@@ -3997,9 +3901,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, f"handle_{plot_type}_statistic_update"
-            )
+            self.read_instance.busy_cursor.unset(f"handle_{plot_type}_statistic_update")
 
         return None
 
@@ -4012,9 +3914,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_taylor_correlation_statistic_update",
+            self.read_instance.busy_cursor.set(
+                "handle_taylor_correlation_statistic_update"
             )
 
             # set variable that blocks configuration bar handling updates until all
@@ -4050,9 +3951,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_taylor_correlation_statistic_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_taylor_correlation_statistic_update"
             )
 
         return None
@@ -4104,10 +4004,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "_handle_station_statistic_update",
-            )
+            self.read_instance.busy_cursor.set("_handle_station_statistic_update")
 
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -4130,10 +4027,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "_handle_station_statistic_update",
-            )
+            self.read_instance.busy_cursor.unset("_handle_station_statistic_update")
 
         return None
 
@@ -4303,10 +4197,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_statistics_update",
-            )
+            self.read_instance.busy_cursor.set("handle_statsummary_statistics_update")
 
             # set variable that blocks configuration bar handling updates until all changes
             # to the statsummary statistics combobox are made
@@ -4429,10 +4320,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_statistics_update",
-            )
+            self.read_instance.busy_cursor.unset("handle_statsummary_statistics_update")
 
     @restores_settings_guard
     def handle_statsummary_cycle_update(self):
@@ -4443,9 +4331,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_statsummary_cycle_update"
-            )
+            self.read_instance.busy_cursor.set("handle_statsummary_cycle_update")
 
             # set variable that blocks configuration bar handling updates until all changes
             # to the statsummary periodic cycle combobox are made
@@ -4483,9 +4369,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_statsummary_cycle_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_statsummary_cycle_update")
 
         return None
 
@@ -4498,9 +4382,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_aggregation_update",
+            self.read_instance.busy_cursor.set(
+                "handle_statsummary_periodic_aggregation_update"
             )
 
             # set variable that blocks configuration bar handling updates until all changes
@@ -4526,9 +4409,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_aggregation_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_statsummary_periodic_aggregation_update"
             )
 
         return None
@@ -4542,9 +4424,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_mode_update",
+            self.read_instance.busy_cursor.set(
+                "handle_statsummary_periodic_mode_update"
             )
 
             # set variable that blocks configuration bar handling updates until all changes
@@ -4570,9 +4451,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_mode_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_statsummary_periodic_mode_update"
             )
 
         return None
@@ -4586,9 +4466,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_classification_update",
+            self.read_instance.busy_cursor.set(
+                "handle_fairmode_target_classification_update"
             )
 
             # set variable that blocks configuration bar handling updates until all changes
@@ -4611,9 +4490,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_classification_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_fairmode_target_classification_update"
             )
 
         return None
@@ -4627,10 +4505,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_legend_update",
-            )
+            self.read_instance.busy_cursor.set("handle_fairmode_target_legend_update")
 
             # written to the template as well as the copy being drawn from,
             # the same as set_histogram_bins() does for its own checkbox, as
@@ -4655,10 +4530,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_legend_update",
-            )
+            self.read_instance.busy_cursor.unset("handle_fairmode_target_legend_update")
 
         return None
 
@@ -4885,9 +4757,7 @@ class Canvas(FigureCanvas):
                     return
 
             # set mouse cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "select_all_stations"
-            )
+            self.read_instance.busy_cursor.set("select_all_stations")
 
             # make copy of current full array relative selected stations indices, before selecting new ones
             self.previous_relative_selected_station_inds = copy.deepcopy(
@@ -4943,7 +4813,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # Restore mouse cursor to normal
-            unset_cursor(self.read_instance.cursor_function, "select_all_stations")
+            self.read_instance.busy_cursor.unset("select_all_stations")
 
         return None
 
@@ -4969,9 +4839,7 @@ class Canvas(FigureCanvas):
                     return
 
             # set mouse cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "select_intersect_stations"
-            )
+            self.read_instance.busy_cursor.set("select_intersect_stations")
 
             # make copy of current full array relative selected stations indices, before selecting new ones
             self.previous_relative_selected_station_inds = copy.deepcopy(
@@ -5075,9 +4943,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # Restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "select_intersect_stations"
-            )
+            self.read_instance.busy_cursor.unset("select_intersect_stations")
 
         return None
 
@@ -5103,9 +4969,7 @@ class Canvas(FigureCanvas):
                     return
 
             # set mouse cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "select_extent_stations"
-            )
+            self.read_instance.busy_cursor.set("select_extent_stations")
 
             # get map extent (in data coords)
             self.read_instance.map_extent = get_map_extent(self)
@@ -5190,7 +5054,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # Restore mouse cursor to normal
-            unset_cursor(self.read_instance.cursor_function, "select_extent_stations")
+            self.read_instance.busy_cursor.unset("select_extent_stations")
 
         return None
 
@@ -5225,9 +5089,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.widgetlock(self.station_pick)
 
         # set mouse cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "station_select"
-        )
+        self.read_instance.busy_cursor.set("station_select")
 
         # unselect all/intersect/extent checkboxes
         self.unselect_map_checkboxes()
@@ -5304,7 +5166,7 @@ class Canvas(FigureCanvas):
             # if have zero stations selected then return, doing nothing to selection
             if len(absolute_selected_station_inds) == 0:
                 # restore mouse cursor to normal
-                unset_cursor(self.read_instance.cursor_function, "station_select")
+                self.read_instance.busy_cursor.unset("station_select")
                 return
 
             # update absolute indices of selected stations
@@ -5352,7 +5214,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.widgetlock.release(self.station_pick)
 
         # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "station_select")
+        self.read_instance.busy_cursor.unset("station_select")
 
     def onlassoselect(self, verts):
         """
@@ -5375,9 +5237,7 @@ class Canvas(FigureCanvas):
             return
 
         # set mouse cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "onlassoselect"
-        )
+        self.read_instance.busy_cursor.set("onlassoselect")
 
         # unselect all/intersect/extent checkboxes
         self.unselect_map_checkboxes()
@@ -5474,7 +5334,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
         # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "onlassoselect")
+        self.read_instance.busy_cursor.unset("onlassoselect")
 
         return None
 
@@ -6210,9 +6070,7 @@ class Canvas(FigureCanvas):
         # handler - re-styling every point on a densely populated map is
         # not instant, and without this the slider was one of the few
         # controls that left the plain arrow cursor up while it worked
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "update_markersize_func"
-        )
+        self.read_instance.busy_cursor.set("update_markersize_func")
         # see handle_map_colourmap_scale_update() for why this is here
         QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
@@ -6224,7 +6082,7 @@ class Canvas(FigureCanvas):
         # (or matplotlib's own generic wait cursor) for the slow part
         self.figure.canvas.draw()
 
-        unset_cursor(self.read_instance.cursor_function, "update_markersize_func")
+        self.read_instance.busy_cursor.unset("update_markersize_func")
 
         return None
 
@@ -6249,9 +6107,7 @@ class Canvas(FigureCanvas):
                     )
                     break
         # see update_markersize_func() for why the busy cursor is here
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "update_opacity_func"
-        )
+        self.read_instance.busy_cursor.set("update_opacity_func")
         QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
         self.update_opacity(self.plot_axes[key], key, opacity, event_source)
@@ -6262,7 +6118,7 @@ class Canvas(FigureCanvas):
         # (or matplotlib's own generic wait cursor) for the slow part
         self.figure.canvas.draw()
 
-        unset_cursor(self.read_instance.cursor_function, "update_opacity_func")
+        self.read_instance.busy_cursor.unset("update_opacity_func")
 
         return None
 
@@ -6434,9 +6290,7 @@ class Canvas(FigureCanvas):
         if not self.read_instance.block_config_bar_handling_updates:
             cache = self.xtick_cache[plot_type]
             if cache is not None:
-                self.read_instance.cursor_function = set_cursor(
-                    self.read_instance.cursor_function, "handle_xlabels_update"
-                )
+                self.read_instance.busy_cursor.set("handle_xlabels_update")
                 QtCore.QCoreApplication.processEvents(
                     QtCore.QEventLoop.ExcludeUserInputEvents
                 )
@@ -6448,9 +6302,7 @@ class Canvas(FigureCanvas):
                 )
                 self.figure.canvas.draw()
 
-                unset_cursor(
-                    self.read_instance.cursor_function, "handle_xlabels_update"
-                )
+                self.read_instance.busy_cursor.unset("handle_xlabels_update")
 
         return None
 
