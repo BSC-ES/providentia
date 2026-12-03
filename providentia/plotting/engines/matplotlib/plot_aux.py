@@ -1,4 +1,4 @@
-""" Auxiliary plotting functions for matplotlib maps, the counterparts of those in plot_aux_plotly.py """
+""" Auxiliary plotting functions for matplotlib maps, the counterparts of those in engines/plotly/plot_aux.py """
 
 import math
 

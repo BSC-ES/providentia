@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .plotting.plot_aux import map_markers, calculate_map_marker_size
+from ...plot_aux import map_markers, calculate_map_marker_size
 
 
 def get_map_view(plot_characteristics, figure_size, extent_points):

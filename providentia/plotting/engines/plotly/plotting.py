@@ -10,15 +10,15 @@ from scipy.spatial import cKDTree
 import yaml
 
 from providentia.auxiliar import PROVIDENTIA_ROOT, join, get_map_colours
-from .plotting.plot_aux import get_land_polygon_resolution
-from .plot_aux_plotly import (
+from ...plot_aux import get_land_polygon_resolution
+from .plot_aux import (
     get_map_marker_opacities,
     get_map_marker_sizes,
     get_map_view,
 )
-from .plot_options_plotly import add_bias_line, format_plot_options
-from .plotting.plotting import Plotting
-from .statistics import generate_colourbar_detail
+from .plot_options import add_bias_line, format_plot_options
+from ...plotting import Plotting
+from ....statistics import generate_colourbar_detail
 
 
 
@@ -121,7 +121,7 @@ class PlottingPlotly(Plotting):
     ):
         """
         Sets the title and the axis titles of a library plot, and applies its plot options
-        (see plot_options_plotly.py). The other arguments are those that the matplotlib class
+        (see engines/plotly/plot_options.py). The other arguments are those that the matplotlib class
         needs to format its axes and add its legend and colourbar, which plotly figures do not
         have or draw themselves.
 

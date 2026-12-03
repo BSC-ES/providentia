@@ -28,7 +28,7 @@ from .dashboard.fields_menus import (
     coverage_conf,
 )
 from .filter import DataFilter
-from .plotting_plotly import PlottingPlotly
+from .plotting.engines.plotly.plotting import PlottingPlotly
 from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from .plotting.plot_aux import download_plot_data_to_csv
 from .read import DataReader
