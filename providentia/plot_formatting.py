@@ -16,6 +16,7 @@ from matplotlib import transforms as mtransforms
 import numpy as np
 import pandas as pd
 from PIL import Image
+import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, get_map_colours
 from .plot_aux import get_land_polygon_resolution, set_map_extent
@@ -24,51 +25,6 @@ from .plot_options_matplotlib import get_data_lims, get_no_margin_lim
 from .warnings_prv import show_message
 
 Image.MAX_IMAGE_PIXELS = None
-
-# matplotlib's default font (DejaVu Sans) has no CJK glyphs, so Chinese
-# station names/metadata render as boxes. Add whichever CJK font is already
-# on the machine as a fallback, keeping DejaVu Sans as the primary font.
-# Fixed install paths are probed as well as matplotlib's font cache, as the
-# frozen Mac app (bin/Mac/Providentia) does not find the OS fonts on its own.
-_CJK_FONT_CANDIDATES = [
-    # macOS
-    "PingFang SC", "PingFang TC", "PingFang HK", "Hiragino Sans GB",
-    "Heiti SC", "Heiti TC", "STHeiti", "Songti SC", "Apple SD Gothic Neo",
-    # Linux
-    "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP",
-    "Noto Sans SC", "Noto Sans TC", "WenQuanYi Zen Hei",
-    "WenQuanYi Micro Hei", "Droid Sans Fallback", "Source Han Sans SC",
-    "Source Han Sans TC",
-    # Windows
-    "Microsoft YaHei", "Microsoft JhengHei", "SimHei", "SimSun",
-]
-
-# fixed, well-known install paths for the same fonts, per OS - tried
-# directly against the filesystem, bypassing font_manager's own
-# (potentially incomplete, e.g. inside a frozen app bundle) directory scan
-_CJK_FONT_PATHS = [
-    # macOS
-    "/System/Library/Fonts/PingFang.ttc",
-    "/System/Library/Fonts/Hiragino Sans GB.ttc",
-    "/System/Library/Fonts/STHeiti Light.ttc",
-    "/System/Library/Fonts/STHeiti Medium.ttc",
-    "/System/Library/Fonts/Supplemental/Songti.ttc",
-    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-    "/Library/Fonts/Arial Unicode.ttf",
-    # Linux
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-    "/usr/share/fonts/truetype/arphic/uming.ttc",
-    # Windows
-    r"C:\Windows\Fonts\msyh.ttc",
-    r"C:\Windows\Fonts\simhei.ttf",
-    r"C:\Windows\Fonts\simsun.ttc",
-    r"C:\Windows\Fonts\msjh.ttc",
-]
 
 
 def enable_cjk_font_fallback():
@@ -104,17 +60,23 @@ def enable_cjk_font_fallback():
     (a handful of dict lookups plus a handful of os.path.isfile() checks)
     so re-running it per metadata draw is not a concern.
     """
+    # the CJK fonts to look for, by name and by fixed install path
+    PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
+    cjk_fonts = yaml.safe_load(
+        open(join(PROVIDENTIA_ROOT, "settings/internal/chinese_fonts.yaml"))
+    )
+
     found = []
 
     # first: whatever the environment's own font cache already knows about
     available = {f.name for f in font_manager.fontManager.ttflist}
-    found += [name for name in _CJK_FONT_CANDIDATES if name in available]
+    found += [name for name in cjk_fonts["font_names"] if name in available]
 
     # second: explicit, fixed OS install paths, in case the font cache
     # missed them (e.g. a frozen app bundle's incomplete font scan) -
     # registers the file directly with font_manager rather than relying
     # on it having found the font on its own
-    for path in _CJK_FONT_PATHS:
+    for path in cjk_fonts["font_paths"]:
         if os.path.isfile(path):
             try:
                 font_manager.fontManager.addfont(path)
