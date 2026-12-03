@@ -7,7 +7,7 @@ from PyQt5 import QtCore
 
 from providentia.auxiliar import correct_plot_type_name
 from .plot_formatting import harmonise_xy_lims_paradigm
-from .plot_options_matplotlib import (
+from ..plot_options_matplotlib import (
     annotation,
     linear_regression,
     log_axes,
@@ -15,12 +15,12 @@ from .plot_options_matplotlib import (
     smooth,
     threshold,
 )
-from .statistics import (
+from ..statistics import (
     get_z_statistic_comboboxes,
     get_z_statistic_info,
     get_z_statistic_type,
 )
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 
 def update_plot_option(canvas_instance, event_source):

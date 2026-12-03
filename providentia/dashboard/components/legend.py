@@ -9,7 +9,7 @@ import numpy as np
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtWidgets import QApplication
 
-from ...plot_aux import get_hex_code
+from ...plotting.plot_aux import get_hex_code
 
 
 class LegendInlineEditor(QtWidgets.QLineEdit):

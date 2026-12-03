@@ -25,17 +25,17 @@ from providentia.auxiliar import (
     join,
     get_conversion_factor,
 )
-from .dashboard.components.check_dialog import CheckDialog
-from .dashboard.components.message_box import MessageBox
-from .read_aux import remove_forecast_suffix
-from .statistics import (
+from ..dashboard.components.check_dialog import CheckDialog
+from ..dashboard.components.message_box import MessageBox
+from ..read_aux import remove_forecast_suffix
+from ..statistics import (
     boxplot_inner_fences,
     calculate_statistic,
     get_z_statistic_info,
     get_z_statistic_sign,
     get_z_statistic_type,
 )
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 

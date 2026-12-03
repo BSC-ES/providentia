@@ -8,15 +8,15 @@ import matplotlib.pyplot as plt
 import mpl_toolkits.axisartist.floating_axes as fa
 import numpy as np
 
-from .plot_aux import get_taylor_diagram_ghelper, merge_cells
-from .plot_formatting import (
+from .plotting.plot_aux import get_taylor_diagram_ghelper, merge_cells
+from .plotting.plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
     set_axis_label,
     set_axis_title,
 )
 from .plot_options_matplotlib import add_bias_line, format_plot_options
-from .plotting import Plotting, fairmode_settings
+from .plotting.plotting import Plotting, fairmode_settings
 from .warnings_prv import show_message
 
 

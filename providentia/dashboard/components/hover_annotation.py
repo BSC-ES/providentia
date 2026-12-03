@@ -8,7 +8,7 @@ from PyQt5 import QtCore
 from PyQt5.QtWidgets import QToolTip, QWidget
 
 from ..formatting import set_formatting
-from ...plot_aux import get_hex_code
+from ...plotting.plot_aux import get_hex_code
 from .legend import Legend
 
 

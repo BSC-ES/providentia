@@ -8,7 +8,7 @@ import numpy as np
 from .statistics import calculate_statistic, get_z_statistic_info, exceedance_lim
 from .warnings_prv import show_message
 from .dashboard.components.legend import Legend
-from .plot_aux import create_statistical_timeseries
+from .plotting.plot_aux import create_statistical_timeseries
 
 
 def format_plot_options(

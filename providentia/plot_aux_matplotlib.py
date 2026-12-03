@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from .plot_aux import map_markers, calculate_map_marker_size
+from .plotting.plot_aux import map_markers, calculate_map_marker_size
 
 
 def get_map_view(ax, datacrs, longitudes, latitudes, map_extent=None):

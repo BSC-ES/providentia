@@ -1,6 +1,6 @@
 """ MapZoom: zoom of the map with the mouse wheel """
 
-from ...plot_aux import get_map_extent
+from ...plotting.plot_aux import get_map_extent
 
 
 class MapZoom:

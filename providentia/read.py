@@ -30,7 +30,7 @@ from .dashboard.fields_menus import (
     period_conf,
     metadata_conf,
 )
-from .plot_aux import update_plotting_parameters
+from .plotting.plot_aux import update_plotting_parameters
 from .read_aux import (
     add_forecast_suffix,
     apply_ghost_version_fields,

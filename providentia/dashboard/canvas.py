@@ -40,12 +40,12 @@ from .components.map_zoom import MapZoom
 from .fields_menus import update_metadata_fields
 from ..filter import DataFilter
 from ..plotting_matplotlib import PlottingMatplotlib
-from ..plot_aux import (
+from ..plotting.plot_aux import (
     download_plot_data_to_csv,
     get_map_extent,
 )
 from ..plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
-from ..plot_formatting import (
+from ..plotting.plot_formatting import (
     format_axis,
     fit_xticklabels,
     harmonise_xy_lims_paradigm,
@@ -55,7 +55,7 @@ from ..plot_formatting import (
     remove_map_features,
     draw_map_gridlines,
 )
-from ..plot_options import (
+from ..plotting.plot_options import (
     _sync_station_statistic_incompatible_options,
     update_plot_option,
     update_plot_options,

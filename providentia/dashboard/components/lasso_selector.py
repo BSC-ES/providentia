@@ -7,7 +7,7 @@ from matplotlib.path import Path
 from matplotlib.widgets import _SelectorWidget
 import numpy as np
 
-from ...plot_aux import get_map_extent
+from ...plotting.plot_aux import get_map_extent
 
 
 class LassoSelector(_SelectorWidget):

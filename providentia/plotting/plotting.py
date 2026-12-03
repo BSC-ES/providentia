@@ -29,8 +29,8 @@ from providentia.auxiliar import (
     join,
     get_conversion_factor,
 )
-from .calculate import ModBias
-from .statistics import (
+from ..calculate import ModBias
+from ..statistics import (
     boxplot_inner_fences,
     calculate_statistic,
     generate_colourbar,
@@ -44,10 +44,10 @@ from .statistics import (
     resolve_colourmap,
 )
 
-from .read_aux import (
+from ..read_aux import (
     drop_nans, get_data_label_lead_day, get_model_id, get_valid_metadata, is_on_map_grid
 )
-from .dashboard.components.legend import Legend
+from ..dashboard.components.legend import Legend
 from .plot_aux import (
     create_statistical_timeseries,
     get_deterministic_subsample,
@@ -62,11 +62,11 @@ from .plot_aux import (
     get_multispecies_conversion_factor,
     convert_multispecies_df_units,
 )
-from .plot_aux_matplotlib import get_map_view
+from ..plot_aux_matplotlib import get_map_view
 from . import plot_formatting
 from .plot_formatting import set_axis_title
 
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 # speed up transformations in cartopy
 pyproj.set_use_global_context()

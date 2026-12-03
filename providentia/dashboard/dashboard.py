@@ -21,7 +21,7 @@ from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics
 from .canvas import Canvas
 from ..configuration import load_conf
 from ..configuration import ProvConfiguration
-from ..plot_options import update_plot_options
+from ..plotting.plot_options import update_plot_options
 from .components.checkable_combobox import CheckableComboBox
 from .components.combobox import ComboBox
 from .components.date_line_edit import DateLineEdit
@@ -47,8 +47,8 @@ from .fields_menus import (
     update_period_fields,
     update_metadata_fields,
 )
-from ..plot_aux import get_taylor_diagram_ghelper
-from ..plot_formatting import format_axis
+from ..plotting.plot_aux import get_taylor_diagram_ghelper
+from ..plotting.plot_formatting import format_axis
 from .components.pop_up_window import PopUpWindow
 from ..read import DataReader
 from ..read_aux import (
