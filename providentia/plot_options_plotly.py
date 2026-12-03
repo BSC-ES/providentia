@@ -3,7 +3,7 @@
 
 def format_plot_options(fig, plot_options):
     """
-    Applies the plot options to a plotly figure, as format_plot_options (plot_options_matplotlib.py)
+    Applies the plot options to a plotly figure, as format_plot_options (engines/matplotlib/plot_options.py)
     does to matplotlib axes, calling the function of each option.
 
     Parameters
@@ -23,7 +23,7 @@ def format_plot_options(fig, plot_options):
 
 def log_axes(fig, log_ax, undo=False):
     """
-    Log or un-log an axis of a plotly figure, as log_axes (plot_options_matplotlib.py)
+    Log or un-log an axis of a plotly figure, as log_axes (engines/matplotlib/plot_options.py)
     does to a matplotlib axis.
 
     Parameters

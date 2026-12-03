@@ -29,7 +29,7 @@ from .dashboard.fields_menus import (
 )
 from .filter import DataFilter
 from .plotting_plotly import PlottingPlotly
-from .plotting_matplotlib import PlottingMatplotlib
+from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from .plotting.plot_aux import download_plot_data_to_csv
 from .read import DataReader
 from .read_aux import (

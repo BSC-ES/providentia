@@ -7,7 +7,7 @@ from PyQt5 import QtCore
 
 from providentia.auxiliar import correct_plot_type_name
 from .plot_formatting import harmonise_xy_lims_paradigm
-from ..plot_options_matplotlib import (
+from .engines.matplotlib.plot_options import (
     annotation,
     linear_regression,
     log_axes,

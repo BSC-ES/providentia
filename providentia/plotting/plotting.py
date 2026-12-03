@@ -62,7 +62,7 @@ from .plot_aux import (
     get_multispecies_conversion_factor,
     convert_multispecies_df_units,
 )
-from ..plot_aux_matplotlib import get_map_view
+from .engines.matplotlib.plot_aux import get_map_view
 from . import plot_formatting
 from .plot_formatting import set_axis_title
 

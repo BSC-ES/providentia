@@ -21,7 +21,7 @@ import yaml
 from providentia.auxiliar import CURRENT_PATH, join, get_map_colours
 from .plot_aux import get_land_polygon_resolution, set_map_extent
 from ..read_aux import get_periodic_relevant_temporal_resolutions
-from ..plot_options_matplotlib import get_data_lims, get_no_margin_lim
+from .engines.matplotlib.plot_options import get_data_lims, get_no_margin_lim
 from ..warnings_prv import show_message
 
 Image.MAX_IMAGE_PIXELS = None

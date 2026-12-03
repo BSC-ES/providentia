@@ -9,7 +9,7 @@ def get_map_view(plot_characteristics, figure_size, extent_points):
     """
     Get the part of the world a plotly map shows as it is first shown, and the panel it
     is drawn in, which the automatic size and opacity of its stations are measured on
-    (the plotly counterpart of get_map_view() in plot_aux_matplotlib.py, for a matplotlib axis).
+    (the plotly counterpart of get_map_view() in engines/matplotlib/plot_aux.py, for a matplotlib axis).
 
     Parameters
     ----------

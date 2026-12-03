@@ -36,7 +36,7 @@ from .dashboard.fields_menus import (
     metadata_conf,
 )
 from .filter import DataFilter
-from .plotting_matplotlib import PlottingMatplotlib
+from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from .plotting.plot_aux import get_taylor_diagram_ghelper, histogram_bin_target, set_map_extent
 from .plotting.plot_formatting import (
     format_axis,
@@ -44,7 +44,7 @@ from .plotting.plot_formatting import (
     set_axis_label,
     set_axis_title,
 )
-from .plot_options_matplotlib import format_plot_options
+from .plotting.engines.matplotlib.plot_options import format_plot_options
 from .read import DataReader
 from .read_aux import (
     generate_file_trees,

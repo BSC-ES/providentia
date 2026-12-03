@@ -776,7 +776,7 @@ def calculate_map_marker_size(coords_x, coords_y, view_x, view_y, panel_width, p
     each get a size suited to them.
 
     A matplotlib map takes its arguments from its axis with
-    get_map_view() (plot_aux_matplotlib.py); the plotly map works them
+    get_map_view() (engines/matplotlib/plot_aux.py); the plotly map works them
     out from its figure.
 
     Parameters

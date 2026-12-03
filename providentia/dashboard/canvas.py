@@ -39,12 +39,12 @@ from .components.legend import Legend
 from .components.map_zoom import MapZoom
 from .fields_menus import update_metadata_fields
 from ..filter import DataFilter
-from ..plotting_matplotlib import PlottingMatplotlib
+from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from ..plotting.plot_aux import (
     download_plot_data_to_csv,
     get_map_extent,
 )
-from ..plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
+from ..plotting.engines.matplotlib.plot_aux import get_map_marker_opacities, get_map_marker_sizes
 from ..plotting.plot_formatting import (
     format_axis,
     fit_xticklabels,
@@ -3050,7 +3050,7 @@ class Canvas(FigureCanvas):
         against the rest.
 
         Size comes from get_map_marker_sizes() and opacity from
-        get_map_marker_opacities() (plot_aux_matplotlib.py). The size formula
+        get_map_marker_opacities() (engines/matplotlib/plot_aux.py). The size formula
         is shared with report and library so the same map reads the same way
         in every mode. Opacity is dashboard only, and tracks the zoom ratio.
 
@@ -3082,7 +3082,7 @@ class Canvas(FigureCanvas):
 
         # size from the density of the stations currently in view, and opacity
         # from how far the map is zoomed in, both shared with any matplotlib map
-        # (plot_aux_matplotlib.py)
+        # (engines/matplotlib/plot_aux.py)
         ax = self.plot_axes["map"]
         networkspeci = self.read_instance.networkspeci
         station_inds = getattr(self, "active_map_valid_station_inds", [])
