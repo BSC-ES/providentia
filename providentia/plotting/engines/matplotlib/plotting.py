@@ -1,5 +1,3 @@
-from itertools import groupby
-
 import matplotlib
 import matplotlib.gridspec as gridspec
 from matplotlib.offsetbox import AnchoredOffsetbox
@@ -7,7 +5,7 @@ import matplotlib.pyplot as plt
 import mpl_toolkits.axisartist.floating_axes as fa
 import numpy as np
 
-from ...plot_aux import get_taylor_diagram_ghelper, merge_cells
+from ...plot_aux import get_taylor_diagram_ghelper
 from ...plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
@@ -19,6 +17,7 @@ from ...plotting import Plotting, fairmode_settings
 from .plots.timeseries import TimeseriesMatplotlib
 from .plots.map import MapMatplotlib
 from .plots.distribution import DistributionMatplotlib
+from .plots.table import TableMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -43,6 +42,7 @@ class PlottingMatplotlib(Plotting):
         self.timeseries = TimeseriesMatplotlib(self)
         self.map = MapMatplotlib(self)
         self.distribution = DistributionMatplotlib(self)
+        self.table = TableMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -466,6 +466,59 @@ class PlottingMatplotlib(Plotting):
             station_statistic_range=station_statistic_range,
         )
 
+    def make_table(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        zstats=None,
+        statsummary=False,
+        subsection=None,
+        plotting_paradigm=None,
+        stats_df=None,
+    ):
+        """
+        Draws the table or the statsummary, see TableMatplotlib.make_table.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        zstats : list, optional
+            Statistics.
+        statsummary : boolean, optional
+            To indicate if making alternative statistical summary table plot.
+        subsection : str, optional
+            Currently active subsection.
+        plotting_paradigm : str, optional
+            Plotting paradigm (summary or station report).
+        stats_df : pandas dataframe, optional
+            Dataframe of previously calculated statistics.
+        """
+
+        return self.table.make_table(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            zstats=zstats,
+            statsummary=statsummary,
+            subsection=subsection,
+            plotting_paradigm=plotting_paradigm,
+            stats_df=stats_df,
+        )
+
     def make_fairmode_statsummary(
         self,
         relevant_axis,
@@ -813,130 +866,6 @@ class PlottingMatplotlib(Plotting):
                 fairmode_settings[speci]["title"],
                 plot_characteristics,
             )
-
-    def make_table(
-        self,
-        relevant_axis,
-        networkspeci,
-        data_labels,
-        plot_characteristics,
-        plot_options,
-        zstats=None,
-        statsummary=False,
-        subsection=None,
-        plotting_paradigm=None,
-        stats_df=None,
-    ):
-        """
-        Constructs a formatted table of statistical metrics, featuring merged cells and dynamic colour-coding.
-
-        Parameters
-        ----------
-        relevant_axis : object
-            Axis to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
-        data_labels : list
-            Data arrays to plot.
-        plot_characteristics : dict
-            Plot characteristics.
-        plot_options : list
-            Options to configure plot.
-        zstats : list, optional
-            Statistics.
-        statsummary : boolean, optional
-            To indicate if making alternative statistical summary table plot.
-        subsection : str, optional
-            Currently active subsection.
-        plotting_paradigm : str, optional
-            Plotting paradigm (summary or station report).
-        stats_df : pandas dataframe, optional
-            Dataframe of previously calculated statistics.
-        """
-
-        # turn off axis to make table
-        relevant_axis.axis("off")
-
-        (
-            stats_df,
-            col_labels,
-            networkspecies,
-            subsections,
-            cell_colours,
-            col_colours,
-            bias,
-        ) = self.get_table_data(
-            networkspeci,
-            data_labels,
-            plot_characteristics,
-            plot_options,
-            zstats=zstats,
-            statsummary=statsummary,
-            subsection=subsection,
-            plotting_paradigm=plotting_paradigm,
-            stats_df=stats_df,
-        )
-
-        # add the cell or column colours, if any, to the table arguments
-        if cell_colours is not None:
-            plot_characteristics["plot"]["cellColours"] = cell_colours
-        if col_colours is not None:
-            plot_characteristics["plot"]["colColours"] = col_colours
-
-        # make table
-        table = relevant_axis.table(
-            cellText=stats_df.values,
-            colLabels=col_labels,
-            **plot_characteristics["plot"],
-        )
-
-        # merge cells in networkspecies and subsections columns (if any)
-        column_ii = 0
-        for column, rows in zip(
-            ["networkspecies", "subsections"], (networkspecies, subsections)
-        ):
-            if column in stats_df.columns:
-                # count consecutive duplicates
-                count_dups = [sum(1 for _ in group) for _, group in groupby(rows)]
-
-                # merge cells that have consecutive duplicates
-                current_row = 0
-                for count_ii, count in enumerate(count_dups):
-                    cells_to_merge = [
-                        (current_row + i, column_ii) for i in range(1, count + 1)
-                    ]
-                    merge_cells(table, cells_to_merge)
-                    current_row += count
-                column_ii += 1
-
-        # adjust cell height
-        if "cell_height" in plot_characteristics:
-            table.scale(1, plot_characteristics["cell_height"])
-
-        # adjust fontsize
-        if "fontsize" in plot_characteristics:
-            table.auto_set_font_size(False)
-            table.set_fontsize(plot_characteristics["fontsize"])
-            table.auto_set_column_width(np.arange(-1, len(col_labels) + 1))
-
-        # track plot elements
-        if self.read_instance.mode not in ["report"]:
-            if statsummary:
-                self.track_plot_elements(
-                    self.read_instance.observations_data_label,
-                    "statsummary",
-                    "plot",
-                    [table],
-                    bias=bias,
-                )
-            else:
-                self.track_plot_elements(
-                    self.read_instance.observations_data_label,
-                    "table",
-                    "plot",
-                    [table],
-                    bias=bias,
-                )
 
     def remove_axis_objects(
         self, ax_elements, elements_to_skip=None, types_to_remove=None
