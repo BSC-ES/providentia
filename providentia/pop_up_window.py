@@ -17,7 +17,8 @@ import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, Tee
 from .read_aux import get_default_qa, get_valid_models
-from .dashboard_elements import ComboBox, CheckableComboBox
+from .dashboard.components.combobox import ComboBox
+from .dashboard.components.checkable_combobox import CheckableComboBox
 from .dashboard.formatting import set_formatting, wrap_tooltip_text
 from .dashboard.search import search_field_labels
 from .warnings_prv import show_message

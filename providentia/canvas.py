@@ -33,7 +33,8 @@ from providentia.auxiliar import (
     get_role_colourmap
 )
 from .canvas_menus import SettingsMenu
-from .dashboard_elements import ComboBox, DateTimePicker
+from .dashboard.components.combobox import ComboBox
+from .dashboard.components.date_time_picker import DateTimePicker
 from .dashboard.formatting import set_formatting, set_highlight_color
 from .dashboard.components.cursor import set_cursor, unset_cursor
 from .dashboard.colour_options import (
@@ -44,7 +45,7 @@ from .dashboard.colour_options import (
     LAND_COLOUR_OPTIONS,
     OCEAN_COLOUR_OPTIONS,
 )
-from .dashboard_interactivity import HoverAnnotation
+from .dashboard.components.hover_annotation import HoverAnnotation
 from .dashboard_interactivity import (
     legend_picker_func,
     picker_block_func,
@@ -2462,7 +2463,7 @@ class Canvas(FigureCanvas):
             # the settings guard is held while it is set - not blockSignals(),
             # which on this editable combobox also stops Qt updating the line
             # edit the closed box actually displays, leaving the old name on
-            # screen (see ComboBox in dashboard_elements.py). Restored to what
+            # screen (see dashboard/components/combobox.py). Restored to what
             # it was rather than cleared, as callers already hold it
             previous = self.read_instance.block_config_bar_handling_updates
             self.read_instance.block_config_bar_handling_updates = True

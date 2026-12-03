@@ -21,16 +21,14 @@ from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics
 from ..canvas import Canvas
 from ..configuration import load_conf
 from ..configuration import ProvConfiguration
-from ..dashboard_elements import (
-    CheckableComboBox,
-    ComboBox,
-    DateLineEdit,
-    DateTimePicker,
-    QVLine,
-    InputDialog,
-    MenuEditCommitFilter,
-    MultiSwitch,
-)
+from .components.checkable_combobox import CheckableComboBox
+from .components.combobox import ComboBox
+from .components.date_line_edit import DateLineEdit
+from .components.date_time_picker import DateTimePicker
+from .components.vline import QVLine
+from .components.input_dialog import InputDialog
+from .components.menu_edit_commit_filter import MenuEditCommitFilter
+from .components.multi_switch import MultiSwitch
 from .components.cursor import set_cursor, unset_cursor
 from .formatting import set_formatting
 from ..fields_menus import (

@@ -36,7 +36,7 @@ def show_message(read_instance, msg, from_conf=None, deactivate=False, print=Fal
         # using a configuration file (those in filter.py, read.py and configuration.py)
         if (from_conf is None) or (from_conf is True):
             if not read_instance.delay:
-                from .dashboard_elements import MessageBox
+                from .dashboard.components.message_box import MessageBox
 
                 MessageBox(msg)
             else:

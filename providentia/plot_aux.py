@@ -25,7 +25,8 @@ from providentia.auxiliar import (
     join,
     get_conversion_factor,
 )
-from .dashboard_elements import CheckDialog, MessageBox
+from .dashboard.components.check_dialog import CheckDialog
+from .dashboard.components.message_box import MessageBox
 from .read_aux import remove_forecast_suffix
 from .statistics import (
     boxplot_inner_fences,

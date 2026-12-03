@@ -14,7 +14,7 @@ from providentia.auxiliar import CURRENT_PATH, join
 from .auxiliar import join_unique
 from .configuration import ProvConfiguration
 from .configuration import load_conf
-from .dashboard_elements import InputDialog
+from .dashboard.components.input_dialog import InputDialog
 from .dashboard.components.cursor import set_cursor, unset_cursor
 from .dashboard_interactivity import LassoSelector
 from .fields_menus import init_flags, init_qa, multispecies_conf
