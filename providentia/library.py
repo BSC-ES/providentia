@@ -2464,7 +2464,7 @@ class Providentia:
             Optional command-line arguments that override default configuration values.
         """
 
-        from .dashboard import main
+        from .dashboard.dashboard import main
 
         kwargs["dashboard"] = True
         parent_kwargs = copy.deepcopy(self.kwargs)

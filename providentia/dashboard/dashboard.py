@@ -18,10 +18,10 @@ from PyQt5 import QtCore, QtWidgets, QtGui
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, correct_plot_type_name
-from .canvas import Canvas
-from .configuration import load_conf
-from .configuration import ProvConfiguration
-from .dashboard_elements import (
+from ..canvas import Canvas
+from ..configuration import load_conf
+from ..configuration import ProvConfiguration
+from ..dashboard_elements import (
     CheckableComboBox,
     ComboBox,
     DateLineEdit,
@@ -33,8 +33,8 @@ from .dashboard_elements import (
     set_cursor,
     unset_cursor,
 )
-from .dashboard_elements import set_formatting
-from .fields_menus import (
+from ..dashboard_elements import set_formatting
+from ..fields_menus import (
     init_models,
     init_flags,
     init_qa,
@@ -49,11 +49,11 @@ from .fields_menus import (
     update_period_fields,
     update_metadata_fields,
 )
-from .plot_aux import get_taylor_diagram_ghelper
-from .plot_formatting import format_axis
-from .pop_up_window import PopUpWindow
-from .read import DataReader
-from .read_aux import (
+from ..plot_aux import get_taylor_diagram_ghelper
+from ..plot_formatting import format_axis
+from ..pop_up_window import PopUpWindow
+from ..read import DataReader
+from ..read_aux import (
     check_for_ghost,
     get_default_qa,
     generate_file_trees,
@@ -63,8 +63,8 @@ from .read_aux import (
     get_valid_models,
     get_valid_obs_files_in_date_range,
 )
-from .toolbar import NavigationToolbar
-from .warnings_prv import show_message
+from ..toolbar import NavigationToolbar
+from ..warnings_prv import show_message
 
 # set font DPI for uniform dashboard appearance across systems
 os.environ["QT_FONT_DPI"] = "96"
