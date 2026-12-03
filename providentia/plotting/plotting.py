@@ -50,7 +50,6 @@ from ..dashboard.components.legend import Legend
 from .plot_aux import (
     get_deterministic_subsample,
     get_multispecies_aliases,
-    calculate_map_marker_size,
     get_taylor_diagram_ghelper_info,
     merge_cells,
     sizedist_bins,
@@ -59,9 +58,10 @@ from .plot_aux import (
     get_multispecies_conversion_factor,
     convert_multispecies_df_units,
 )
-from .engines.matplotlib.plot_aux import get_map_view
+from .engines.matplotlib.plots.map import MapMatplotlib
 from . import plot_formatting
 from .plot_formatting import set_axis_title
+from .plots.map import MapPlot
 
 from ..warnings_prv import show_message
 
@@ -4725,13 +4725,13 @@ class Plotting:
                 # calculate marker size considering the density of the points
                 # currently in view - shared with the dashboard's automatic
                 # sizing, so the same map reads the same way in every mode
-                coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = get_map_view(
+                coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = MapMatplotlib.get_map_view(
                     relevant_axis,
                     self.canvas_instance.datacrs,
                     self.read_instance.station_longitudes[networkspeci][active_map_valid_station_inds],
                     self.read_instance.station_latitudes[networkspeci][active_map_valid_station_inds],
                     map_extent=map_extent,
                 )
-                plot_characteristics["plot"]["stations"]["s"] = calculate_map_marker_size(
+                plot_characteristics["plot"]["stations"]["s"] = MapPlot.calculate_map_marker_size(
                     coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi
                 )

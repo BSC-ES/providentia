@@ -1,5 +1,8 @@
 """ Data of the map plot, shared by both engines """
+import numpy as np
+
 from ...statistics import calculate_statistic
+from ..plot_aux import map_markers
 
 
 class MapPlot:
@@ -73,3 +76,140 @@ class MapPlot:
         )
 
         return z_statistic, active_map_valid_station_inds
+
+    @staticmethod
+    def get_land_polygon_resolution(selection):
+        """
+        Get resolution of land polygons to plot on map.
+
+        Parameters
+        ----------
+        selection : str
+            Selected temporal resolution.
+
+        Returns
+        -------
+        resolution : str
+            Selected land polygon resolution.
+        """
+
+        land_polygon_resolutions = {"low": "110m", "medium": "50m", "high": "10m"}
+        resolution = land_polygon_resolutions[selection]
+
+        return resolution
+
+    @staticmethod
+    def calculate_map_marker_size(coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi):
+        """
+        Get the marker size for a map, from how densely the stations being shown
+        are packed into its panel. Shared by every mode, so the same map reads the
+        same way in the dashboard, a report and the library, with matplotlib or
+        plotly.
+
+        Counting only the stations on show is what makes this respond to zoom:
+        zooming in leaves fewer of them on the same panel, so the markers grow,
+        without needing a separate zoom term. Panel size is carried by the panel
+        area, so the report's small 2x2 panels and the library's full-width figure
+        each get a size suited to them.
+
+        A matplotlib map takes its arguments from its axis with
+        get_map_view() (engines/matplotlib/plots/map.py); the plotly map works them
+        out from its figure.
+
+        Parameters
+        ----------
+        coords_x : numpy array
+            Station x coordinates, in the same coordinates as view_x
+        coords_y : numpy array
+            Station y coordinates, in the same coordinates as view_y
+        view_x : tuple or None
+            Lowest and highest x shown in the panel (None if there are no stations)
+        view_y : tuple or None
+            Lowest and highest y shown in the panel (None if there are no stations)
+        panel_width : float
+            Width of the panel the map is drawn in, in pixels
+        panel_height : float
+            Height of the panel the map is drawn in, in pixels
+        dpi : float
+            Pixels per inch, to give the size in points (100 if not given)
+
+        Returns
+        -------
+        float
+            Marker size, in points squared
+        """
+
+        coords_x = np.asarray(coords_x)
+        coords_y = np.asarray(coords_y)
+
+        panel_area = panel_width * panel_height
+        max_size = float(
+            np.clip(
+                map_markers["map_marker_max_size"]
+                * panel_area
+                / map_markers["map_marker_reference_area"],
+                map_markers["map_marker_max_size"],
+                map_markers["map_marker_absolute_max_size"],
+            )
+        )
+
+        if coords_x.size == 0 or panel_area <= 0:
+            return max_size
+
+        shown = (
+            (coords_x >= view_x[0])
+            & (coords_x <= view_x[1])
+            & (coords_y >= view_y[0])
+            & (coords_y <= view_y[1])
+        )
+        n_points = int(np.count_nonzero(shown))
+
+        # a lone station should always be plainly visible
+        if n_points == 1:
+            return max_size
+
+        if n_points == 0:
+            # nothing on show either means the map genuinely holds no stations, or
+            # the axis has not been given its limits yet - a fresh axis reports
+            # (0, 1) on both, which no station falls inside. Fall back to counting
+            # them all across the whole panel, rather than defaulting to the
+            # sparsest possible size
+            n_points = int(coords_x.size)
+            area = panel_area
+        else:
+            # measure the density over the part of the panel the stations actually
+            # occupy, not the whole of it - a network gathered in one region is
+            # crowded there however much empty map surrounds it, and dividing by
+            # the full panel made those points come out as large as a sparse
+            # global network's. Spans are taken between the 2nd and 98th
+            # percentile so a single distant station cannot stretch the area and
+            # hide the crowding in the rest
+            span_x = float(np.ptp(np.percentile(coords_x[shown], [2, 98])))
+            span_y = float(np.ptp(np.percentile(coords_y[shown], [2, 98])))
+            fraction_x = np.clip(span_x / (view_x[1] - view_x[0]), 0.0, 1.0)
+            fraction_y = np.clip(span_y / (view_y[1] - view_y[0]), 0.0, 1.0)
+
+            # keep a floor on the occupied area, so a very tight cluster still
+            # divides by something rather than by (near) zero
+            area = max(panel_area * fraction_x * fraction_y, 16.0)
+
+        # give each marker a fixed share of the area its own station has to
+        # itself, so the spacing between points reads the same whatever the panel
+        # size or station count. Replaces the exponential of density this used to
+        # apply (https://github.com/BSC-ES/providentia/issues/199), which fell
+        # away far too steeply once a map held a few hundred stations - a Spanish
+        # or European report map bottomed out at the floor while its points were
+        # still visibly well separated
+        area_per_station = area / n_points
+
+        # matplotlib marker sizes are in points squared, the axis area in pixels
+        dpi = dpi if dpi else 100.0
+        area_per_station *= (72.0 / dpi) ** 2
+
+        return float(
+            np.clip(
+                map_markers["map_marker_area_fraction"] * area_per_station,
+                map_markers["map_marker_min_size"],
+                max_size,
+            )
+        )

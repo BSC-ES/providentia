@@ -42,9 +42,8 @@ from ..filter import DataFilter
 from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from ..plotting.plot_aux import (
     download_plot_data_to_csv,
-    get_map_extent,
 )
-from ..plotting.engines.matplotlib.plot_aux import get_map_marker_opacities, get_map_marker_sizes
+from ..plotting.engines.matplotlib.plots.map import MapMatplotlib
 from ..plotting.plot_formatting import (
     format_axis,
     fit_xticklabels,
@@ -3050,7 +3049,7 @@ class Canvas(FigureCanvas):
         against the rest.
 
         Size comes from get_map_marker_sizes() and opacity from
-        get_map_marker_opacities() (engines/matplotlib/plot_aux.py). The size formula
+        get_map_marker_opacities() (engines/matplotlib/plots/map.py). The size formula
         is shared with report and library so the same map reads the same way
         in every mode. Opacity is dashboard only, and tracks the zoom ratio.
 
@@ -3082,11 +3081,11 @@ class Canvas(FigureCanvas):
 
         # size from the density of the stations currently in view, and opacity
         # from how far the map is zoomed in, both shared with any matplotlib map
-        # (engines/matplotlib/plot_aux.py)
+        # (engines/matplotlib/plots/map.py)
         ax = self.plot_axes["map"]
         networkspeci = self.read_instance.networkspeci
         station_inds = getattr(self, "active_map_valid_station_inds", [])
-        unsel_size, sel_size = get_map_marker_sizes(
+        unsel_size, sel_size = MapMatplotlib.get_map_marker_sizes(
             ax,
             self.datacrs,
             self.read_instance.station_longitudes[networkspeci][station_inds],
@@ -3096,7 +3095,7 @@ class Canvas(FigureCanvas):
             self, "absolute_selected_station_inds", np.array([], dtype=np.int32)
         )
         any_selected = len(selected) > 0
-        unsel_opacity, sel_opacity = get_map_marker_opacities(ax, any_selected)
+        unsel_opacity, sel_opacity = MapMatplotlib.get_map_marker_opacities(ax, any_selected)
 
         # keep the underlying config in sync too - read by anything resolving
         # marker style from it directly, and by the manual sliders if
@@ -3200,7 +3199,7 @@ class Canvas(FigureCanvas):
             "map",
             self.plot_characteristics["map"],
         )
-        self.read_instance.map_extent = get_map_extent(self)
+        self.read_instance.map_extent = MapMatplotlib.get_map_extent(self)
 
         # redraw station data, colourbar, and any toggled options (domain
         # edges/annotations) onto the new axes
@@ -4339,7 +4338,7 @@ class Canvas(FigureCanvas):
             self.read_instance.busy_cursor.set("select_extent_stations")
 
             # get map extent (in data coords)
-            self.read_instance.map_extent = get_map_extent(self)
+            self.read_instance.map_extent = MapMatplotlib.get_map_extent(self)
 
             # make copy of current full array relative selected stations indices, before selecting new ones
             self.previous_relative_selected_station_inds = copy.deepcopy(
@@ -4487,7 +4486,7 @@ class Canvas(FigureCanvas):
         # if have no valid selected indices, add a small tolerance (variable by visible map extent) to try get a match
         if len(absolute_selected_station_inds) == 0:
             # take first selected point coordinates and get matches of stations within tolerance
-            self.read_instance.map_extent = get_map_extent(self)
+            self.read_instance.map_extent = MapMatplotlib.get_map_extent(self)
             tolerance = (
                 np.average(
                     [

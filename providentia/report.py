@@ -37,7 +37,8 @@ from .dashboard.fields_menus import (
 )
 from .filter import DataFilter
 from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
-from .plotting.plot_aux import get_taylor_diagram_ghelper, histogram_bin_target, set_map_extent
+from .plotting.plot_aux import get_taylor_diagram_ghelper, histogram_bin_target
+from .plotting.engines.matplotlib.plots.map import MapMatplotlib
 from .plotting.plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
@@ -2810,7 +2811,7 @@ class Report:
 
                 # set map extent ?
                 if self.map_extent:
-                    set_map_extent(self, relevant_axis, self.map_extent)
+                    MapMatplotlib.set_map_extent(self, relevant_axis, self.map_extent)
 
                 # make map plot
                 self.plotting.make_map(
