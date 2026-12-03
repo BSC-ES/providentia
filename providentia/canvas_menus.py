@@ -601,6 +601,19 @@ class SettingsMenu(object):
             slider.setMaximum(int(element_settings["maximum"]))
         if "value" in element_settings.keys():
             slider.setValue(int(element_settings["value"]))
+        
+        # the maximum and the value can come from plot_characteristics, scaled
+        # to the slider's integer positions (e.g. a line width of 1.5 at 15
+        # with a factor of 10)
+        if "plot_characteristics" in element_settings.keys():
+            plot_characteristics = self.canvas_instance.plot_characteristics
+            for key in element_settings["plot_characteristics"]:
+                plot_characteristics = plot_characteristics[key]
+            if "maximum_factor" in element_settings.keys():
+                slider.setMaximum(int(plot_characteristics * element_settings["maximum_factor"]))
+            if "value_factor" in element_settings.keys():
+                slider.setValue(int(plot_characteristics * element_settings["value_factor"]))
+        
         slider.valueChanged.connect(partial(self.connect, element_settings["function"]))
 
         return slider
@@ -702,22 +715,15 @@ class SettingsMenu(object):
             Menu settings elements
         """
 
-        sliders = list(self.sliders.values())
-        comboboxes = list(self.comboboxes.values())
-        labels = list(self.labels.values())
-        checkable_comboboxes = list(self.checkable_comboboxes.values())
-        checkboxes = list(self.checkboxes.values())
-        lineedits = list(self.lineedits.values())
-
-        return (
-            list(self.containers.values())
-            + sliders
-            + comboboxes
-            + labels
-            + checkable_comboboxes
-            + checkboxes
-            + lineedits
-        )
+        return [
+            *self.containers.values(),
+            *self.sliders.values(),
+            *self.comboboxes.values(),
+            *self.labels.values(),
+            *self.checkable_comboboxes.values(),
+            *self.checkboxes.values(),
+            *self.lineedits.values(),
+        ]
 
     def connect(self, function):
         """

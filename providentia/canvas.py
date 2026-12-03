@@ -5591,23 +5591,11 @@ class Canvas(FigureCanvas):
         # isn't a wall of controls
         self.map_sizing_container = self.map_menu.containers["sizing_container"]
 
-        # get sliders and update values
+        # get sliders
         self.map_markersize_unsel_sl = self.map_menu.sliders["markersize_unsel_sl"]
-        self.map_markersize_unsel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_unselected"]["s"])
-        )
         self.map_opacity_unsel_sl = self.map_menu.sliders["opacity_unsel_sl"]
-        self.map_opacity_unsel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_unselected"]["alpha"] * 10)
-        )
         self.map_markersize_sel_sl = self.map_menu.sliders["markersize_sel_sl"]
-        self.map_markersize_sel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_selected"]["s"])
-        )
         self.map_opacity_sel_sl = self.map_menu.sliders["opacity_sel_sl"]
-        self.map_opacity_sel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_selected"]["alpha"] * 10)
-        )
 
         # get map interactive dictionary
         self.interactive_elements["map"] = {
@@ -5970,29 +5958,11 @@ class Canvas(FigureCanvas):
             "chunk_resolution"
         ]
 
-        # get sliders and update values
+        # get sliders
         self.timeseries_markersize_sl = self.timeseries_menu.sliders["markersize_sl"]
-        self.timeseries_markersize_sl.setMaximum(
-            int(self.plot_characteristics["timeseries"]["plot"]["markersize"] * 10)
-        )
-        self.timeseries_markersize_sl.setValue(
-            int(self.plot_characteristics["timeseries"]["plot"]["markersize"])
-        )
         self.timeseries_smooth_linewidth_sl = self.timeseries_menu.sliders[
             "smooth_linewidth_sl"
         ]
-        self.timeseries_smooth_linewidth_sl.setMaximum(
-            int(
-                self.plot_characteristics["timeseries"]["smooth"]["format"]["linewidth"]
-                * 100
-            )
-        )
-        self.timeseries_smooth_linewidth_sl.setValue(
-            int(
-                self.plot_characteristics["timeseries"]["smooth"]["format"]["linewidth"]
-                * 10
-            )
-        )
         self.timeseries_smooth_window_sl = self.timeseries_menu.sliders[
             "smooth_window_sl"
         ]
@@ -6008,13 +5978,6 @@ class Canvas(FigureCanvas):
         self.timeseries_smooth_min_points_sl = self.timeseries_menu.sliders[
             "smooth_min_points_sl"
         ]
-        self.timeseries_smooth_min_points_sl.setValue(
-            int(
-                self.plot_characteristics["timeseries"]["smooth"][
-                    "min_points_percentage"
-                ]
-            )
-        )
 
         # get timeseries interactive dictionary
         self.interactive_elements["timeseries"] = {
@@ -6029,21 +5992,9 @@ class Canvas(FigureCanvas):
         # get stats
         self.periodic_stat = self.periodic_menu.comboboxes["stat"]
 
-        # get sliders and update values
+        # get sliders
         self.periodic_markersize_sl = self.periodic_menu.sliders["markersize_sl"]
-        self.periodic_markersize_sl.setMaximum(
-            int(self.plot_characteristics["periodic"]["plot"]["markersize"] * 10)
-        )
-        self.periodic_markersize_sl.setValue(
-            int(self.plot_characteristics["periodic"]["plot"]["markersize"])
-        )
         self.periodic_linewidth_sl = self.periodic_menu.sliders["linewidth_sl"]
-        self.periodic_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["periodic"]["plot"]["linewidth"] * 100)
-        )
-        self.periodic_linewidth_sl.setValue(
-            int(self.plot_characteristics["periodic"]["plot"]["linewidth"] * 10)
-        )
 
         # get periodic interactive dictionary
         self.interactive_elements["periodic"] = {
@@ -6053,44 +6004,13 @@ class Canvas(FigureCanvas):
         }
 
         # PERIODIC VIOLIN PLOT SETTINGS MENU #
-        # get sliders and update values
+        # get sliders
         self.periodic_violin_markersize_sl = self.periodic_violin_menu.sliders[
             "markersize_sl"
         ]
-        self.periodic_violin_markersize_sl.setMaximum(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "markersize"
-                ]
-                * 10
-            )
-        )
-        self.periodic_violin_markersize_sl.setValue(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "markersize"
-                ]
-            )
-        )
         self.periodic_violin_linewidth_sl = self.periodic_violin_menu.sliders[
             "linewidth_sl"
         ]
-        self.periodic_violin_linewidth_sl.setMaximum(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "linewidth"
-                ]
-                * 100
-            )
-        )
-        self.periodic_violin_linewidth_sl.setValue(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "linewidth"
-                ]
-                * 10
-            )
-        )
 
         # get periodic violin interactive dictionary
         self.interactive_elements["periodic_violin"] = {
@@ -6113,14 +6033,8 @@ class Canvas(FigureCanvas):
             self.plot_characteristics["distribution"]["station_statistic"]
         )
 
-        # get sliders and update values
+        # get sliders
         self.distribution_linewidth_sl = self.distribution_menu.sliders["linewidth_sl"]
-        self.distribution_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["distribution"]["plot"]["linewidth"] * 100)
-        )
-        self.distribution_linewidth_sl.setValue(
-            self.plot_characteristics["distribution"]["plot"]["linewidth"] * 10
-        )
 
         # get distribution interactive dictionary
         self.interactive_elements["distribution"] = {
@@ -6137,14 +6051,8 @@ class Canvas(FigureCanvas):
             self.plot_characteristics["histogram"]["station_statistic"]
         )
 
-        # get sliders and update values
+        # get sliders
         self.histogram_linewidth_sl = self.histogram_menu.sliders["linewidth_sl"]
-        self.histogram_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["histogram"]["plot"]["linewidth"] * 100)
-        )
-        self.histogram_linewidth_sl.setValue(
-            self.plot_characteristics["histogram"]["plot"]["linewidth"] * 10
-        )
 
         # the bin count slider spans the range the automatic count is held to,
         # and is set to whatever count is drawn until it is moved - see
@@ -6176,20 +6084,11 @@ class Canvas(FigureCanvas):
         }
 
         # SCATTER PLOT SETTINGS MENU #
-        # get sliders and update values
+        # get sliders
         self.scatter_markersize_sl = self.scatter_menu.sliders["markersize_sl"]
-        self.scatter_markersize_sl.setMaximum(
-            int(self.plot_characteristics["scatter"]["plot"]["markersize"] * 10)
-        )
-        self.scatter_markersize_sl.setValue(
-            int(self.plot_characteristics["scatter"]["plot"]["markersize"])
-        )
         self.scatter_regression_linewidth_sl = self.scatter_menu.sliders[
             "regression_linewidth_sl"
         ]
-        self.scatter_regression_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["scatter"]["regression"]["linewidth"] * 100)
-        )
         # the regression line starts off, its width at zero, and is turned on by
         # setting a width - as the timeseries smooth line is by its window (see
         # update_regression_linewidth())
@@ -6218,16 +6117,10 @@ class Canvas(FigureCanvas):
             )
         )
 
-        # get sliders and update values
+        # get sliders
         self.fairmode_target_markersize_sl = self.fairmode_target_menu.sliders[
             "markersize_sl"
         ]
-        self.fairmode_target_markersize_sl.setMaximum(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"] * 10)
-        )
-        self.fairmode_target_markersize_sl.setValue(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"])
-        )
 
         # get fairmode target interactive dictionary
         self.interactive_elements["fairmode_target"] = {
@@ -6237,15 +6130,9 @@ class Canvas(FigureCanvas):
         }
 
         # FAIRMODE STATSUMMARY PLOT SETTINGS MENU #
-        # get sliders and update values
+        # get sliders
         self.fairmode_statsummary_markersize_sl = (
             self.fairmode_statsummary_menu.sliders["markersize_sl"]
-        )
-        self.fairmode_statsummary_markersize_sl.setMaximum(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"] * 2)
-        )
-        self.fairmode_statsummary_markersize_sl.setValue(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"])
         )
 
         # get fairmode statsummary interactive dictionary
@@ -6286,14 +6173,8 @@ class Canvas(FigureCanvas):
         # get stat
         self.taylor_corr_stat = self.taylor_menu.comboboxes["corr_stat"]
 
-        # get sliders and update values
+        # get sliders
         self.taylor_markersize_sl = self.taylor_menu.sliders["markersize_sl"]
-        self.taylor_markersize_sl.setMaximum(
-            int(self.plot_characteristics["taylor"]["plot"]["markersize"] * 10)
-        )
-        self.taylor_markersize_sl.setValue(
-            int(self.plot_characteristics["taylor"]["plot"]["markersize"])
-        )
 
         # get statsummary interactive dictionary
         self.interactive_elements["taylor"] = {
