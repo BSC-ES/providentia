@@ -7,7 +7,7 @@ from tqdm import tqdm
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 

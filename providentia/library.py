@@ -2447,7 +2447,7 @@ class Providentia:
         if not self.have_valid_state(data=False):
             return
 
-        from .download import main
+        from .download.download import main
 
         kwargs["download"] = True
         parent_kwargs = copy.deepcopy(self.kwargs)

@@ -84,7 +84,7 @@ class Providentia(object):
             elif args.interpolation:
                 from .interpolation.experiment_interpolation_submission import main
             elif args.download:
-                from .download import main
+                from .download.download import main
             elif args.website:
                 from ines_providentia.website import main
             else:

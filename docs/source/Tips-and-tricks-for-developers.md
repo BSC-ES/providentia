@@ -530,7 +530,7 @@ valid_files_info = self.extract_zip(files_to_download, zip_path, initial_check)
 self.extract_tar(valid_files_info)          
 ```
 
-Before that modify the `extract_zip` and `extract_tar` functions from the `zenodo.py` module.
+Before that modify the `extract_zip` and `extract_tar` functions from the `providentia/download/zenodo.py` module.
 
 ```python
 def extract_zip(self, network, zip_path):        
