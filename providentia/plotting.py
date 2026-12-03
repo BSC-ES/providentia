@@ -47,8 +47,8 @@ from .statistics import (
 from .read_aux import (
     drop_nans, get_data_label_lead_day, get_model_id, get_valid_metadata, is_on_map_grid
 )
+from .dashboard.components.legend import Legend
 from .plot_aux import (
-    get_display_label,
     create_statistical_timeseries,
     get_deterministic_subsample,
     get_multispecies_aliases,
@@ -555,7 +555,7 @@ class Plotting:
         """
 
         colour = self.read_instance.plotting_params[data_label]["colour"]
-        display_label = get_display_label(
+        display_label = Legend.get_display_label(
             self.read_instance, data_label.replace(" (gridded)", "")
         )
 
@@ -658,7 +658,7 @@ class Plotting:
                             "colour"
                         ],
                         markersize=plot_characteristics_legend["handles"]["markersize"],
-                        label=get_display_label(
+                        label=Legend.get_display_label(
                             self.read_instance, self.read_instance.observations_data_label)
                     )
                 )
@@ -1992,12 +1992,12 @@ class Plotting:
         # statsummary has data labels as rows, table has them as columns
         if statsummary:
             stats_df["labels"] = [
-                get_display_label(self.read_instance, data_label)
+                Legend.get_display_label(self.read_instance, data_label)
                 for data_label in stats_df["labels"]
             ]
         else:
             col_labels = [""] * empty_cells + [
-                get_display_label(self.read_instance, data_label)
+                Legend.get_display_label(self.read_instance, data_label)
                 for data_label in data_labels
             ]
         
@@ -3627,7 +3627,7 @@ class Plotting:
             # in the dashboard, a data label hidden via the legend (a single
             # click) is left out of the boxplot altogether, rather than drawn
             # with its box hidden but its category tick and label left behind -
-            # see _toggle_legend_visibility() in dashboard_interactivity.py,
+            # see Legend.toggle_visibility() in dashboard/components/legend.py,
             # which redraws the boxplot for exactly this rather than toggling
             # its elements' visibility in place like every other plot type
             active_labels = self.canvas_instance.plot_elements.get(
@@ -3846,7 +3846,7 @@ class Plotting:
         else:
             xticks = positions
             xtick_labels = [
-                get_display_label(self.read_instance, data_label)
+                Legend.get_display_label(self.read_instance, data_label)
                 for data_label in cut_data_labels
             ]
 
@@ -4239,7 +4239,7 @@ class Plotting:
             
             relevant_axis.set_xlabel("")
             xtick_labels = [
-                get_display_label(self.read_instance, data_label)
+                Legend.get_display_label(self.read_instance, data_label)
                 for data_label in stats_df.columns
             ]
             xtick_params = copy.deepcopy(plot_characteristics["xtick_params"])
@@ -4574,7 +4574,7 @@ class Plotting:
                     **plot_characteristics["perstation_plot"],
                     mfc=self.read_instance.plotting_params[data_label]["colour"],
                     mec=self.read_instance.plotting_params[data_label]["colour"],
-                    label=get_display_label(self.read_instance, data_label),
+                    label=Legend.get_display_label(self.read_instance, data_label),
                 )
             else:
                 self.taylor_plot = self.taylor_polar_relevant_axis.plot(
@@ -4583,7 +4583,7 @@ class Plotting:
                     **plot_characteristics["plot"],
                     mfc=self.read_instance.plotting_params[data_label]["colour"],
                     mec=self.read_instance.plotting_params[data_label]["colour"],
-                    label=get_display_label(self.read_instance, data_label),
+                    label=Legend.get_display_label(self.read_instance, data_label),
                 )
 
             # track plot elements
@@ -4884,7 +4884,7 @@ class Plotting:
 
             # add MQI90
             self.faimode_target_annotate_text.append(
-                "\n\n" + get_display_label(self.read_instance, data_label)
+                "\n\n" + Legend.get_display_label(self.read_instance, data_label)
             )
             self.faimode_target_annotate_colour.append("black")
             if "MQI90" in plot_characteristics["annotate_options"] and not np.all(

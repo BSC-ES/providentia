@@ -1,0 +1,58 @@
+# matplotlib's default font (DejaVu Sans) has no CJK glyphs, so Chinese
+# station names/metadata render as boxes. Add whichever CJK font is already
+# on the machine as a fallback, keeping DejaVu Sans as the primary font.
+# Fixed install paths are probed as well as matplotlib's font cache, as the
+# frozen Mac app (bin/Mac/Providentia) does not find the OS fonts on its own.
+font_names:
+  # macOS
+  - PingFang SC
+  - PingFang TC
+  - PingFang HK
+  - Hiragino Sans GB
+  - Heiti SC
+  - Heiti TC
+  - STHeiti
+  - Songti SC
+  - Apple SD Gothic Neo
+  # Linux
+  - Noto Sans CJK SC
+  - Noto Sans CJK TC
+  - Noto Sans CJK JP
+  - Noto Sans SC
+  - Noto Sans TC
+  - WenQuanYi Zen Hei
+  - WenQuanYi Micro Hei
+  - Droid Sans Fallback
+  - Source Han Sans SC
+  - Source Han Sans TC
+  # Windows
+  - Microsoft YaHei
+  - Microsoft JhengHei
+  - SimHei
+  - SimSun
+
+# fixed, well-known install paths for the same fonts, per OS - tried
+# directly against the filesystem, bypassing font_manager's own
+# (potentially incomplete, e.g. inside a frozen app bundle) directory scan
+font_paths:
+  # macOS
+  - /System/Library/Fonts/PingFang.ttc
+  - /System/Library/Fonts/Hiragino Sans GB.ttc
+  - /System/Library/Fonts/STHeiti Light.ttc
+  - /System/Library/Fonts/STHeiti Medium.ttc
+  - /System/Library/Fonts/Supplemental/Songti.ttc
+  - /System/Library/Fonts/Supplemental/Arial Unicode.ttf
+  - /Library/Fonts/Arial Unicode.ttf
+  # Linux
+  - /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+  - /usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf
+  - /usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc
+  - /usr/share/fonts/truetype/wqy/wqy-zenhei.ttc
+  - /usr/share/fonts/truetype/wqy/wqy-microhei.ttc
+  - /usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf
+  - /usr/share/fonts/truetype/arphic/uming.ttc
+  # Windows
+  - 'C:\Windows\Fonts\msyh.ttc'
+  - 'C:\Windows\Fonts\simhei.ttf'
+  - 'C:\Windows\Fonts\simsun.ttc'
+  - 'C:\Windows\Fonts\msjh.ttc'

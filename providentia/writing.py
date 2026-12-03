@@ -41,8 +41,8 @@ def export_data_npz(prv, fname, input_dialogue=False, set_in_memory=False):
         otherwise True on successful export.
     """
 
-    # import function from dashboard_elements
-    from .dashboard_elements import InputDialog
+    # import the input dialog of the dashboard
+    from .dashboard.components.input_dialog import InputDialog
 
     # ensure fname has correct extension
     if fname[-4:] != ".npz":
@@ -246,8 +246,8 @@ def export_netcdf(prv, fname, input_dialogue=False, set_in_memory=False, xarray=
         otherwise True on success.
     """
 
-    # import function from dashboard_elements
-    from .dashboard_elements import InputDialog
+    # import the input dialog of the dashboard
+    from .dashboard.components.input_dialog import InputDialog
 
     # ensure fname has correct extension
     if fname[-3:] != ".nc":

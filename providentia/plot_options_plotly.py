@@ -3,7 +3,7 @@
 
 def format_plot_options(fig, plot_options):
     """
-    Applies the plot options to a plotly figure, as format_plot_options (plot_formatting.py)
+    Applies the plot options to a plotly figure, as format_plot_options (plot_options_matplotlib.py)
     does to matplotlib axes, calling the function of each option.
 
     Parameters

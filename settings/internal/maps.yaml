@@ -1,0 +1,101 @@
+# settings of the maps: the automatic look of the stations (markers), the
+# land and ocean colours offered in the dashboard, and the colourmaps it
+# does not offer
+
+markers:
+  # bounds on the automatic map marker size (see calculate_map_marker_size()).
+  #
+  # The floor is absolute: below it a point stops being visible at all, and that
+  # is just as true on a large figure as a small one. It is the one bound kept
+  # fixed across modes, so a dense map reads the same everywhere.
+  #
+  # The ceiling scales with the panel instead. Held fixed it bound far earlier on
+  # the library's large figure than on a report's small panel, so the same map
+  # came out relatively sparser in the library - the ceiling, not the sizing,
+  # was what made the modes disagree. It is only ever scaled up, never below
+  # map_marker_max_size, so a small panel keeps a readable size, and never past
+  # map_marker_absolute_max_size, so a near-empty map cannot produce blobs
+  map_marker_min_size: 6
+  map_marker_max_size: 60
+  map_marker_absolute_max_size: 250
+  # panel area, in pixels squared, map_marker_max_size is the ceiling for - a
+  # report map panel, the smallest of the three modes
+  map_marker_reference_area: 175000.0
+  # how much of the space each station has to itself its marker fills. The
+  # marker area is set to this share of the area per station, so points keep the
+  # same look however large the panel is and however many stations there are -
+  # raise it to make every map's points bigger
+  map_marker_area_fraction: 0.18
+
+  # tuning constants for automatic map marker opacity and the size of selected
+  # stations - see Canvas.apply_automatic_marker_style() and the plotly map's
+  # make_map(), which share them. Size comes from calculate_map_marker_size().
+  map_auto_sizing_min_opacity: 0.4
+  map_auto_sizing_max_opacity: 1.0
+  # zoom ratio (current view's linear scale vs the projection's full global
+  # extent) at which marker size/opacity reach their maximum - beyond this,
+  # they're clamped rather than continuing to grow
+  map_auto_sizing_reference_zoom: 15.0
+  # selected stations render this much bigger than unselected ones - large,
+  # deliberately, since size/opacity alone (no edge/outline) now carry the
+  # whole "selected vs unselected" distinction
+  map_auto_sizing_selected_size_boost: 2.9
+  # once there's an active selection, unselected stations dim to this
+  # fraction of their normal opacity, so the selection reads clearly
+  map_auto_sizing_unselected_opacity_dim: 0.28
+
+# curated so every option reads clearly at swatch size and stays muted enough
+# not to compete with the station colours on top. Hex matches the
+# map.land_polygon/map.ocean_polygon defaults in plot_characteristics.yaml, so
+# the shipped colours show as selected on first open
+land_colours:
+  Light grey: "#D9D9D9"
+  Grey: "#B0B0B0"
+  Beige: "#E8DCC8"
+  Sand: "#EDE0C8"
+  Light green: "#C8DCC0"
+  Green: "#8FBC8F"
+  Off white: "#E8E8E8"
+  White: "#FFFFFF"
+  Charcoal: "#5A5A5A"
+  # dark end of the range, so the map as a whole can be turned dark
+  # (pair with one of the dark ocean options below) rather than only
+  # ever being a light basemap with a single dark shade available
+  Dark grey: "#3A3A3A"
+  Dark slate: "#2F3640"
+  Dark green: "#2B3B30"
+  Near black: "#1E1E1E"
+
+ocean_colours:
+  Soft blue: "#DCE6ED"
+  Sky blue: "#AED6F1"
+  Steel blue: "#7FA8C9"
+  Deep blue: "#2C5F8A"
+  Navy: "#1B4B8F"
+  Teal: "#4FB6CE"
+  Grey: "#D5D8DC"
+  Off white: "#FAFAFA"
+  White: "#FFFFFF"
+  # dark counterparts to the land options above
+  Dark grey: "#33383D"
+  Dark slate: "#22303C"
+  Midnight: "#121C26"
+  Near black: "#0D0D0D"
+
+# qualitative colourmaps are a fixed handful of unordered category colours,
+# not a continuum - drawn continuously they read as arbitrary bands, and asked
+# for more chunks than they have colours they repeat themselves, leaving two
+# value ranges the same colour. Nothing errors, so they are excluded here
+qualitative_colourmaps:
+  - Accent
+  - Dark2
+  - Paired
+  - Pastel1
+  - Pastel2
+  - Set1
+  - Set2
+  - Set3
+  - tab10
+  - tab20
+  - tab20b
+  - tab20c

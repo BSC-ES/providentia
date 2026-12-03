@@ -19,21 +19,19 @@ import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, correct_plot_type_name
 from .canvas import Canvas
-from .configuration import load_conf
-from .configuration import ProvConfiguration
-from .dashboard_elements import (
-    CheckableComboBox,
-    ComboBox,
-    DateLineEdit,
-    DateTimePicker,
-    QVLine,
-    InputDialog,
-    MenuEditCommitFilter,
-    MultiSwitch,
-    set_cursor,
-    unset_cursor,
-)
-from .dashboard_elements import set_formatting
+from ..configuration import load_conf
+from ..configuration import ProvConfiguration
+from ..plot_options import update_plot_options
+from .components.checkable_combobox import CheckableComboBox
+from .components.combobox import ComboBox
+from .components.date_line_edit import DateLineEdit
+from .components.date_time_picker import DateTimePicker
+from .components.vline import QVLine
+from .components.input_dialog import InputDialog
+from .components.menu_edit_commit_filter import MenuEditCommitFilter
+from .components.multi_switch import MultiSwitch
+from .components.cursor import Cursor
+from .formatting import set_formatting
 from .fields_menus import (
     init_models,
     init_flags,
@@ -49,11 +47,11 @@ from .fields_menus import (
     update_period_fields,
     update_metadata_fields,
 )
-from .plot_aux import get_taylor_diagram_ghelper
-from .plot_formatting import format_axis
-from .pop_up_window import PopUpWindow
-from .read import DataReader
-from .read_aux import (
+from ..plot_aux import get_taylor_diagram_ghelper
+from ..plot_formatting import format_axis
+from .components.pop_up_window import PopUpWindow
+from ..read import DataReader
+from ..read_aux import (
     check_for_ghost,
     get_default_qa,
     generate_file_trees,
@@ -63,8 +61,8 @@ from .read_aux import (
     get_valid_models,
     get_valid_obs_files_in_date_range,
 )
-from .toolbar import NavigationToolbar
-from .warnings_prv import show_message
+from .components.toolbar import NavigationToolbar
+from ..warnings_prv import show_message
 
 # set font DPI for uniform dashboard appearance across systems
 os.environ["QT_FONT_DPI"] = "96"
@@ -1353,7 +1351,8 @@ class Dashboard(QtWidgets.QWidget):
         self.block_MPL_canvas_updates = True
 
         # reset per-session legend display name overrides (see
-        # get_display_label() in plot_aux.py) - this function runs on every
+        # Legend.get_display_label() in dashboard/components/legend.py) - this
+        # function runs on every
         # data load/reload, so a custom legend name doesn't survive one,
         # by design
         self.legend_label_overrides = {}
@@ -1385,7 +1384,7 @@ class Dashboard(QtWidgets.QWidget):
             self.previous_chunk_stat = "None"
             self.previous_chunk_resolution = "None"
             self.init_models = []
-            self.cursor_function = None
+            self.busy_cursor = Cursor()
 
             self.performing_read = False
 
@@ -2392,7 +2391,7 @@ class Dashboard(QtWidgets.QWidget):
                 previous_plot_type in self.mpl_canvas.plot_axes
             ):
                 ax = self.mpl_canvas.plot_axes[previous_plot_type]
-                self.mpl_canvas.remove_axis_elements(ax, previous_plot_type)
+                self.mpl_canvas.plotting.remove_axis_elements(ax, previous_plot_type)
                 if isinstance(ax, dict):
                     for sub_ax in ax.values():
                         sub_ax.remove()
@@ -2429,7 +2428,7 @@ class Dashboard(QtWidgets.QWidget):
                 changed_plot_type in self.mpl_canvas.plot_axes
             ):
                 ax = self.mpl_canvas.plot_axes[changed_plot_type]
-                self.mpl_canvas.remove_axis_elements(ax, changed_plot_type)
+                self.mpl_canvas.plotting.remove_axis_elements(ax, changed_plot_type)
                 if isinstance(ax, dict):
                     for sub_ax in ax.values():
                         sub_ax.remove()
@@ -2926,9 +2925,7 @@ class Dashboard(QtWidgets.QWidget):
                 return
 
         # update mouse cursor to a waiting cursor
-        self.cursor_function = set_cursor(
-            self.cursor_function, "handle_data_selection_update"
-        )
+        self.busy_cursor.set("handle_data_selection_update")
 
         # clear previously selected relative/absolute station indices
         self.mpl_canvas.relative_selected_station_inds = np.array([], dtype=np.int32)
@@ -3138,7 +3135,7 @@ class Dashboard(QtWidgets.QWidget):
             for plot_type in self.mpl_canvas.all_plots:
                 if "bias" in self.mpl_canvas.current_plot_options[plot_type]:
                     self.mpl_canvas.current_plot_options[plot_type].remove("bias")
-                    self.mpl_canvas.update_plot_options(plot_type)
+                    update_plot_options(self.mpl_canvas, plot_type)
                     if plot_type == "statsummary":
                         self.block_config_bar_handling_updates = True
                         self.mpl_canvas.check_statsummary_stats()
@@ -3299,7 +3296,7 @@ class Dashboard(QtWidgets.QWidget):
 
             # clear all axes elements
             for plot_type, ax in self.mpl_canvas.plot_axes.items():
-                self.mpl_canvas.remove_axis_elements(ax, plot_type)
+                self.mpl_canvas.plotting.remove_axis_elements(ax, plot_type)
 
             # set current time array, as previous time array
             self.previous_time_array = self.time_array
@@ -3319,7 +3316,7 @@ class Dashboard(QtWidgets.QWidget):
 
             # restore mouse cursor to normal if have no valid data after read
             if self.invalid_read:
-                unset_cursor(self.cursor_function, "handle_data_selection_update")
+                self.busy_cursor.unset("handle_data_selection_update")
                 return
 
             # the active map networkspeci may have just been dropped (0 stations for it)
@@ -3455,7 +3452,7 @@ class Dashboard(QtWidgets.QWidget):
                 self.first_read = False
 
         # restore mouse cursor to normal
-        unset_cursor(self.cursor_function, "handle_data_selection_update")
+        self.busy_cursor.unset("handle_data_selection_update")
 
         # update performing read variable to false
         self.performing_read = False
@@ -3477,7 +3474,7 @@ class Dashboard(QtWidgets.QWidget):
             return
 
         # set mouse cursor
-        self.cursor_function = set_cursor(self.cursor_function, "reset_options")
+        self.busy_cursor.set("reset_options")
 
         # reset coverage fields
         init_coverage(self)
@@ -3524,7 +3521,7 @@ class Dashboard(QtWidgets.QWidget):
                 update_metadata_fields(self)
 
         # Restore mouse cursor to normal
-        unset_cursor(self.cursor_function, "reset_options")
+        self.busy_cursor.unset("reset_options")
 
     def update_ghost_buttons(self, event_source):
         """Update the state of GHOST-exclusive buttons based on the current data selection."""

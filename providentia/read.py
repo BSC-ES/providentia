@@ -19,7 +19,7 @@ from providentia.auxiliar import (
     get_conversion_factor,
     get_standard_units,
 )
-from .fields_menus import (
+from .dashboard.fields_menus import (
     init_coverage,
     init_period,
     init_metadata,

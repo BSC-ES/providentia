@@ -11,17 +11,17 @@ from packaging.version import Version
 from PyQt5 import QtGui, QtWidgets
 
 from providentia.auxiliar import CURRENT_PATH, join
-from .auxiliar import join_unique
-from .configuration import ProvConfiguration
-from .configuration import load_conf
-from .dashboard_elements import InputDialog, set_cursor, unset_cursor
-from .dashboard_interactivity import LassoSelector
-from .fields_menus import init_flags, init_qa, multispecies_conf
-from .plot_aux import get_map_extent
-from .plot_formatting import harmonise_xy_lims_paradigm
-from .read_aux import generate_file_trees
-from .warnings_prv import show_message
-from .writing import export_configuration, export_data_npz, export_netcdf
+from ...auxiliar import join_unique
+from ...configuration import ProvConfiguration
+from ...configuration import load_conf
+from .input_dialog import InputDialog
+from .lasso_selector import LassoSelector
+from ..fields_menus import init_flags, init_qa, multispecies_conf
+from ...plot_aux import get_map_extent
+from ...plot_formatting import harmonise_xy_lims_paradigm
+from ...read_aux import generate_file_trees
+from ...warnings_prv import show_message
+from ...writing import export_configuration, export_data_npz, export_netcdf
 
 
 @contextmanager
@@ -29,7 +29,7 @@ def _no_wait_cursor():
     """
     Stand-in for matplotlib's wait-cursor-during-draw context manager -
     see NavigationToolbar.__init__(). Does nothing, so the only busy
-    cursor the app ever shows is the Providentia one set by set_cursor().
+    cursor the app ever shows is the Providentia one set by Cursor.set().
     """
 
     yield
@@ -306,9 +306,7 @@ class NavigationToolbar(NavigationToolbar2QT):
             # Providentia busy cursor while the axes are re-harmonised and
             # their ticks recomputed, matching every settings-menu handler -
             # toolbar navigation was the one route in that never set it
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "harmonise_changed_axis"
-            )
+            self.read_instance.busy_cursor.set("harmonise_changed_axis")
             try:
                 harmonise_xy_lims_paradigm(
                     self.read_instance,
@@ -323,24 +321,18 @@ class NavigationToolbar(NavigationToolbar2QT):
             finally:
                 # restored even if harmonising raises, so a failure can
                 # never strand the loading cursor over the whole app
-                unset_cursor(
-                    self.read_instance.cursor_function, "harmonise_changed_axis"
-                )
+                self.read_instance.busy_cursor.unset("harmonise_changed_axis")
 
         # re-derive automatic marker size/opacity for the map's new view (a
         # no-op if automatic sizing is off) - every toolbar action that can
         # change the map extent routes through here
         elif plot_type == "map":
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "harmonise_changed_axis"
-            )
+            self.read_instance.busy_cursor.set("harmonise_changed_axis")
             try:
                 self.canvas_instance.apply_automatic_marker_style()
                 self.canvas.draw_idle()
             finally:
-                unset_cursor(
-                    self.read_instance.cursor_function, "harmonise_changed_axis"
-                )
+                self.read_instance.busy_cursor.unset("harmonise_changed_axis")
 
     def world(self):
         """
@@ -454,9 +446,7 @@ class NavigationToolbar(NavigationToolbar2QT):
 
         # busy cursor across the whole action - harmonise_changed_axis() sets
         # one too, but only for the plot types it actually harmonises
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "toolbar_navigation"
-        )
+        self.read_instance.busy_cursor.set("toolbar_navigation")
         try:
             super().drag_pan(event)
 
@@ -472,7 +462,7 @@ class NavigationToolbar(NavigationToolbar2QT):
             # landed after the cursor had already been restored
             self.canvas.draw()
         finally:
-            unset_cursor(self.read_instance.cursor_function, "toolbar_navigation")
+            self.read_instance.busy_cursor.unset("toolbar_navigation")
 
     def release_zoom(self, event):
         """
@@ -490,9 +480,7 @@ class NavigationToolbar(NavigationToolbar2QT):
         zoom_axes = list(getattr(getattr(self, "_zoom_info", None), "axes", None) or [])
 
         # busy cursor across the whole action - see drag_pan()
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "toolbar_navigation"
-        )
+        self.read_instance.busy_cursor.set("toolbar_navigation")
         try:
             super().release_zoom(event)
 
@@ -510,7 +498,7 @@ class NavigationToolbar(NavigationToolbar2QT):
             # landed after the cursor had already been restored
             self.canvas.draw()
         finally:
-            unset_cursor(self.read_instance.cursor_function, "toolbar_navigation")
+            self.read_instance.busy_cursor.unset("toolbar_navigation")
 
     def save_figure(self):
         """
@@ -588,7 +576,7 @@ class NavigationToolbar(NavigationToolbar2QT):
                 blit = True
             self.canvas_instance.lasso_event = LassoSelector(
                 self.canvas_instance.plot_axes["map"],
-                onselect=self.canvas_instance.onlassoselect,
+                self.canvas_instance,
                 useblit=blit,
                 props=self.canvas_instance.lasso,
                 button=[1],

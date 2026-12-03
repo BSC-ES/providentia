@@ -16,67 +16,15 @@ from matplotlib import transforms as mtransforms
 import numpy as np
 import pandas as pd
 from PIL import Image
+import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, get_map_colours
 from .plot_aux import get_land_polygon_resolution, set_map_extent
 from .read_aux import get_periodic_relevant_temporal_resolutions
-from .plot_options_matplotlib import (
-    annotation,
-    model_domain,
-    linear_regression,
-    log_axes,
-    smooth,
-    threshold,
-)
-from .statistics import get_z_statistic_info
+from .plot_options_matplotlib import get_data_lims, get_no_margin_lim
 from .warnings_prv import show_message
 
 Image.MAX_IMAGE_PIXELS = None
-
-# matplotlib's default font (DejaVu Sans) has no CJK glyphs, so Chinese
-# station names/metadata render as boxes. Add whichever CJK font is already
-# on the machine as a fallback, keeping DejaVu Sans as the primary font.
-# Fixed install paths are probed as well as matplotlib's font cache, as the
-# frozen Mac app (bin/Mac/Providentia) does not find the OS fonts on its own.
-_CJK_FONT_CANDIDATES = [
-    # macOS
-    "PingFang SC", "PingFang TC", "PingFang HK", "Hiragino Sans GB",
-    "Heiti SC", "Heiti TC", "STHeiti", "Songti SC", "Apple SD Gothic Neo",
-    # Linux
-    "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP",
-    "Noto Sans SC", "Noto Sans TC", "WenQuanYi Zen Hei",
-    "WenQuanYi Micro Hei", "Droid Sans Fallback", "Source Han Sans SC",
-    "Source Han Sans TC",
-    # Windows
-    "Microsoft YaHei", "Microsoft JhengHei", "SimHei", "SimSun",
-]
-
-# fixed, well-known install paths for the same fonts, per OS - tried
-# directly against the filesystem, bypassing font_manager's own
-# (potentially incomplete, e.g. inside a frozen app bundle) directory scan
-_CJK_FONT_PATHS = [
-    # macOS
-    "/System/Library/Fonts/PingFang.ttc",
-    "/System/Library/Fonts/Hiragino Sans GB.ttc",
-    "/System/Library/Fonts/STHeiti Light.ttc",
-    "/System/Library/Fonts/STHeiti Medium.ttc",
-    "/System/Library/Fonts/Supplemental/Songti.ttc",
-    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-    "/Library/Fonts/Arial Unicode.ttf",
-    # Linux
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-    "/usr/share/fonts/truetype/arphic/uming.ttc",
-    # Windows
-    r"C:\Windows\Fonts\msyh.ttc",
-    r"C:\Windows\Fonts\simhei.ttf",
-    r"C:\Windows\Fonts\simsun.ttc",
-    r"C:\Windows\Fonts\msjh.ttc",
-]
 
 
 def enable_cjk_font_fallback():
@@ -112,17 +60,23 @@ def enable_cjk_font_fallback():
     (a handful of dict lookups plus a handful of os.path.isfile() checks)
     so re-running it per metadata draw is not a concern.
     """
+    # the CJK fonts to look for, by name and by fixed install path
+    PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
+    cjk_fonts = yaml.safe_load(
+        open(join(PROVIDENTIA_ROOT, "settings/internal/chinese_fonts.yaml"))
+    )
+
     found = []
 
     # first: whatever the environment's own font cache already knows about
     available = {f.name for f in font_manager.fontManager.ttflist}
-    found += [name for name in _CJK_FONT_CANDIDATES if name in available]
+    found += [name for name in cjk_fonts["font_names"] if name in available]
 
     # second: explicit, fixed OS install paths, in case the font cache
     # missed them (e.g. a frozen app bundle's incomplete font scan) -
     # registers the file directly with font_manager rather than relying
     # on it having found the font on its own
-    for path in _CJK_FONT_PATHS:
+    for path in cjk_fonts["font_paths"]:
         if os.path.isfile(path):
             try:
                 font_manager.fontManager.addfont(path)
@@ -1959,174 +1913,6 @@ def set_axis_label(
             relevant_axis.set_ylabel(**axis_label_characteristics)
 
 
-def format_plot_options(
-    read_instance,
-    canvas_instance,
-    relevant_axs,
-    relevant_data_labels,
-    networkspeci,
-    base_plot_type,
-    plot_type,
-    plot_options,
-    map_extent=False,
-    chunk_stat=None,
-    chunk_resolution=None,
-):
-    """
-    Function that handles formatting of a plot axis,
-    based on given plot options.
-
-    Parameters
-    ----------
-    read_instance : object
-        Instance of class Dashboard or Report containing data and configuration.
-    canvas_instance : object
-        Instance of class Canvas or Report providing plot characteristics and layout.
-    relevant_axs : list, dict or object
-        Axes to apply formatting to. Can be a single axis, a list of axes,
-        or a dictionary of sub-axes for periodic plots.
-    relevant_data_labels : list
-        Data labels corresponding to plotted data for each axis.
-    networkspeci : str
-        Current networkspeci identifier.
-    base_plot_type : str
-        Base plot type without statistical information.
-    plot_type : str
-        Specific plot type with optional statistical information.
-    plot_options : list
-        List of plot options to apply, such as 'logx', 'logy', 'domain', 'annotate',
-        'regression', 'smooth', 'threshold'.
-    map_extent : list, optional
-        Spatial bounds for map plots [lon_min, lon_max, lat_min, lat_max].
-    chunk_stat : str, optional
-        Chunk statistic to use for smoothing or other statistical plot enhancements.
-    chunk_resolution : str, optional
-        Chunk resolution (e.g., 'day', 'month') for statistical calculations.
-    """
-
-    # transform axis dict or str to list
-    if not isinstance(relevant_axs, list):
-        # if changes only apply to one axis, put it in list
-        if not isinstance(relevant_axs, dict):
-            relevant_axs = [relevant_axs]
-        # transform dictionaries into lists
-        else:
-            relevant_axs = [
-                relevant_axs[relevant_temporal_resolution]
-                for relevant_temporal_resolution in read_instance.periodic_relevant_temporal_resolutions
-            ]
-            relevant_data_labels = copy.deepcopy(relevant_data_labels) * len(
-                read_instance.periodic_relevant_temporal_resolutions
-            )
-
-    # get zstat info (if any)
-    (
-        zstat,
-        base_zstat,
-        z_statistic_type,
-        z_statistic_sign,
-        z_statistic_period,
-    ) = get_z_statistic_info(plot_type=plot_type)
-
-    for relevant_ax_ii, relevant_ax in enumerate(relevant_axs):
-        # log axes?
-        if "logx" in plot_options:
-            log_valid = log_validity(relevant_ax, "logx")
-            if log_valid:
-                log_axes(
-                    relevant_ax, "logx", canvas_instance.plot_characteristics[plot_type]
-                )
-            else:
-                msg = "It is not possible to log the x-axis "
-                msg += "in {0} with negative values.".format(plot_type)
-                show_message(read_instance, msg)
-
-        if "logy" in plot_options:
-            log_valid = log_validity(relevant_ax, "logy")
-            if log_valid:
-                log_axes(
-                    relevant_ax, "logy", canvas_instance.plot_characteristics[plot_type]
-                )
-            else:
-                msg = "It is not possible to log the y-axis "
-                msg += "in {0} with negative values.".format(plot_type)
-                show_message(read_instance, msg)
-
-        # domain
-        if "domain" in plot_options:
-            if len(read_instance.data_labels) == 1:
-                if (
-                    read_instance.data_labels[0]
-                    == read_instance.observations_data_label
-                ):
-                    msg = "'domain' plot option cannot be made as have no models."
-                    show_message(read_instance, msg)
-                    return
-            model_domain(
-                canvas_instance,
-                relevant_ax,
-                relevant_data_labels[relevant_ax_ii],
-                map_extent,
-            )
-
-        # annotation
-        if "annotate" in plot_options:
-            if base_plot_type not in ["heatmap"]:
-                annotation(
-                    read_instance,
-                    canvas_instance,
-                    relevant_ax,
-                    networkspeci,
-                    relevant_data_labels[relevant_ax_ii],
-                    base_plot_type,
-                    canvas_instance.plot_characteristics[plot_type],
-                    plot_options,
-                    plot_z_statistic_sign=z_statistic_sign,
-                )
-                # annotate on first axis
-                if base_plot_type in ["periodic", "periodic-violin"]:
-                    break
-
-        # regression line
-        if "regression" in plot_options:
-            linear_regression(
-                read_instance,
-                canvas_instance,
-                relevant_ax,
-                networkspeci,
-                relevant_data_labels[relevant_ax_ii],
-                base_plot_type,
-                canvas_instance.plot_characteristics[plot_type],
-                plot_options,
-            )
-
-        # smooth line
-        if "smooth" in plot_options:
-            smooth(
-                read_instance,
-                canvas_instance,
-                relevant_ax,
-                networkspeci,
-                relevant_data_labels[relevant_ax_ii],
-                base_plot_type,
-                canvas_instance.plot_characteristics[plot_type],
-                plot_options,
-                chunk_stat,
-                chunk_resolution,
-            )
-
-        # threshold line
-        if "threshold" in plot_options:
-            threshold(
-                read_instance,
-                canvas_instance,
-                relevant_ax,
-                networkspeci,
-                base_plot_type,
-                canvas_instance.plot_characteristics[plot_type],
-            )
-
-
 def map_feature_ink(map_template, feature="borders"):
     """
     A line colour for the map's borders and gridlines that stays visible
@@ -2637,121 +2423,3 @@ def format_tick_label(value, max_decimal_places):
         label = "0"
 
     return label
-
-
-def get_no_margin_lim(ax, lim):
-    """
-    Get true limits of a plot area without including axis margins.
-
-    Parameters
-    ----------
-    ax : object
-        Matplotlib axis object to get limits from.
-    lim : str
-        'xlim' or 'ylim' specifying which axis to compute.
-
-    Returns
-    -------
-    lower_lim : float
-        Lower limit of the axis without margin.
-    upper_lim : float
-        Upper limit of the axis without margin.
-    """
-
-    # xlim
-    if lim == "xlim":
-        xlim = ax.get_xlim()
-        xwidth = xlim[1] - xlim[0]
-        lower_lim = xlim[0] + (0.5 * ax.margins()[0]) / (0.5 + ax.margins()[0]) * xwidth
-        upper_lim = xlim[1] - (0.5 * ax.margins()[0]) / (0.5 + ax.margins()[0]) * xwidth
-
-    # ylim
-    if lim == "ylim":
-        ylim = ax.get_ylim()
-        ywidth = ylim[1] - ylim[0]
-        lower_lim = ylim[0] + (0.5 * ax.margins()[1]) / (0.5 + ax.margins()[1]) * ywidth
-        upper_lim = ylim[1] - (0.5 * ax.margins()[1]) / (0.5 + ax.margins()[1]) * ywidth
-
-    return lower_lim, upper_lim
-
-
-def get_data_lims(ax, lim, plot_options):
-    """
-    Get x or y limits of a plot axis based on the data actually plotted.
-
-    Parameters
-    ----------
-    ax : object
-        Matplotlib axis object.
-    lim : str
-        'xlim' or 'ylim' specifying which axis to get limits for.
-    plot_options : list
-        Options for the plot.
-
-    Returns
-    -------
-    lower_lim : float
-        Minimum value along the axis.
-    upper_lim : float
-        Maximum value along the axis.
-    """
-
-    # get min and max values for axis
-    lines = []
-    for i, line in enumerate(ax.lines):
-        if lim == "xlim":
-            line_data = line.get_xdata()
-        elif lim == "ylim":
-            line_data = line.get_ydata()
-        if (list(line_data) == [0, 1]) or (
-            list(line_data) == [0, 0.5] or (list(line_data) == [[1.0], [1.0]])
-        ):
-            continue
-        lines.extend(line_data)
-
-    # if log of an axis is active, remove values <= 0 to ensure limits are obtained correctly
-    if (("logx" in plot_options) and (lim == "xlim")) or (
-        ("logy" in plot_options) and (lim == "ylim")
-    ):
-        lines = np.array(lines)
-        above_zero = lines > 0
-        lines = lines[above_zero]
-
-    # get min/max across line artists
-    if len(lines) == 0:
-        return np.nan, np.nan
-    else:
-        lower_lim = np.nanmin(lines)
-        upper_lim = np.nanmax(lines)
-        return lower_lim, upper_lim
-
-
-def log_validity(ax, log_ax):
-    """
-    Determine if a log scale is valid for the given axis
-    (i.e., no data ≤ 0 on that axis).
-
-    Parameters
-    ----------
-    ax : object
-        Matplotlib axis object.
-    log_ax : str
-        'logx' or 'logy', specifying which axis to check.
-
-    Returns
-    -------
-    bool
-        True if log scale is valid, False otherwise.
-    """
-
-    if log_ax == "logx":
-        lower_lim, _ = get_data_lims(ax, "xlim", ["logx"])
-    elif log_ax == "logy":
-        lower_lim, _ = get_data_lims(ax, "ylim", ["logy"])
-
-    if lower_lim < 0:
-        validity = False
-    else:
-        validity = True
-
-    return validity

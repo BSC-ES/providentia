@@ -25,7 +25,8 @@ from providentia.auxiliar import (
     join,
     get_conversion_factor,
 )
-from .dashboard_elements import CheckDialog, MessageBox
+from .dashboard.components.check_dialog import CheckDialog
+from .dashboard.components.message_box import MessageBox
 from .read_aux import remove_forecast_suffix
 from .statistics import (
     boxplot_inner_fences,
@@ -38,11 +39,11 @@ from .warnings_prv import show_message
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 
-# bounds on the automatic map marker size and the automatic look of the map's
-# stations (opacity, size of selected stations), shared by every mode
-map_markers = yaml.safe_load(
-    open(join(PROVIDENTIA_ROOT, "settings/internal/map_markers.yaml"))
-)
+# settings of the maps: the automatic look of the map's stations (marker size
+# and opacity, size of selected stations), shared by every mode, and the land
+# and ocean colours and the colourmaps the dashboard offers
+maps = yaml.safe_load(open(join(PROVIDENTIA_ROOT, "settings/internal/maps.yaml")))
+map_markers = maps["markers"]
 # radius and axis label of each AERONET size distribution bin
 sizedist_bins = yaml.safe_load(
     open(join(PROVIDENTIA_ROOT, "settings/internal/aeronet_sizedist_bins.yaml"))
@@ -337,39 +338,6 @@ def update_plotting_parameters(
                 )
             # Update count of models
             model_ind += 1
-
-
-def get_display_label(read_instance, data_label):
-    """
-    Get the text to actually show for a data label (legend, statsummary),
-    applying any per-session rename set via double-clicking a legend entry
-    (see legend_picker_func()/rename_legend_label() in
-    dashboard_interactivity.py).
-
-    data_label itself - the real identifier used for data selection,
-    colour/style lookups, and everywhere else a data label is matched by
-    value - is never touched by this; only what gets drawn as text. That's
-    also why this doesn't affect the model pop-up menu, which shows
-    data_label directly rather than going through this function.
-
-    Parameters
-    ----------
-    read_instance : object
-        Instance of class Dashboard (or Report/Library, where this is
-        always a no-op - legend_label_overrides is dashboard-only, reset on
-        every data load, and never set outside the live dashboard session).
-    data_label : str
-        The data label's real identifier.
-
-    Returns
-    -------
-    str
-        data_label, or its override if one is set.
-    """
-
-    return getattr(read_instance, "legend_label_overrides", {}).get(
-        data_label, data_label
-    )
 
 
 # fixed seed for get_deterministic_subsample() - not a secret or a tunable,

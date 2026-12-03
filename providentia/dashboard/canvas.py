@@ -14,7 +14,6 @@ from matplotlib.backend_bases import MouseButton
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.gridspec as gridspec
-from matplotlib.offsetbox import AnchoredOffsetbox
 from matplotlib.path import Path
 import matplotlib.style as mplstyle
 import numpy as np
@@ -27,66 +26,52 @@ from providentia.auxiliar import (
     CURRENT_PATH,
     correct_plot_type_name,
     join,
-    COLOUR_PRESET_CUSTOM,
-    get_colour_presets,
     get_map_colours,
     get_role_colourmap
 )
-from .canvas_menus import SettingsMenu, set_slider_enabled
-from .dashboard_elements import ComboBox, DateTimePicker
-from .dashboard_elements import (
-    set_formatting, 
-    set_cursor, 
-    unset_cursor, 
-    set_highlight_color,
-    populate_colourmap_combobox, 
-    select_colourmap,
-    populate_projection_combobox,
-    populate_colour_combobox,
-    LAND_COLOUR_OPTIONS,
-    OCEAN_COLOUR_OPTIONS,
-)
-from .dashboard_interactivity import HoverAnnotation
-from .dashboard_interactivity import (
-    legend_picker_func,
-    picker_block_func,
-    zoom_map_func,
-)
+from .components.settings_menu import SettingsMenu
+from .components.combobox import ComboBox
+from .components.date_time_picker import DateTimePicker
+from .formatting import set_formatting, set_highlight_color
+from .components.map_combobox import MapStyleCombobox
+from .components.hover_annotation import HoverAnnotation
+from .components.legend import Legend
+from .components.map_zoom import MapZoom
 from .fields_menus import update_metadata_fields
-from .filter import DataFilter
-from .plotting_matplotlib import PlottingMatplotlib
-from .plot_aux import (
+from ..filter import DataFilter
+from ..plotting_matplotlib import PlottingMatplotlib
+from ..plot_aux import (
     download_plot_data_to_csv,
     get_map_extent,
 )
-from .plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
-from .plot_formatting import (
+from ..plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
+from ..plot_formatting import (
     format_axis,
     fit_xticklabels,
     harmonise_xy_lims_paradigm,
-    log_validity,
     set_axis_label,
     set_axis_title,
     draw_map_features,
     remove_map_features,
     draw_map_gridlines,
 )
-from .plot_options_matplotlib import annotation, linear_regression, log_axes, smooth, threshold
-from .read_aux import (
+from ..plot_options import (
+    _sync_station_statistic_incompatible_options,
+    update_plot_option,
+    update_plot_options,
+)
+from ..read_aux import (
     get_possible_resampling_resolutions, get_frequency_code, get_grid_title, get_map_lead_days,
     is_gridded_model_forecast
 )
-from .statistics import (
+from ..statistics import (
     get_gridded_statistic,
     get_z_statistic_comboboxes,
     generate_colourbar,
     get_selected_station_data,
-    get_z_statistic_type,
     get_z_statistic_info,
-    resolve_colourmap,
-    get_colourmap_role,
 )
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 # make sure that we are using Qt5 backend with matplotlib
 matplotlib.use("Qt5Agg")
@@ -156,7 +141,7 @@ def restores_settings_guard(method):
         finally:
             self.read_instance.block_config_bar_handling_updates = previous
             # only restores if this call is the one that set it
-            unset_cursor(self.read_instance.cursor_function, method.__name__)
+            self.read_instance.busy_cursor.unset(method.__name__)
 
     return wrapper
 
@@ -369,14 +354,18 @@ class Canvas(FigureCanvas):
         # initialise variable of valid station indices plotted on map as empty list
         self.active_map_valid_station_inds = np.array([], dtype=np.int32)
 
+        # the legend, whose labels can be picked only while the mouse is
+        # over the legend's axes
+        self.legend = Legend(self)
+
         # setup blocker for picker events
         self.axes_enter_event = self.figure.canvas.mpl_connect(
-            "axes_enter_event", lambda event: picker_block_func(self, event)
+            "axes_enter_event", self.legend.block_pick
         )
 
         # setup legend line selection
         self.legend_pick = self.figure.canvas.mpl_connect(
-            "pick_event", lambda event: legend_picker_func(self, event)
+            "pick_event", self.legend.pick
         )
 
         # setup picker for station selection (left and right click)
@@ -392,8 +381,9 @@ class Canvas(FigureCanvas):
         )
 
         # setup zoom on scroll wheel on map
+        self.map_zoom = MapZoom(self)
         self.zoom_map_event = self.figure.canvas.mpl_connect(
-            "scroll_event", lambda event: zoom_map_func(self, event)
+            "scroll_event", self.map_zoom.zoom
         )
 
         # format axes for map, legend and dashboard_plots
@@ -457,7 +447,7 @@ class Canvas(FigureCanvas):
             self.current_plot_options["map"].append("domain")
 
         # update legend
-        self.update_legend()
+        self.legend.update()
 
         # set limits of map date range selector to loaded period and show it
         start = self.read_instance.time_array[0]
@@ -563,9 +553,7 @@ class Canvas(FigureCanvas):
             return None
 
         # update mouse cursor to a waiting cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "handle_data_filter_update"
-        )
+        self.read_instance.busy_cursor.set("handle_data_filter_update")
 
         # filter data
         # if filter class not yet intialised, then do so
@@ -580,7 +568,7 @@ class Canvas(FigureCanvas):
             self.update_active_map()
 
         # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "handle_data_filter_update")
+        self.read_instance.busy_cursor.unset("handle_data_filter_update")
 
         return None
 
@@ -595,9 +583,7 @@ class Canvas(FigureCanvas):
                 return None
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_resampling_update"
-            )
+            self.read_instance.busy_cursor.set("handle_resampling_update")
 
             # update resampling statistics
             self.update_resampling_statistics()
@@ -637,7 +623,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(self.read_instance.cursor_function, "handle_resampling_update")
+            self.read_instance.busy_cursor.unset("handle_resampling_update")
 
         return None
 
@@ -777,9 +763,7 @@ class Canvas(FigureCanvas):
             return None
 
         # update mouse cursor to a waiting cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "handle_map_date_range_update"
-        )
+        self.read_instance.busy_cursor.set("handle_map_date_range_update")
 
         self.map_date_range_selection = (start, end)
 
@@ -787,7 +771,7 @@ class Canvas(FigureCanvas):
         self.update_map()
 
         # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "handle_map_date_range_update")
+        self.read_instance.busy_cursor.unset("handle_map_date_range_update")
 
         return None
 
@@ -841,24 +825,20 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_grid_lead_days_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_grid_lead_days_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
             # update legend, and plotted grid and its title
             if not self.read_instance.block_MPL_canvas_updates:
-                self.update_legend()
+                self.legend.update()
                 self.update_map()
 
             # allow handling updates to the configuration bar again
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_grid_lead_days_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_grid_lead_days_update")
 
         return None
 
@@ -974,9 +954,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = True
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_statistic_mode_update"
-            )
+            self.read_instance.busy_cursor.set("handle_statistic_mode_update")
 
             # update mode
             self.read_instance.selected_statistic_mode = (
@@ -1004,9 +982,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_statistic_mode_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_statistic_mode_update")
 
         return None
 
@@ -1023,10 +999,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = True
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statistic_aggregation_update",
-            )
+            self.read_instance.busy_cursor.set("handle_statistic_aggregation_update")
 
             # update aggregation statistic
             self.update_aggregation_statistic()
@@ -1041,10 +1014,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statistic_aggregation_update",
-            )
+            self.read_instance.busy_cursor.unset("handle_statistic_aggregation_update")
 
         return None
 
@@ -1055,9 +1025,7 @@ class Canvas(FigureCanvas):
         """
 
         # update mouse cursor to a waiting cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "handle_temporal_colocate_update"
-        )
+        self.read_instance.busy_cursor.set("handle_temporal_colocate_update")
 
         # else, if have loaded model data, check if colocate checkbox is checked or unchecked
         check_state = self.read_instance.ch_colocate.checkState()
@@ -1138,9 +1106,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
         # restore mouse cursor to normal
-        unset_cursor(
-            self.read_instance.cursor_function, "handle_temporal_colocate_update"
-        )
+        self.read_instance.busy_cursor.unset("handle_temporal_colocate_update")
 
         return None
 
@@ -1235,8 +1201,8 @@ class Canvas(FigureCanvas):
         """
 
         # remove axis elements from map/cb
-        self.remove_axis_elements(self.plot_axes["map"], "map")
-        self.remove_axis_elements(self.plot_axes["cb"], "cb")
+        self.plotting.remove_axis_elements(self.plot_axes["map"], "map")
+        self.plotting.remove_axis_elements(self.plot_axes["cb"], "cb")
         
         # get speci
         networkspeci = self.get_plot_networkspeci('map')
@@ -1417,7 +1383,7 @@ class Canvas(FigureCanvas):
                 self.map_cb_max.setText(f"{resolved_vmax:.4g}")
 
         # update plot options
-        self.update_plot_options(plot_types=["map"])
+        update_plot_options(self, plot_types=["map"])
 
         # calculate station colours from z statistic (needed before update_map_station_selection),
         # without redrawing, so stations are not shown for an instant with their initial size
@@ -1667,7 +1633,7 @@ class Canvas(FigureCanvas):
                         return
 
                 # clear all previously plotted artists for plot type
-                self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
+                self.plotting.remove_axis_elements(self.plot_axes[plot_type], plot_type)
 
                 # get relevant axis
                 ax = self.plot_axes[plot_type]
@@ -1686,7 +1652,8 @@ class Canvas(FigureCanvas):
                             self.read_instance.networkspeci,
                         )
                     # suspend/restore "bias"/"threshold" to match the result
-                    self._sync_station_statistic_incompatible_options(
+                    _sync_station_statistic_incompatible_options(
+                        self,
                         plot_type,
                         self.plot_characteristics[plot_type].get("station_statistic"),
                     )
@@ -1949,7 +1916,7 @@ class Canvas(FigureCanvas):
 
                 # update plot options, except for plots with no options in dashboard
                 if plot_type not in ["fairmode-statsummary", "metadata"]:
-                    self.update_plot_options(plot_types=[plot_type])
+                    update_plot_options(self, plot_types=[plot_type])
 
     def get_plot_type_position(self, plot_type):
         """
@@ -1985,7 +1952,7 @@ class Canvas(FigureCanvas):
             if len(self.relative_selected_station_inds) == 0:
                 for plot_type in active_plots:
                     if plot_type != "None":
-                        self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
+                        self.plotting.remove_axis_elements(self.plot_axes[plot_type], plot_type)
                 self.cover_plot_axes()
 
             elif len(self.relative_selected_station_inds) > 0:
@@ -2007,7 +1974,7 @@ class Canvas(FigureCanvas):
                 self.lower_canvas_cover.hide()
 
             # update map plot options
-            self.update_plot_options(plot_types=["map"])
+            update_plot_options(self, plot_types=["map"])
 
     def update_model_domain_edges(self):
         """
@@ -2015,7 +1982,7 @@ class Canvas(FigureCanvas):
         """
 
         # remove grid domain polygon if previously plotted
-        self.remove_axis_objects(
+        self.plotting.remove_axis_objects(
             self.plot_axes["map"].patches, types_to_remove=[matplotlib.patches.Polygon]
         )
 
@@ -2026,44 +1993,6 @@ class Canvas(FigureCanvas):
         for grid_edge_polygon in grid_edge_polygons:
             self.plot_axes["map"].add_patch(grid_edge_polygon)
 
-    def update_legend(self):
-        """
-        Function that updates legend
-        """
-
-        # create legend element handles
-        legend_plot_characteristics = self.plotting.make_legend_handles(
-            copy.deepcopy(self.plot_characteristics["legend"]),
-            map_grid_lead_days=self.get_map_grid_lead_days(),
-        )
-
-        # plot legend
-        self.legend = self.plot_axes["legend"].legend(
-            **legend_plot_characteristics["plot"],
-            prop=legend_plot_characteristics["prop"],
-        )
-
-        # setup element picker in legend, and clip legend text to axis bounds.
-        # gid carries the real data label through, independent of the display
-        # text - matplotlib doesn't preserve a gid set on the handles passed
-        # into legend(), so it is redone here on the legend's own text
-        for legend_label, data_label in zip(
-            self.legend.texts, legend_plot_characteristics["data_labels_ordered"]
-        ):
-            legend_label.set_gid(data_label)
-            legend_label.set_picker(True)
-
-            # a label whose data has been clicked off is drawn in regular
-            # weight rather than bold (see _toggle_legend_visibility()), and
-            # this builds the legend afresh - so without putting that back,
-            # anything hidden returns looking as though it were showing,
-            # which a rename did every time it rebuilt the legend
-            active_labels = self.plot_elements.get("data_labels_active")
-            if (active_labels is not None) and (data_label not in active_labels):
-                legend_label.set_fontweight("regular")
-
-        return None
-
     @restores_settings_guard
     def handle_map_z_statistic_update(self):
         """
@@ -2071,9 +2000,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_z_statistic_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_z_statistic_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
             # set variable that blocks configuration bar handling updates until all
@@ -2081,10 +2008,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = True
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_map_z_statistic_update",
-            )
+            self.read_instance.busy_cursor.set("handle_map_z_statistic_update")
 
             # get currently selected items
             selected_z_stat = self.map_z_stat.currentText()
@@ -2186,94 +2110,40 @@ class Canvas(FigureCanvas):
             self.read_instance.map_vmin_override = None
             self.read_instance.map_vmax_override = None
             # the colourmap suited to one statistic rarely suits the next, so
-            # fall back to the statistic's own - see sync_map_colourmap()
+            # fall back to the statistic's own - see MapColourmapCombobox.sync()
             self.read_instance.map_colourmap_override = None
-            self.sync_map_colourmap()
+            self.map_colourmap.sync()
             # with that choice dropped the basemap may match its preset again
-            self.sync_map_colour_preset()
+            self.map_colour_preset.sync()
 
             # update legend, and plotted map z statistic and grid
             if not self.read_instance.block_MPL_canvas_updates:
-                self.update_legend()
+                self.legend.update()
                 self.update_map()
 
             # allow handling updates to the configuration bar again
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_z_statistic_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_z_statistic_update")
 
         return None
 
     @restores_settings_guard
     def handle_map_colourmap_update(self):
         """
-        Function which handles update of the map colourbar's colourmap upon
-        interaction with the map colourmap combobox
+        Handler named in canvas_menus.yaml - see MapColourmapCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_update"
-            )
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            self.read_instance.map_colourmap_override = self.map_colourmap.currentText()
-            self.sync_map_colour_preset()
-
-            # update plotted map z statistic (re-generates the colourbar too)
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.update_map()
-
-            # allow handling updates to the configuration bar again
-            self.read_instance.block_config_bar_handling_updates = False
-
-            # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_update"
-            )
-
-        return None
+        return self.map_colourmap.handle_update()
 
     @restores_settings_guard
     def handle_map_colourmap_scale_update(self):
         """
-        Function which handles update of the map colourbar's discrete/
-        continuous scale upon interaction with the map colourmap scale
-        combobox
+        Handler named in canvas_menus.yaml - see MapColourmapScaleCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_scale_update"
-            )
-            # force the cursor change to paint before the work below restores
-            # it, as the set+unset can otherwise happen within one event loop
-            # pass and never show. ExcludeUserInputEvents so this pump cannot
-            # process a fresh click mid-handler
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            is_discrete = self.map_colourmap_scale.currentText() == "Discrete"
-            self.read_instance.map_discrete_override = is_discrete
-            self.sync_map_n_sections_visibility()
-
-            # update plotted map z statistic (re-generates the colourbar too)
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.update_map()
-
-            # allow handling updates to the configuration bar again
-            self.read_instance.block_config_bar_handling_updates = False
-
-            # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_colourmap_scale_update"
-            )
-
-        return None
+        return self.map_colourmap_scale.handle_update()
 
     @restores_settings_guard
     def handle_map_n_sections_update(self):
@@ -2283,10 +2153,8 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_n_sections_update"
-            )
-            # see handle_map_colourmap_scale_update() for why this is here
+            self.read_instance.busy_cursor.set("handle_map_n_sections_update")
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2304,9 +2172,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_n_sections_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_n_sections_update")
 
         return None
 
@@ -2318,10 +2184,8 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_n_ticks_update"
-            )
-            # see handle_map_colourmap_scale_update() for why this is here
+            self.read_instance.busy_cursor.set("handle_map_n_ticks_update")
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2337,215 +2201,17 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_n_ticks_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_n_ticks_update")
 
         return None
 
     @restores_settings_guard
     def handle_map_colour_preset_update(self):
         """
-        Function which applies a ready-made land/ocean/colourmap
-        combination (see settings/colourmaps.yaml) upon interaction with the map
-        colour preset combobox - one selection instead of setting the
-        three individually.
-
-        Selecting "Custom" does nothing: it isn't a preset, it's what the
-        box falls back to showing once any of the three has been changed
-        on its own, so the selector never claims a preset that no longer
-        matches what's on screen (see sync_map_colour_preset()).
+        Handler named in canvas_menus.yaml - see MapColourPresetCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            preset_name = self.map_colour_preset.currentText()
-            preset = get_colour_presets().get(preset_name)
-            if preset is None:
-                return None
-
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_colour_preset_update"
-            )
-            # see handle_map_colourmap_scale_update() for why this is here
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            # held across all three controls, so their own handlers no-op
-            # and the map is redrawn once at the end rather than per control
-            self.read_instance.block_config_bar_handling_updates = True
-
-            map_template = self.plot_characteristics_templates["map"]
-            self.set_map_colour_preset(preset_name)
-            map_template["land_polygon"]["facecolor"] = preset["land"]
-            map_template["ocean_polygon"]["facecolor"] = preset["ocean"]
-            populate_colour_combobox(
-                self.map_land_colour, LAND_COLOUR_OPTIONS, current=preset["land"]
-            )
-            populate_colour_combobox(
-                self.map_ocean_colour, OCEAN_COLOUR_OPTIONS, current=preset["ocean"]
-            )
-            # a preset gives a colourmap per statistic type rather than one
-            # colourmap, so clear any explicit choice and let the statistic's
-            # own role pick from the preset
-            self.read_instance.map_colourmap_override = None
-            self.sync_map_colourmap()
-
-            if not self.read_instance.block_MPL_canvas_updates:
-                # the colourmap change goes through the z statistic
-                # redraw, which rebuilds the colourbar; the land/ocean
-                # colours are cartopy features and need their own refresh
-                self.refresh_map_features()
-                self.refresh_map_gridlines()
-                self.update_map()
-
-            self.read_instance.block_config_bar_handling_updates = False
-
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_colour_preset_update"
-            )
-
-        return None
-
-    def set_map_colour_preset(self, preset_name):
-        """
-        Function which records the active map colour preset.
-
-        Written to the map's plot characteristics as well as the template it
-        was copied from: the two are separate dicts (see Plotting.make_plot(),
-        which deep copies the template once), and the colourbar resolves its
-        colourmap from the copy while the basemap features are drawn from the
-        template.
-
-        Parameters
-        ----------
-        preset_name : str
-            Name of the preset, or an empty string for a custom combination
-        """
-
-        self.plot_characteristics_templates["map"]["colour_preset"] = preset_name
-        if "map" in self.plot_characteristics:
-            self.plot_characteristics["map"]["colour_preset"] = preset_name
-
-        return None
-
-    def sync_map_colourmap(self):
-        """
-        Function which points the colourmap selector at the colourmap the
-        current statistic actually resolves to, so the box always reports what
-        is on screen.
-
-        The colourmap a statistic gets depends on what it measures - an error
-        that is never negative reads differently to a signed bias - so it is
-        resolved per statistic rather than held fixed. Only an explicit choice
-        in the selector overrides it, and that is cleared whenever the
-        statistic changes, same as the colourbar limits.
-        """
-
-        resolved = getattr(self.read_instance, "map_colourmap_override", None)
-        if not resolved and not self.map_z_stat.currentText():
-            # nothing plotted yet, so there is no statistic to resolve against
-            return None
-
-        if not resolved:
-            # compose the statistic exactly as update_map() does:
-            # with a second dataset selected the map shows the bias form, which
-            # needs a different colourmap to the absolute one of the same name
-            zstat = get_z_statistic_comboboxes(
-                self.map_z_stat.currentText(),
-                bias=self.map_z2.currentText() != "",
-            )
-            resolved = resolve_colourmap(
-                self.read_instance,
-                zstat,
-                self.plot_characteristics_templates["map"],
-                self.read_instance.networkspeci.split("|")[-1],
-            )
-
-        if resolved:
-            # showing the resolved colourmap must not read as choosing it, so
-            # the settings guard is held while it is set - not blockSignals(),
-            # which on this editable combobox also stops Qt updating the line
-            # edit the closed box actually displays, leaving the old name on
-            # screen (see ComboBox in dashboard_elements.py). Restored to what
-            # it was rather than cleared, as callers already hold it
-            previous = self.read_instance.block_config_bar_handling_updates
-            self.read_instance.block_config_bar_handling_updates = True
-            select_colourmap(self.map_colourmap, resolved)
-            self.read_instance.block_config_bar_handling_updates = previous
-
-        return None
-
-    def sync_map_colour_preset(self):
-        """
-        Function which points the colour preset selector at whichever preset
-        the current land and ocean colours match, or at "Custom" when they
-        match none of them.
-
-        Called after either colour changes individually, so the box stops
-        naming a preset the moment the basemap stops being that preset. The
-        colourmap takes no part in the match: a preset now carries one
-        colourmap per statistic type rather than a single one, and a choice
-        made in the colourmap selector only lasts until the statistic changes.
-        """
-
-        # compare colours as resolved RGB, not as the strings they happen to
-        # be written as - the config stores the default land colour as "0.85"
-        # where the preset spells it "#D9D9D9", so a string comparison never
-        # matched and the selector opened on "Custom"
-        def same_colour(first, second):
-            try:
-                return matplotlib.colors.to_hex(
-                    first
-                ).lower() == matplotlib.colors.to_hex(second).lower()
-            except ValueError:
-                return first == second
-
-        # the resolved colours, not the raw ones - land/ocean are left empty in
-        # the config when they come from the preset, and comparing those empty
-        # values against every preset would always fall through to "Custom"
-        map_template = self.plot_characteristics_templates["map"]
-        current_land, current_ocean = get_map_colours(map_template)
-        # a preset is its basemap and its colourmaps together, so a colourmap
-        # chosen by hand takes the selector off the preset just as a changed
-        # land or ocean colour does. A preset carries one colourmap per
-        # statistic type, so the comparison is against the one for the
-        # statistic on screen. With no choice made there is nothing to compare
-        # and the basemap alone decides
-        presets = get_colour_presets()
-        chosen_colourmap = getattr(self.read_instance, "map_colourmap_override", None)
-        role = None
-        if chosen_colourmap:
-            role = get_colourmap_role(
-                get_z_statistic_comboboxes(
-                    self.map_z_stat.currentText(),
-                    bias=self.map_z2.currentText() != "",
-                )
-            )
-        matched = next(
-            (
-                name
-                for name, preset in presets.items()
-                if same_colour(preset["land"], current_land)
-                and same_colour(preset["ocean"], current_ocean)
-                and (role is None or preset.get(role) == chosen_colourmap)
-            ),
-            COLOUR_PRESET_CUSTOM,
-        )
-        if matched == COLOUR_PRESET_CUSTOM:
-            # the basemap no longer matches a preset exactly, so write the
-            # resolved colours back - nothing is left to be filled in later.
-            # colour_preset is deliberately left naming the preset it came
-            # from: it still says where the colourmaps come from, and a
-            # basemap tweaked from a dark preset needs to keep that preset's
-            # colourmaps rather than fall back to the light ones in defaults
-            map_template["land_polygon"]["facecolor"] = current_land
-            map_template["ocean_polygon"]["facecolor"] = current_ocean
-        else:
-            self.set_map_colour_preset(matched)
-        # setCurrentIndex(), not setCurrentText() - see the comment on
-        # map_colourmap_scale in generate_interactive_elements()
-        names = list(presets) + [COLOUR_PRESET_CUSTOM]
-        self.map_colour_preset.setCurrentIndex(names.index(matched))
-
-        return None
+        return self.map_colour_preset.handle_update()
 
     def handle_map_panel_reset(self):
         """
@@ -2642,10 +2308,8 @@ class Canvas(FigureCanvas):
             # before undoing it
             self.apply_map_cb_fields()
 
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, name
-            )
-            # see handle_map_colourmap_scale_update() for why this is here
+            self.read_instance.busy_cursor.set(name)
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             # held across every control this sets, so their own change
             # handlers all no-op and the redraw happens once, below
@@ -2658,7 +2322,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(self.read_instance.cursor_function, name)
+            self.read_instance.busy_cursor.unset(name)
 
         return None
 
@@ -2677,10 +2341,10 @@ class Canvas(FigureCanvas):
         # the map itself reads them from here, so both have to be put back
         map_template = self.plot_characteristics_templates["map"]
         map_template["projection"] = self.map_projection.currentText()
-        map_template["land_polygon"]["facecolor"] = LAND_COLOUR_OPTIONS[
+        map_template["land_polygon"]["facecolor"] = MapStyleCombobox.LAND_COLOUR_OPTIONS[
             self.map_land_colour.currentText()
         ]
-        map_template["ocean_polygon"]["facecolor"] = OCEAN_COLOUR_OPTIONS[
+        map_template["ocean_polygon"]["facecolor"] = MapStyleCombobox.OCEAN_COLOUR_OPTIONS[
             self.map_ocean_colour.currentText()
         ]
         map_template["map_resolution"] = self.map_resolution.currentText()
@@ -2689,8 +2353,8 @@ class Canvas(FigureCanvas):
         # resolved once the basemap is back, so the colourmap follows the
         # preset the restored land/ocean colours belong to
         self.read_instance.map_colourmap_override = None
-        self.sync_map_colour_preset()
-        self.sync_map_colourmap()
+        self.map_colour_preset.sync()
+        self.map_colourmap.sync()
 
         return None
 
@@ -2722,10 +2386,10 @@ class Canvas(FigureCanvas):
         self.read_instance.map_vmin_override = None
         self.read_instance.map_vmax_override = None
         self.sync_map_n_sections_visibility()
-        self.sync_map_colourmap()
+        self.map_colourmap.sync()
         # the basemap has not changed, but the colourmap has, so the
         # combination may no longer be the preset the selector is naming
-        self.sync_map_colour_preset()
+        self.map_colour_preset.sync()
 
         return None
 
@@ -2835,10 +2499,8 @@ class Canvas(FigureCanvas):
             # edit that prompted it - see apply_map_cb_fields()
             self.apply_map_cb_fields()
 
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_reset"
-            )
-            # see handle_map_colourmap_scale_update() for why this is here
+            self.read_instance.busy_cursor.set("handle_map_cb_limits_reset")
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2855,9 +2517,7 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_reset"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_cb_limits_reset")
 
         return None
 
@@ -2875,10 +2535,8 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_update"
-            )
-            # see handle_map_colourmap_scale_update() for why this is here
+            self.read_instance.busy_cursor.set("handle_map_cb_limits_update")
+            # see MapColourmapScaleCombobox.handle_update() for why this is here
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -2930,106 +2588,33 @@ class Canvas(FigureCanvas):
             self.read_instance.block_config_bar_handling_updates = False
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_cb_limits_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_cb_limits_update")
 
         return None
 
     @restores_settings_guard
     def handle_map_projection_update(self):
         """
-        Function which handles update of the map's projection upon
-        interaction with the map projection combobox
+        Handler named in canvas_menus.yaml - see MapProjectionCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_projection_update"
-            )
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.rebuild_map_axes(self.map_projection.currentText())
-
-            self.read_instance.block_config_bar_handling_updates = False
-
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_projection_update"
-            )
-
-        return None
+        return self.map_projection.handle_update()
 
     @restores_settings_guard
     def handle_map_land_colour_update(self):
         """
-        Function which handles update of the map's land colour upon
-        interaction with the map land colour combobox
+        Handler named in canvas_menus.yaml - see MapStyleCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_land_colour_update"
-            )
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            selected_label = self.map_land_colour.currentText()
-            self.plot_characteristics_templates["map"]["land_polygon"][
-                "facecolor"
-            ] = LAND_COLOUR_OPTIONS[selected_label]
-            self.sync_map_colour_preset()
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.refresh_map_features()
-                # borders and gridlines both take their colour from the
-                # basemap's brightness (see map_feature_ink()), so a
-                # land/ocean/resolution change has to redraw the
-                # gridlines as well or they keep the old contrast
-                self.refresh_map_gridlines()
-
-            self.read_instance.block_config_bar_handling_updates = False
-
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_land_colour_update"
-            )
-
-        return None
+        return self.map_land_colour.handle_update()
 
     @restores_settings_guard
     def handle_map_ocean_colour_update(self):
         """
-        Function which handles update of the map's ocean colour upon
-        interaction with the map ocean colour combobox
+        Handler named in canvas_menus.yaml - see MapStyleCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_ocean_colour_update"
-            )
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            selected_label = self.map_ocean_colour.currentText()
-            self.plot_characteristics_templates["map"]["ocean_polygon"][
-                "facecolor"
-            ] = OCEAN_COLOUR_OPTIONS[selected_label]
-            self.sync_map_colour_preset()
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.refresh_map_features()
-                # borders and gridlines both take their colour from the
-                # basemap's brightness (see map_feature_ink()), so a
-                # land/ocean/resolution change has to redraw the
-                # gridlines as well or they keep the old contrast
-                self.refresh_map_gridlines()
-
-            self.read_instance.block_config_bar_handling_updates = False
-
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_ocean_colour_update"
-            )
-
-        return None
+        return self.map_ocean_colour.handle_update()
 
     @restores_settings_guard
     def handle_map_borders_update(self):
@@ -3039,9 +2624,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_borders_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_borders_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3058,9 +2641,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_borders_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_borders_update")
 
         return None
 
@@ -3072,9 +2653,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_gridlines_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_gridlines_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3086,44 +2665,17 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_gridlines_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_gridlines_update")
 
         return None
 
     @restores_settings_guard
     def handle_map_resolution_update(self):
         """
-        Function which handles update of the map (coastline/land polygon) resolution
-        upon interaction with the map resolution combobox
+        Handler named in canvas_menus.yaml - see MapResolutionCombobox.handle_update()
         """
 
-        if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_resolution_update"
-            )
-            QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            self.read_instance.block_config_bar_handling_updates = True
-
-            self.plot_characteristics_templates["map"][
-                "map_resolution"
-            ] = self.map_resolution.currentText()
-            if not self.read_instance.block_MPL_canvas_updates:
-                self.refresh_map_features()
-                # borders and gridlines both take their colour from the
-                # basemap's brightness (see map_feature_ink()), so a
-                # land/ocean/resolution change has to redraw the
-                # gridlines as well or they keep the old contrast
-                self.refresh_map_gridlines()
-
-            self.read_instance.block_config_bar_handling_updates = False
-
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_resolution_update"
-            )
-
-        return None
+        return self.map_resolution.handle_update()
 
     def layout_map_nav_buttons(self):
         """
@@ -3457,7 +3009,7 @@ class Canvas(FigureCanvas):
             self.map_markersize_sel_sl,
             self.map_opacity_sel_sl,
         ):
-            set_slider_enabled(slider, manual)
+            slider.set_enabled(manual)
 
         return None
 
@@ -3469,9 +3021,7 @@ class Canvas(FigureCanvas):
         """
 
         if not self.read_instance.block_config_bar_handling_updates:
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_map_auto_sizing_update"
-            )
+            self.read_instance.busy_cursor.set("handle_map_auto_sizing_update")
             QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -3483,9 +3033,7 @@ class Canvas(FigureCanvas):
 
             self.read_instance.block_config_bar_handling_updates = False
 
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_map_auto_sizing_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_map_auto_sizing_update")
 
         return None
 
@@ -3513,7 +3061,7 @@ class Canvas(FigureCanvas):
 
         Called on: every map redraw (see update_map_station_selection(),
         which every full map rebuild already routes through), scroll-
-        wheel zoom (zoom_map_func() in dashboard_interactivity.py),
+        wheel zoom (MapZoom in dashboard/components/map_zoom.py),
         toolbar box-zoom and the "world" reset-to-global-view button
         (toolbar.py), and turning automatic sizing on.
 
@@ -3704,9 +3252,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_aggregation_statistic_update",
+            self.read_instance.busy_cursor.set(
+                "handle_timeseries_aggregation_statistic_update"
             )
 
             # update timeseries aggregation statistic
@@ -3729,9 +3276,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_aggregation_statistic_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_timeseries_aggregation_statistic_update"
             )
 
         return None
@@ -3744,9 +3290,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_chunk_statistic_update",
+            self.read_instance.busy_cursor.set(
+                "handle_timeseries_chunk_statistic_update"
             )
 
             # update chunk statistic / resolution
@@ -3820,9 +3365,8 @@ class Canvas(FigureCanvas):
                 self.read_instance.previous_chunk_resolution = new_chunk_resolution
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_timeseries_chunk_statistic_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_timeseries_chunk_statistic_update"
             )
 
         return None
@@ -3933,9 +3477,7 @@ class Canvas(FigureCanvas):
         if not self.read_instance.block_config_bar_handling_updates:
 
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, f"handle_{plot_type}_statistic_update"
-            )
+            self.read_instance.busy_cursor.set(f"handle_{plot_type}_statistic_update")
 
             # set variable that blocks configuration bar handling updates until all changes
             # to the statistic combobox are made
@@ -3998,9 +3540,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, f"handle_{plot_type}_statistic_update"
-            )
+            self.read_instance.busy_cursor.unset(f"handle_{plot_type}_statistic_update")
 
         return None
 
@@ -4013,9 +3553,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_taylor_correlation_statistic_update",
+            self.read_instance.busy_cursor.set(
+                "handle_taylor_correlation_statistic_update"
             )
 
             # set variable that blocks configuration bar handling updates until all
@@ -4051,9 +3590,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_taylor_correlation_statistic_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_taylor_correlation_statistic_update"
             )
 
         return None
@@ -4105,10 +3643,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "_handle_station_statistic_update",
-            )
+            self.read_instance.busy_cursor.set("_handle_station_statistic_update")
 
             self.read_instance.block_config_bar_handling_updates = True
 
@@ -4131,10 +3666,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "_handle_station_statistic_update",
-            )
+            self.read_instance.busy_cursor.unset("_handle_station_statistic_update")
 
         return None
 
@@ -4159,76 +3691,6 @@ class Canvas(FigureCanvas):
         self._handle_station_statistic_update(
             "histogram", self.histogram_station_stat
         )
-
-        return None
-
-    def _sync_station_statistic_incompatible_options(self, plot_type, station_statistic):
-        """
-        "bias" and "threshold" don't make sense with every "Station
-        statistic" choice, the same way periodic already refuses to combine
-        "bias" with a stat that is already model-bias: "bias" has nothing
-        left to diff a model-vs-observations statistic (e.g. MB, r) against,
-        and "threshold" (concentration limit lines) has no meaning once the
-        axis is a statistic's own values rather than a concentration at all.
-
-        Rather than only rejecting a click made while incompatible (see the
-        "bias"/"threshold" handling in update_plot_option()), an option
-        already checked is suspended - unchecked, but remembered - the
-        moment "Station statistic" switches to something incompatible with
-        it, and restored automatically the moment it switches back to
-        something compatible again, so a preference set before switching is
-        not simply lost.
-
-        Parameters
-        ----------
-        plot_type : str
-            "distribution" or "histogram".
-        station_statistic : str
-            The statistic now actually active (already resolved by any
-            feasibility fallback - see _resolve_station_statistic()).
-        """
-
-        combo = getattr(self, "{}_options".format(plot_type))
-        all_options = self.plot_characteristics[plot_type]["plot_options"]
-
-        if not hasattr(self, "_station_statistic_suspended_options"):
-            self._station_statistic_suspended_options = {}
-        suspended = self._station_statistic_suspended_options.setdefault(
-            plot_type, set()
-        )
-
-        station_stat_active = station_statistic not in (None, "", "None")
-        is_modbias = station_statistic in self.read_instance.modbias_stats
-
-        incompatible_now = set()
-        if is_modbias:
-            incompatible_now.add("bias")
-        if station_stat_active:
-            incompatible_now.add("threshold")
-
-        for option in ("bias", "threshold"):
-            if option not in all_options:
-                continue
-            index = all_options.index(option)
-            currently_checked = option in self.current_plot_options[plot_type]
-
-            if (option in incompatible_now) and currently_checked:
-                # suspend: uncheck it, but remember it was on
-                self.update_option_on_combobox(combo, index, uncheck=True)
-                self.current_plot_options[plot_type].remove(option)
-                suspended.add(option)
-            elif (option not in incompatible_now) and (option in suspended):
-                # restore: check it again, now that it is compatible
-                self.update_option_on_combobox(combo, index, uncheck=False)
-                self.current_plot_options[plot_type].append(option)
-                suspended.discard(option)
-
-        # set "active" explicitly - the suspend/restore above bypassed the
-        # "bias" checkbox's own handler, which normally keeps it in step
-        if plot_type in self.plot_elements:
-            self.plot_elements[plot_type]["active"] = (
-                "bias" if "bias" in self.current_plot_options[plot_type] else "absolute"
-            )
 
         return None
 
@@ -4304,10 +3766,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_statistics_update",
-            )
+            self.read_instance.busy_cursor.set("handle_statsummary_statistics_update")
 
             # set variable that blocks configuration bar handling updates until all changes
             # to the statsummary statistics combobox are made
@@ -4430,10 +3889,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_statistics_update",
-            )
+            self.read_instance.busy_cursor.unset("handle_statsummary_statistics_update")
 
     @restores_settings_guard
     def handle_statsummary_cycle_update(self):
@@ -4444,9 +3900,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "handle_statsummary_cycle_update"
-            )
+            self.read_instance.busy_cursor.set("handle_statsummary_cycle_update")
 
             # set variable that blocks configuration bar handling updates until all changes
             # to the statsummary periodic cycle combobox are made
@@ -4484,9 +3938,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "handle_statsummary_cycle_update"
-            )
+            self.read_instance.busy_cursor.unset("handle_statsummary_cycle_update")
 
         return None
 
@@ -4499,9 +3951,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_aggregation_update",
+            self.read_instance.busy_cursor.set(
+                "handle_statsummary_periodic_aggregation_update"
             )
 
             # set variable that blocks configuration bar handling updates until all changes
@@ -4527,9 +3978,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_aggregation_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_statsummary_periodic_aggregation_update"
             )
 
         return None
@@ -4543,9 +3993,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_mode_update",
+            self.read_instance.busy_cursor.set(
+                "handle_statsummary_periodic_mode_update"
             )
 
             # set variable that blocks configuration bar handling updates until all changes
@@ -4571,9 +4020,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_statsummary_periodic_mode_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_statsummary_periodic_mode_update"
             )
 
         return None
@@ -4587,9 +4035,8 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_classification_update",
+            self.read_instance.busy_cursor.set(
+                "handle_fairmode_target_classification_update"
             )
 
             # set variable that blocks configuration bar handling updates until all changes
@@ -4612,9 +4059,8 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_classification_update",
+            self.read_instance.busy_cursor.unset(
+                "handle_fairmode_target_classification_update"
             )
 
         return None
@@ -4628,10 +4074,7 @@ class Canvas(FigureCanvas):
 
         if not self.read_instance.block_config_bar_handling_updates:
             # update mouse cursor to a waiting cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_legend_update",
-            )
+            self.read_instance.busy_cursor.set("handle_fairmode_target_legend_update")
 
             # written to the template as well as the copy being drawn from,
             # the same as set_histogram_bins() does for its own checkbox, as
@@ -4656,212 +4099,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.draw_idle()
 
             # restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function,
-                "handle_fairmode_target_legend_update",
-            )
-
-        return None
-
-    def remove_axis_objects(
-        self, ax_elements, elements_to_skip=None, types_to_remove=None
-    ):
-        """
-        Remove objects (artists, lines, collections, patches) from axis
-        """
-
-        # define default argument mutables
-        if elements_to_skip is None:
-            elements_to_skip = []
-        if types_to_remove is None:
-            types_to_remove = []
-
-        # put elements from dicts in lists for periodic plots
-        if isinstance(elements_to_skip, dict):
-            elements_to_skip = list(elements_to_skip.values())
-
-        # it is not possible to remove the elements directly with index from a FeatureArtist
-        # first we need to find the indices of the elements to be removed and remove them
-        # by index one by one (sorting is needed)
-        inds_to_remove = []
-        for element_ii, element in enumerate(ax_elements):
-            if element not in elements_to_skip:
-                if len(types_to_remove) > 0:
-                    if isinstance(element, tuple(types_to_remove)):
-                        inds_to_remove.append(element_ii)
-                else:
-                    inds_to_remove.append(element_ii)
-
-        # remove
-        for element_ii in sorted(inds_to_remove, reverse=True):
-            ax_elements[element_ii].remove()
-
-        return None
-
-    def remove_axis_elements(self, ax, plot_type):
-        """
-        Remove all plotted axis elements
-        """
-
-        # get appropriate axes for nested axes
-        axs_to_remove = []
-        if isinstance(ax, dict):
-            axs_to_remove = list(ax.values())
-        elif isinstance(ax, list):
-            axs_to_remove = ax
-        else:
-            if plot_type == "taylor":
-                axs_to_remove.append(self.plotting.taylor_polar_relevant_axis)
-            axs_to_remove.append(ax)
-
-        # iterate through axes
-        for ax_to_remove in axs_to_remove:
-            # remove all plotted axis elements
-            if plot_type == "legend":
-                leg = ax_to_remove.get_legend()
-                if leg:
-                    leg.remove()
-
-            elif plot_type == "map":
-                self.remove_axis_objects(
-                    ax_to_remove.artists, types_to_remove=[AnchoredOffsetbox]
-                )
-                # PathCollection corresponds to the scatter
-                # QuadMesh corresponds to the pcolormesh from the gridded model
-                self.remove_axis_objects(
-                    ax_to_remove.collections,
-                    types_to_remove=[matplotlib.collections.PathCollection,
-                                     matplotlib.collections.QuadMesh],
-                )
-                # # TODO: Put line collection back into place when we turn on the auto_update in gridlines
-                # self.remove_axis_objects(ax_to_remove.collections, types_to_remove=[matplotlib.collections.PathCollection],
-                #                                                                     matplotlib.collections.LineCollection])
-
-            elif plot_type == "cb":
-                for objects in [ax_to_remove.artists, ax_to_remove.collections]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "timeseries":
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "periodic":
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "periodic-violin":
-                for objects in [
-                    ax_to_remove.lines,
-                    ax_to_remove.artists,
-                    ax_to_remove.collections,
-                ]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "metadata":
-                self.remove_axis_objects(ax_to_remove.texts)
-
-            elif plot_type in ["distribution", "histogram"]:
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type in ["statsummary", "contingencytable", "table"]:
-                self.remove_axis_objects(ax_to_remove.tables)
-
-            elif plot_type in ["taylor", "scatter"]:
-                for objects in [ax_to_remove.lines, ax_to_remove.artists]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type in ["boxplot"]:
-                for objects in [
-                    ax_to_remove.artists,
-                    ax_to_remove.patches,
-                    ax_to_remove.lines,
-                ]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "fairmode-target":
-                for objects in [
-                    ax_to_remove.lines,
-                    ax_to_remove.artists,
-                    ax_to_remove.patches,
-                    ax_to_remove.texts,
-                ]:
-                    self.remove_axis_objects(objects)
-
-            elif plot_type == "fairmode-statsummary":
-                self.remove_axis_objects(ax_to_remove.lines)
-
-            elif plot_type == "heatmap":
-                for objects in [
-                    ax_to_remove.texts,
-                    ax_to_remove.collections
-                ]:
-                    self.remove_axis_objects(objects)
-
-        # remove tracked plot elements
-        if plot_type in self.plot_elements:
-            self.plot_elements[plot_type]["absolute"] = {}
-            if "bias" in self.plot_elements[plot_type]:
-                del self.plot_elements[plot_type]["bias"]
-
-        return None
-
-    def update_plot_options(self, plot_types):
-        """
-        Uncheck checked boxes in plot configuration options under menus and
-        reapply check with new data. This can be done for all currently active plot types,
-        or just one specific type
-
-        Parameters
-        ----------
-        plot_type : str
-            Plot type
-        """
-
-        if not isinstance(plot_types, list):
-            plot_types = [plot_types]
-
-        for plot_type in plot_types:
-            all_plot_options = self.plot_characteristics[plot_type]["plot_options"]
-            checked_options = self.current_plot_options[plot_type]
-            # There are certain plots ('heatmap', 'statsummary', 'boxplot', 'table') 
-            # that have multispecies in current_plot_options because the plot option has been forced 
-            # in the functions to create each plot inside the Plotting object (e.g. make_heatmap)
-            # so that when we have multiple species read into memory we always show multispecies plots.
-            # However, these plots do not have multispecies as an option in the burger menus
-            # and we do not need to check or uncheck them in the dropdown menus
-            if plot_type in ['heatmap', 'statsummary', 'boxplot', 'table']:
-                if 'multispecies' in checked_options:
-                    checked_options.remove('multispecies')
-            plot_type = correct_plot_type_name(plot_type)
-            cb_options = getattr(self, plot_type + "_options")
-
-            if plot_type == "contingencytable":
-                # if more than one station is selected, select gerrity as it is already showing
-                n_stations = self.selected_station_data[
-                    self.read_instance.networkspeci
-                ]["per_station"].shape[1]
-
-            # uncheck all options
-            for option in all_plot_options:
-                index = all_plot_options.index(option)
-                if plot_type == "contingencytable" and n_stations > 1:
-                    state = QtCore.Qt.Checked
-                else:
-                    state = QtCore.Qt.Unchecked
-                self.read_instance.block_MPL_canvas_updates = True
-                cb_options.model().item(index).setCheckState(state)
-                self.read_instance.block_MPL_canvas_updates = False
-
-            # check selected options
-            for checked_option_ii, checked_option in enumerate(checked_options):
-                index = all_plot_options.index(checked_option)
-                if checked_option_ii < (len(checked_options) - 1):
-                    self.read_instance.block_MPL_canvas_updates = True
-                    cb_options.model().item(index).setCheckState(QtCore.Qt.Checked)
-                    self.read_instance.block_MPL_canvas_updates = False
-                else:
-                    cb_options.model().item(index).setCheckState(QtCore.Qt.Checked)
+            self.read_instance.busy_cursor.unset("handle_fairmode_target_legend_update")
 
         return None
 
@@ -4886,9 +4124,7 @@ class Canvas(FigureCanvas):
                     return
 
             # set mouse cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "select_all_stations"
-            )
+            self.read_instance.busy_cursor.set("select_all_stations")
 
             # make copy of current full array relative selected stations indices, before selecting new ones
             self.previous_relative_selected_station_inds = copy.deepcopy(
@@ -4944,7 +4180,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # Restore mouse cursor to normal
-            unset_cursor(self.read_instance.cursor_function, "select_all_stations")
+            self.read_instance.busy_cursor.unset("select_all_stations")
 
         return None
 
@@ -4970,9 +4206,7 @@ class Canvas(FigureCanvas):
                     return
 
             # set mouse cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "select_intersect_stations"
-            )
+            self.read_instance.busy_cursor.set("select_intersect_stations")
 
             # make copy of current full array relative selected stations indices, before selecting new ones
             self.previous_relative_selected_station_inds = copy.deepcopy(
@@ -5076,9 +4310,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # Restore mouse cursor to normal
-            unset_cursor(
-                self.read_instance.cursor_function, "select_intersect_stations"
-            )
+            self.read_instance.busy_cursor.unset("select_intersect_stations")
 
         return None
 
@@ -5104,9 +4336,7 @@ class Canvas(FigureCanvas):
                     return
 
             # set mouse cursor
-            self.read_instance.cursor_function = set_cursor(
-                self.read_instance.cursor_function, "select_extent_stations"
-            )
+            self.read_instance.busy_cursor.set("select_extent_stations")
 
             # get map extent (in data coords)
             self.read_instance.map_extent = get_map_extent(self)
@@ -5191,7 +4421,7 @@ class Canvas(FigureCanvas):
                 self.figure.canvas.draw_idle()
 
             # Restore mouse cursor to normal
-            unset_cursor(self.read_instance.cursor_function, "select_extent_stations")
+            self.read_instance.busy_cursor.unset("select_extent_stations")
 
         return None
 
@@ -5226,9 +4456,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.widgetlock(self.station_pick)
 
         # set mouse cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "station_select"
-        )
+        self.read_instance.busy_cursor.set("station_select")
 
         # unselect all/intersect/extent checkboxes
         self.unselect_map_checkboxes()
@@ -5305,7 +4533,7 @@ class Canvas(FigureCanvas):
             # if have zero stations selected then return, doing nothing to selection
             if len(absolute_selected_station_inds) == 0:
                 # restore mouse cursor to normal
-                unset_cursor(self.read_instance.cursor_function, "station_select")
+                self.read_instance.busy_cursor.unset("station_select")
                 return
 
             # update absolute indices of selected stations
@@ -5353,131 +4581,7 @@ class Canvas(FigureCanvas):
             self.figure.canvas.widgetlock.release(self.station_pick)
 
         # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "station_select")
-
-    def onlassoselect(self, verts):
-        """
-        Function that handles station selection upon lasso selection with left click.
-
-        Operation:
-        Select all stations within lasso boundaries.
-        If a click is made rather than using lasso, then select nearest station within tolerance.
-
-        If no station is found with left click, all stations are unselected.
-
-        Parameters
-        ----------
-        verts : array
-            Path vertices
-        """
-
-        # check if have any plotted stations on map, if not, return
-        if len(self.active_map_valid_station_inds) == 0:
-            return
-
-        # set mouse cursor
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "onlassoselect"
-        )
-
-        # unselect all/intersect/extent checkboxes
-        self.unselect_map_checkboxes()
-
-        # make copy of current full array absolute abd relative selected stations indices, before selecting new ones
-        self.previous_absolute_selected_station_inds = copy.deepcopy(
-            self.absolute_selected_station_inds
-        )
-        self.previous_relative_selected_station_inds = copy.deepcopy(
-            self.relative_selected_station_inds
-        )
-
-        # get coordinates of drawn lasso
-        lasso_path = Path(verts)
-        lasso_path_vertices = lasso_path.vertices
-
-        # transform lasso coordinates from projected to standard geographic coordinates
-        lasso_path.vertices = self.datacrs.transform_points(
-            self.plotcrs, lasso_path_vertices[:, 0], lasso_path_vertices[:, 1]
-        )[:, :2]
-
-        # get absolute selected indices of stations on map (the station coordinates contained within lasso)
-        self.absolute_selected_station_inds = np.nonzero(
-            lasso_path.contains_points(self.map_points_coordinates)
-        )[0]
-
-        # if have no valid selected indices, add a small tolerance (variable by visible map extent) to try get a match
-        if len(self.absolute_selected_station_inds) == 0:
-            # take first selected point coordinates and get matches of stations within tolerance
-            self.read_instance.map_extent = get_map_extent(self)
-            tolerance = (
-                np.average(
-                    [
-                        self.read_instance.map_extent[1]
-                        - self.read_instance.map_extent[0],
-                        self.read_instance.map_extent[3]
-                        - self.read_instance.map_extent[2],
-                    ]
-                )
-                / 100.0
-            )
-            point_coordinates = lasso_path.vertices[0:1, :]
-            sub_abs_vals = np.abs(
-                self.map_points_coordinates[None, :, :] - point_coordinates[:, None, :]
-            )
-            self.absolute_selected_station_inds = np.arange(
-                len(self.active_map_valid_station_inds)
-            )[np.all(np.any(sub_abs_vals <= tolerance, axis=0), axis=1)]
-            # if more than 1 point selected, limit this to be just nearest point
-            if len(self.absolute_selected_station_inds) > 1:
-                self.absolute_selected_station_inds = np.array(
-                    [
-                        self.absolute_selected_station_inds[
-                            np.argmin(
-                                np.sum(
-                                    sub_abs_vals[
-                                        0, self.absolute_selected_station_inds, :
-                                    ],
-                                    axis=1,
-                                )
-                            )
-                        ]
-                    ],
-                    dtype=np.int32,
-                )
-
-        # get absolute non-selected station inds
-        self.absolute_non_selected_station_inds = np.nonzero(
-            ~np.in1d(
-                range(len(self.active_map_valid_station_inds)),
-                self.absolute_selected_station_inds,
-            )
-        )[0]
-
-        # get selected station indices with respect to all available stations
-        self.relative_selected_station_inds = (
-            self.map_selected_station_inds_to_all_available_inds(
-                self.absolute_selected_station_inds
-            )
-        )
-
-        # hide lasso after selection
-        self.lasso_event.set_visible(False)
-
-        # if selected stations have changed from previous selected, update station selection and associated plots
-        if not np.array_equal(
-            self.previous_relative_selected_station_inds,
-            self.relative_selected_station_inds,
-        ):
-            self.update_map_station_selection()
-            self.update_associated_dashboard_plots()
-
-            # draw changes
-            self.figure.canvas.draw_idle()
-
-        # restore mouse cursor to normal
-        unset_cursor(self.read_instance.cursor_function, "onlassoselect")
-
-        return None
+        self.read_instance.busy_cursor.unset("station_select")
 
     def map_selected_station_inds_to_all_available_inds(self, selected_map_inds):
         """
@@ -5499,8 +4603,6 @@ class Canvas(FigureCanvas):
         """
         Function to create settings menus for each plot and their elements
         """
-
-        self.interactive_elements = {}
 
         # LAYOUT OPTIONS #
         # add position 2 plot selector
@@ -5547,12 +4649,21 @@ class Canvas(FigureCanvas):
             self.read_instance.handle_layout_update
         )
 
-        # MAP SETTINGS MENU #
-        # create map settings menu
-        self.map_menu = SettingsMenu(plot_type="map", canvas_instance=self, read_instance=self.read_instance)
-        self.map_options = self.map_menu.checkable_comboboxes["options"]
-        self.map_networkspecies = self.map_menu.comboboxes["networkspecies"]
+        # create every plot's settings menu, in the order of canvas_menus.yaml;
+        # each menu keeps itself and its elements on the canvas as
+        # "<plot_type>_menu", "<plot_type>_elements", "<plot_type>_options"
+        # and "<plot_type>_networkspecies" (see SettingsMenu.__init__). Their
+        # interactive_elements entries are only set on the canvas after the
+        # per-plot code below: SettingsMenu.connect calls no handler until
+        # every plot type has one, so setting up the elements calls none
+        interactive_elements = {}
+        for plot_type in settings_dict:
+            menu = SettingsMenu(
+                plot_type=plot_type, canvas_instance=self, read_instance=self.read_instance
+            )
+            interactive_elements[plot_type] = menu.get_interactive_elements()
 
+        # MAP SETTINGS MENU #
         # get stats
         self.map_z_stat = self.map_menu.comboboxes["z_stat"]
         self.map_z1 = self.map_menu.comboboxes["z1"]
@@ -5587,30 +4698,11 @@ class Canvas(FigureCanvas):
         # isn't a wall of controls
         self.map_sizing_container = self.map_menu.containers["sizing_container"]
 
-        # get sliders and update values
+        # get sliders
         self.map_markersize_unsel_sl = self.map_menu.sliders["markersize_unsel_sl"]
-        self.map_markersize_unsel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_unselected"]["s"])
-        )
         self.map_opacity_unsel_sl = self.map_menu.sliders["opacity_unsel_sl"]
-        self.map_opacity_unsel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_unselected"]["alpha"] * 10)
-        )
         self.map_markersize_sel_sl = self.map_menu.sliders["markersize_sel_sl"]
-        self.map_markersize_sel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_selected"]["s"])
-        )
         self.map_opacity_sel_sl = self.map_menu.sliders["opacity_sel_sl"]
-        self.map_opacity_sel_sl.setValue(
-            int(self.plot_characteristics["map"]["marker_selected"]["alpha"] * 10)
-        )
-
-        # get map interactive dictionary
-        self.interactive_elements["map"] = {
-            "hidden": True,
-            "markersize_sl": [self.map_markersize_unsel_sl, self.map_markersize_sel_sl],
-            "opacity_sl": [self.map_opacity_unsel_sl, self.map_opacity_sel_sl],
-        }
 
         # add date and hour picker for map date range selector
         highlight_color = self.plot_characteristics_templates["general"]["highlight_color"]
@@ -5725,10 +4817,9 @@ class Canvas(FigureCanvas):
         # get colourmap selector - dashboard only. It opens on whatever the
         # first statistic resolves to rather than a fixed colourmap, and
         # re-resolves whenever the statistic changes; only an explicit choice
-        # here overrides that. See sync_map_colourmap()
+        # here overrides that. See MapColourmapCombobox.sync()
         self.map_colourmap = self.map_menu.comboboxes["colourmap"]
-        populate_colourmap_combobox(
-            self.map_colourmap,
+        self.map_colourmap.populate(
             current=get_role_colourmap(
                 "sequential",
                 self.plot_characteristics_templates["map"].get("colour_preset"),
@@ -5743,16 +4834,11 @@ class Canvas(FigureCanvas):
         self.map_colourmap_scale = self.map_menu.comboboxes["colourmap_scale"]
         self.map_n_sections_label = self.map_menu.labels["n_sections_label"]
         self.map_n_sections = self.map_menu.lineedits["n_sections"]
-        self.map_colourmap_scale.addItems(["Continuous", "Discrete"])
         default_n_discrete = self.plot_characteristics_templates["map"]["cb"].get(
             "n_discrete"
         )
         is_discrete = bool(default_n_discrete)
-        # setCurrentIndex(), not setCurrentText() - on this editable ComboBox
-        # the latter updates the line edit's text without moving
-        # currentIndex, so the selection silently reverts to index 0 the next
-        # time something reads it
-        self.map_colourmap_scale.setCurrentIndex(1 if is_discrete else 0)
+        self.map_colourmap_scale.populate(is_discrete)
         # free-text integer fields rather than a fixed dropdown of counts,
         # so any number can be asked for; seeded with the same default the
         # dropdown used to preselect. setText() (not placeholder) so the
@@ -5788,8 +4874,7 @@ class Canvas(FigureCanvas):
         # plot_characteristics.yaml's map.projection currently resolves to
         # (Robinson by default)
         self.map_projection = self.map_menu.comboboxes["projection"]
-        populate_projection_combobox(
-            self.map_projection,
+        self.map_projection.populate(
             current=self.plot_characteristics_templates["map"]["projection"],
             valid_projections=self.read_instance.available_projections,
         )
@@ -5804,20 +4889,22 @@ class Canvas(FigureCanvas):
         map_template = self.plot_characteristics_templates["map"]
         land_colour, ocean_colour = get_map_colours(map_template)
         self.map_land_colour = self.map_menu.comboboxes["land_colour"]
-        populate_colour_combobox(
-            self.map_land_colour, LAND_COLOUR_OPTIONS, current=land_colour
+        self.map_land_colour.populate(
+            MapStyleCombobox.LAND_COLOUR_OPTIONS,
+            current=land_colour,
+            polygon="land_polygon",
         )
         self.map_ocean_colour = self.map_menu.comboboxes["ocean_colour"]
-        populate_colour_combobox(
-            self.map_ocean_colour, OCEAN_COLOUR_OPTIONS, current=ocean_colour
+        self.map_ocean_colour.populate(
+            MapStyleCombobox.OCEAN_COLOUR_OPTIONS,
+            current=ocean_colour,
+            polygon="ocean_polygon",
         )
         # colour preset selector, sitting above the individual land/ocean
         # controls it drives - see handle_map_colour_preset_update()
         self.map_colour_preset = self.map_menu.comboboxes["colour_preset"]
-        self.map_colour_preset.addItems(
-            list(get_colour_presets()) + [COLOUR_PRESET_CUSTOM]
-        )
-        self.sync_map_colour_preset()
+        self.map_colour_preset.populate()
+        self.map_colour_preset.sync()
 
         self.map_borders = self.map_menu.checkboxes["borders"]
         self.map_borders.setChecked(map_template["borders"]["visible"])
@@ -5829,13 +4916,7 @@ class Canvas(FigureCanvas):
             self.plot_characteristics["map"]["gridlines"]["visible"]
         )
         self.map_resolution = self.map_menu.comboboxes["resolution"]
-        resolution_options = ["low", "medium", "high"]
-        self.map_resolution.addItems(resolution_options)
-        # setCurrentIndex(), not setCurrentText() - see the comment above
-        # on map_colourmap_scale
-        self.map_resolution.setCurrentIndex(
-            resolution_options.index(map_template["map_resolution"])
-        )
+        self.map_resolution.populate(map_template["map_resolution"])
 
         # elements belonging to each sub-panel, listed separately so
         # handle_map_subpanel_toggle() can show/hide just one panel's worth,
@@ -5959,14 +5040,6 @@ class Canvas(FigureCanvas):
         )
 
         # TIMESERIES PLOT SETTINGS MENU #
-        # create timeseries settings menu
-        self.timeseries_menu = SettingsMenu(
-            plot_type="timeseries", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.timeseries_options = self.timeseries_menu.checkable_comboboxes["options"]
-        self.timeseries_elements = self.timeseries_menu.get_elements()
-        self.timeseries_networkspecies = self.timeseries_menu.comboboxes["networkspecies"]
-
         # get aggregation stat, chunk stat and chunk resolution
         self.timeseries_stat = self.timeseries_menu.comboboxes["stat"]
         self.timeseries_chunk_stat = self.timeseries_menu.comboboxes["chunk_stat"]
@@ -5974,29 +5047,7 @@ class Canvas(FigureCanvas):
             "chunk_resolution"
         ]
 
-        # get sliders and update values
-        self.timeseries_markersize_sl = self.timeseries_menu.sliders["markersize_sl"]
-        self.timeseries_markersize_sl.setMaximum(
-            int(self.plot_characteristics["timeseries"]["plot"]["markersize"] * 10)
-        )
-        self.timeseries_markersize_sl.setValue(
-            int(self.plot_characteristics["timeseries"]["plot"]["markersize"])
-        )
-        self.timeseries_smooth_linewidth_sl = self.timeseries_menu.sliders[
-            "smooth_linewidth_sl"
-        ]
-        self.timeseries_smooth_linewidth_sl.setMaximum(
-            int(
-                self.plot_characteristics["timeseries"]["smooth"]["format"]["linewidth"]
-                * 100
-            )
-        )
-        self.timeseries_smooth_linewidth_sl.setValue(
-            int(
-                self.plot_characteristics["timeseries"]["smooth"]["format"]["linewidth"]
-                * 10
-            )
-        )
+        # get sliders
         self.timeseries_smooth_window_sl = self.timeseries_menu.sliders[
             "smooth_window_sl"
         ]
@@ -6009,138 +5060,12 @@ class Canvas(FigureCanvas):
         self.timeseries_smooth_window_sl.setValue(0)
         self.plot_characteristics["timeseries"]["smooth"]["window"] = 0
         self.plot_characteristics_templates["timeseries"]["smooth"]["window"] = 0
-        self.timeseries_smooth_min_points_sl = self.timeseries_menu.sliders[
-            "smooth_min_points_sl"
-        ]
-        self.timeseries_smooth_min_points_sl.setValue(
-            int(
-                self.plot_characteristics["timeseries"]["smooth"][
-                    "min_points_percentage"
-                ]
-            )
-        )
-
-        # get timeseries interactive dictionary
-        self.interactive_elements["timeseries"] = {
-            "hidden": True,
-            "markersize_sl": [self.timeseries_markersize_sl],
-            "linewidth_sl": [self.timeseries_smooth_linewidth_sl],
-            "smooth_window_sl": [self.timeseries_smooth_window_sl],
-            "smooth_min_points_sl": [self.timeseries_smooth_min_points_sl],
-        }
 
         # PERIODIC PLOT SETTINGS MENU #
-        # create periodic settings menu
-        self.periodic_menu = SettingsMenu(plot_type="periodic", canvas_instance=self, 
-                                          read_instance=self.read_instance)
-        self.periodic_options = self.periodic_menu.checkable_comboboxes["options"]
-        self.periodic_elements = self.periodic_menu.get_elements()
-        self.periodic_networkspecies = self.periodic_menu.comboboxes["networkspecies"]
-
         # get stats
         self.periodic_stat = self.periodic_menu.comboboxes["stat"]
 
-        # get sliders and update values
-        self.periodic_markersize_sl = self.periodic_menu.sliders["markersize_sl"]
-        self.periodic_markersize_sl.setMaximum(
-            int(self.plot_characteristics["periodic"]["plot"]["markersize"] * 10)
-        )
-        self.periodic_markersize_sl.setValue(
-            int(self.plot_characteristics["periodic"]["plot"]["markersize"])
-        )
-        self.periodic_linewidth_sl = self.periodic_menu.sliders["linewidth_sl"]
-        self.periodic_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["periodic"]["plot"]["linewidth"] * 100)
-        )
-        self.periodic_linewidth_sl.setValue(
-            int(self.plot_characteristics["periodic"]["plot"]["linewidth"] * 10)
-        )
-
-        # get periodic interactive dictionary
-        self.interactive_elements["periodic"] = {
-            "hidden": True,
-            "markersize_sl": [self.periodic_markersize_sl],
-            "linewidth_sl": [self.periodic_linewidth_sl],
-        }
-
-        # PERIODIC VIOLIN PLOT SETTINGS MENU #
-        # create periodic violin settings menu
-        self.periodic_violin_menu = SettingsMenu(
-            plot_type="periodic_violin", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.periodic_violin_options = self.periodic_violin_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.periodic_violin_elements = self.periodic_violin_menu.get_elements()
-        self.periodic_violin_networkspecies = self.periodic_violin_menu.comboboxes["networkspecies"]
-
-        # get sliders and update values
-        self.periodic_violin_markersize_sl = self.periodic_violin_menu.sliders[
-            "markersize_sl"
-        ]
-        self.periodic_violin_markersize_sl.setMaximum(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "markersize"
-                ]
-                * 10
-            )
-        )
-        self.periodic_violin_markersize_sl.setValue(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "markersize"
-                ]
-            )
-        )
-        self.periodic_violin_linewidth_sl = self.periodic_violin_menu.sliders[
-            "linewidth_sl"
-        ]
-        self.periodic_violin_linewidth_sl.setMaximum(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "linewidth"
-                ]
-                * 100
-            )
-        )
-        self.periodic_violin_linewidth_sl.setValue(
-            int(
-                self.plot_characteristics["periodic-violin"]["plot"]["median"][
-                    "linewidth"
-                ]
-                * 10
-            )
-        )
-
-        # get periodic violin interactive dictionary
-        self.interactive_elements["periodic_violin"] = {
-            "hidden": True,
-            "markersize_sl": [self.periodic_violin_markersize_sl],
-            "linewidth_sl": [self.periodic_violin_linewidth_sl],
-        }
-
-        # METADATA PLOT SETTINGS MENU #
-        # create metadata settings menu
-        self.metadata_menu = SettingsMenu(plot_type="metadata", canvas_instance=self, 
-                                          read_instance=self.read_instance)
-        self.metadata_elements = self.metadata_menu.get_elements()
-        self.metadata_networkspecies = self.metadata_menu.comboboxes["networkspecies"]
-
-        # get metadata interactive dictionary
-        self.interactive_elements["metadata"] = {"hidden": True}
-
         # DISTRIBUTION PLOT SETTINGS MENU #
-        # create distribution settings menu
-        self.distribution_menu = SettingsMenu(
-            plot_type="distribution", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.distribution_options = self.distribution_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.distribution_elements = self.distribution_menu.get_elements()
-        self.distribution_networkspecies = self.distribution_menu.comboboxes["networkspecies"]
-
         # "None" plus whichever statistics are currently offered
         self.distribution_station_stat = self.distribution_menu.comboboxes[
             "station_stat"
@@ -6150,45 +5075,13 @@ class Canvas(FigureCanvas):
             self.plot_characteristics["distribution"]["station_statistic"]
         )
 
-        # get sliders and update values
-        self.distribution_linewidth_sl = self.distribution_menu.sliders["linewidth_sl"]
-        self.distribution_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["distribution"]["plot"]["linewidth"] * 100)
-        )
-        self.distribution_linewidth_sl.setValue(
-            self.plot_characteristics["distribution"]["plot"]["linewidth"] * 10
-        )
-
-        # get distribution interactive dictionary
-        self.interactive_elements["distribution"] = {
-            "hidden": True,
-            "linewidth_sl": [self.distribution_linewidth_sl],
-        }
-
         # HISTOGRAM PLOT SETTINGS MENU #
-        # create histogram settings menu
-        self.histogram_menu = SettingsMenu(
-            plot_type="histogram", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.histogram_options = self.histogram_menu.checkable_comboboxes["options"]
-        self.histogram_elements = self.histogram_menu.get_elements()
-        self.histogram_networkspecies = self.histogram_menu.comboboxes["networkspecies"]
-
         # "Station statistic" combobox - see the equivalent on the
         # distribution menu above
         self.histogram_station_stat = self.histogram_menu.comboboxes["station_stat"]
         self.histogram_station_stat.addItems(self._station_statistic_items())
         self.histogram_station_stat.setCurrentText(
             self.plot_characteristics["histogram"]["station_statistic"]
-        )
-
-        # get sliders and update values
-        self.histogram_linewidth_sl = self.histogram_menu.sliders["linewidth_sl"]
-        self.histogram_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["histogram"]["plot"]["linewidth"] * 100)
-        )
-        self.histogram_linewidth_sl.setValue(
-            self.plot_characteristics["histogram"]["plot"]["linewidth"] * 10
         )
 
         # the bin count slider spans the range the automatic count is held to,
@@ -6212,35 +5105,11 @@ class Canvas(FigureCanvas):
         )
         self.sync_histogram_bins_slider_enabled()
 
-        # get histogram interactive dictionary
-        self.interactive_elements["histogram"] = {
-            "hidden": True,
-            "linewidth_sl": [self.histogram_linewidth_sl],
-            "auto_bins": [self.histogram_auto_bins],
-            "bins_sl": [self.histogram_bins_sl],
-        }
-
         # SCATTER PLOT SETTINGS MENU #
-        # create scatter settings menu
-        self.scatter_menu = SettingsMenu(plot_type="scatter", canvas_instance=self, read_instance=self.read_instance)
-        self.scatter_options = self.scatter_menu.checkable_comboboxes["options"]
-        self.scatter_elements = self.scatter_menu.get_elements()
-        self.scatter_networkspecies = self.scatter_menu.comboboxes["networkspecies"]
-
-        # get sliders and update values
-        self.scatter_markersize_sl = self.scatter_menu.sliders["markersize_sl"]
-        self.scatter_markersize_sl.setMaximum(
-            int(self.plot_characteristics["scatter"]["plot"]["markersize"] * 10)
-        )
-        self.scatter_markersize_sl.setValue(
-            int(self.plot_characteristics["scatter"]["plot"]["markersize"])
-        )
+        # get sliders
         self.scatter_regression_linewidth_sl = self.scatter_menu.sliders[
             "regression_linewidth_sl"
         ]
-        self.scatter_regression_linewidth_sl.setMaximum(
-            int(self.plot_characteristics["scatter"]["regression"]["linewidth"] * 100)
-        )
         # the regression line starts off, its width at zero, and is turned on by
         # setting a width - as the timeseries smooth line is by its window (see
         # update_regression_linewidth())
@@ -6248,23 +5117,7 @@ class Canvas(FigureCanvas):
         self.plot_characteristics["scatter"]["regression"]["linewidth"] = 0.0
         self.plot_characteristics_templates["scatter"]["regression"]["linewidth"] = 0.0
 
-        # get scatter interactive dictionary
-        self.interactive_elements["scatter"] = {
-            "hidden": True,
-            "markersize_sl": [self.scatter_markersize_sl],
-            "linewidth_sl": [self.scatter_regression_linewidth_sl],
-        }
-
         # FAIRMODE TARGET PLOT SETTINGS MENU #
-        # create fairmode target settings menu
-        self.fairmode_target_menu = SettingsMenu(
-            plot_type="fairmode_target", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.fairmode_target_options = self.fairmode_target_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.fairmode_target_elements = self.fairmode_target_menu.get_elements()
-        self.fairmode_target_networkspecies = self.fairmode_target_menu.comboboxes["networkspecies"]
         self.fairmode_target_classification = self.fairmode_target_menu.comboboxes[
             "classification"
         ]
@@ -6278,60 +5131,7 @@ class Canvas(FigureCanvas):
             )
         )
 
-        # get sliders and update values
-        self.fairmode_target_markersize_sl = self.fairmode_target_menu.sliders[
-            "markersize_sl"
-        ]
-        self.fairmode_target_markersize_sl.setMaximum(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"] * 10)
-        )
-        self.fairmode_target_markersize_sl.setValue(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"])
-        )
-
-        # get fairmode target interactive dictionary
-        self.interactive_elements["fairmode_target"] = {
-            "hidden": True,
-            "legend": [self.fairmode_target_legend],
-            "markersize_sl": [self.fairmode_target_markersize_sl],
-        }
-
-        # FAIRMODE STATSUMMARY PLOT SETTINGS MENU #
-        # create fairmode statsummary settings menu
-        self.fairmode_statsummary_menu = SettingsMenu(
-            plot_type="fairmode_statsummary", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.fairmode_statsummary_elements = (
-            self.fairmode_statsummary_menu.get_elements()
-        )
-        self.fairmode_statsummary_networkspecies = self.fairmode_statsummary_menu.comboboxes["networkspecies"]
-
-        # get sliders and update values
-        self.fairmode_statsummary_markersize_sl = (
-            self.fairmode_statsummary_menu.sliders["markersize_sl"]
-        )
-        self.fairmode_statsummary_markersize_sl.setMaximum(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"] * 2)
-        )
-        self.fairmode_statsummary_markersize_sl.setValue(
-            int(self.plot_characteristics["fairmode-target"]["plot"]["markersize"])
-        )
-
-        # get fairmode statsummary interactive dictionary
-        self.interactive_elements["fairmode_statsummary"] = {
-            "hidden": True,
-            "markersize_sl": [self.fairmode_statsummary_markersize_sl],
-        }
-
         # STATSUMMARY PLOT SETTINGS MENU #
-        # create statsummary settings menu
-        self.statsummary_menu = SettingsMenu(
-            plot_type="statsummary", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.statsummary_options = self.statsummary_menu.checkable_comboboxes["options"]
-        self.statsummary_networkspecies = self.statsummary_menu.checkable_comboboxes["networkspecies"]
-        self.statsummary_elements = self.statsummary_menu.get_elements()
-
         # get stats and add items to cycle
         self.statsummary_stat = self.statsummary_menu.checkable_comboboxes["stat"]
         self.statsummary_cycle = self.statsummary_menu.comboboxes["cycle"]
@@ -6343,17 +5143,7 @@ class Canvas(FigureCanvas):
             "periodic_aggregation"
         ]
 
-        # get statsummary interactive dictionary
-        self.interactive_elements["statsummary"] = {"hidden": True}
-
         # BOXPLOT PLOT SETTINGS MENU #
-        # create boxplot settings menu
-        self.boxplot_menu = SettingsMenu(plot_type="boxplot", canvas_instance=self,
-                                         read_instance=self.read_instance)
-        self.boxplot_options = self.boxplot_menu.checkable_comboboxes["options"]
-        self.boxplot_networkspecies = self.boxplot_menu.checkable_comboboxes["networkspecies"]
-        self.boxplot_elements = self.boxplot_menu.get_elements()
-
         # whether the category labels fit along the x-axis (horizontal, or
         # rotated) is worked out fresh every time the boxplot is drawn (see
         # Plotting.make_boxplot() / fit_xticklabels()); this
@@ -6363,76 +5153,24 @@ class Canvas(FigureCanvas):
         self.boxplot_xlabels = self.boxplot_menu.checkboxes["xlabels"]
         self.xtick_cache = {"boxplot": None, "heatmap": None}
 
-        # get boxplot interactive dictionary
-        self.interactive_elements["boxplot"] = {"hidden": True}
-
         # TAYLOR DIAGRAM SETTINGS MENU #
-        # create taylor diagram settings menu
-        self.taylor_menu = SettingsMenu(plot_type="taylor", canvas_instance=self, read_instance=self.read_instance)
-        self.taylor_options = self.taylor_menu.checkable_comboboxes["options"]
-        self.taylor_elements = self.taylor_menu.get_elements()
-        self.taylor_networkspecies = self.taylor_menu.comboboxes["networkspecies"]
-
         # get stat
         self.taylor_corr_stat = self.taylor_menu.comboboxes["corr_stat"]
 
-        # get sliders and update values
+        # get sliders
         self.taylor_markersize_sl = self.taylor_menu.sliders["markersize_sl"]
-        self.taylor_markersize_sl.setMaximum(
-            int(self.plot_characteristics["taylor"]["plot"]["markersize"] * 10)
-        )
-        self.taylor_markersize_sl.setValue(
-            int(self.plot_characteristics["taylor"]["plot"]["markersize"])
-        )
-
-        # get statsummary interactive dictionary
-        self.interactive_elements["taylor"] = {
-            "hidden": True,
-            "markersize_sl": [self.taylor_markersize_sl],
-        }
-
-        # CONTINGENCY TABLE SETTINGS MENU #
-        # create contingency table settings menu
-        self.contingencytable_menu = SettingsMenu(
-            plot_type="contingencytable", canvas_instance=self, read_instance=self.read_instance
-        )
-        self.contingencytable_options = self.contingencytable_menu.checkable_comboboxes[
-            "options"
-        ]
-        self.contingencytable_elements = self.contingencytable_menu.get_elements()
-        self.contingencytable_networkspecies = self.contingencytable_menu.comboboxes["networkspecies"]
-
-        # get contingency table interactive dictionary
-        self.interactive_elements["contingencytable"] = {"hidden": True}
 
         # HEATMAP PLOT SETTINGS MENU #
-        # create heatmap settings menu
-        self.heatmap_menu = SettingsMenu(plot_type="heatmap", canvas_instance=self,
-                                         read_instance=self.read_instance)
-        self.heatmap_options = self.heatmap_menu.checkable_comboboxes["options"]
-        self.heatmap_networkspecies = self.heatmap_menu.checkable_comboboxes["networkspecies"]
-        self.heatmap_elements = self.heatmap_menu.get_elements()
         self.heatmap_xlabels = self.heatmap_menu.checkboxes["xlabels"]
 
         # get stats
         self.heatmap_stat = self.heatmap_menu.comboboxes["stat"]
 
-        # get heatmap interactive dictionary
-        self.interactive_elements["heatmap"] = {"hidden": True}
-
         # TABLE PLOT SETTINGS MENU #
-        # create table settings menu
-        self.table_menu = SettingsMenu(plot_type="table", canvas_instance=self,
-                                         read_instance=self.read_instance)
-        self.table_options = self.table_menu.checkable_comboboxes["options"]
-        self.table_networkspecies = self.table_menu.checkable_comboboxes["networkspecies"]
-        self.table_elements = self.table_menu.get_elements()
-
         # get stats
         self.table_stat = self.table_menu.comboboxes["stat"]
 
-        # get heatmap interactive dictionary
-        self.interactive_elements["table"] = {"hidden": True}
+        self.interactive_elements = interactive_elements
 
         # create array with buttons and elements to edit when the canvas is resized or the plots are changed
         self.menu_buttons = []
@@ -6566,10 +5304,8 @@ class Canvas(FigureCanvas):
         # handler - re-styling every point on a densely populated map is
         # not instant, and without this the slider was one of the few
         # controls that left the plain arrow cursor up while it worked
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "update_markersize_func"
-        )
-        # see handle_map_colourmap_scale_update() for why this is here
+        self.read_instance.busy_cursor.set("update_markersize_func")
+        # see MapColourmapScaleCombobox.handle_update() for why this is here
         QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
         self.update_markersize(self.plot_axes[key], key, markersize, event_source)
@@ -6580,7 +5316,7 @@ class Canvas(FigureCanvas):
         # (or matplotlib's own generic wait cursor) for the slow part
         self.figure.canvas.draw()
 
-        unset_cursor(self.read_instance.cursor_function, "update_markersize_func")
+        self.read_instance.busy_cursor.unset("update_markersize_func")
 
         return None
 
@@ -6605,9 +5341,7 @@ class Canvas(FigureCanvas):
                     )
                     break
         # see update_markersize_func() for why the busy cursor is here
-        self.read_instance.cursor_function = set_cursor(
-            self.read_instance.cursor_function, "update_opacity_func"
-        )
+        self.read_instance.busy_cursor.set("update_opacity_func")
         QtCore.QCoreApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
         self.update_opacity(self.plot_axes[key], key, opacity, event_source)
@@ -6618,7 +5352,7 @@ class Canvas(FigureCanvas):
         # (or matplotlib's own generic wait cursor) for the slow part
         self.figure.canvas.draw()
 
-        unset_cursor(self.read_instance.cursor_function, "update_opacity_func")
+        self.read_instance.busy_cursor.unset("update_opacity_func")
 
         return None
 
@@ -6701,9 +5435,7 @@ class Canvas(FigureCanvas):
         obvious starting point.
         """
 
-        set_slider_enabled(
-            self.histogram_bins_sl, not self.histogram_auto_bins.isChecked()
-        )
+        self.histogram_bins_sl.set_enabled(not self.histogram_auto_bins.isChecked())
 
         return None
 
@@ -6792,9 +5524,7 @@ class Canvas(FigureCanvas):
         if not self.read_instance.block_config_bar_handling_updates:
             cache = self.xtick_cache[plot_type]
             if cache is not None:
-                self.read_instance.cursor_function = set_cursor(
-                    self.read_instance.cursor_function, "handle_xlabels_update"
-                )
+                self.read_instance.busy_cursor.set("handle_xlabels_update")
                 QtCore.QCoreApplication.processEvents(
                     QtCore.QEventLoop.ExcludeUserInputEvents
                 )
@@ -6806,9 +5536,7 @@ class Canvas(FigureCanvas):
                 )
                 self.figure.canvas.draw()
 
-                unset_cursor(
-                    self.read_instance.cursor_function, "handle_xlabels_update"
-                )
+                self.read_instance.busy_cursor.unset("handle_xlabels_update")
 
         return None
 
@@ -6914,925 +5642,12 @@ class Canvas(FigureCanvas):
     @restores_settings_guard
     def update_plot_option(self):
         """
-        Function to handle the update of the plot options
+        Function to handle the update of the plot options, from the plot
+        options combobox of a settings menu (named in canvas_menus.yaml);
+        the work is done by update_plot_option() in plot_options.py
         """
 
-        if not self.read_instance.block_MPL_canvas_updates:
-            # get source
-            event_source = self.sender()
-            plot_type = event_source.objectName().split("_options")[0]
-            plot_type = correct_plot_type_name(plot_type)
-
-            # force Taylor diagram to show bias statistics
-            if "taylor" in plot_type:
-                z_statistic_sign = "bias"
-            # define z_statistic_sign to be absolute (will be overwritten if bias)
-            else:
-                z_statistic_sign = "absolute"
-
-            # an option is selected or there are options in previous to undo?
-            if event_source.currentData() or self.previous_plot_options[plot_type]:
-                self.current_plot_options[plot_type] = copy.deepcopy(
-                    event_source.currentData()
-                )
-                orig_plot_options = event_source.currentData(all=True)
-                mod_plot_options = copy.deepcopy(orig_plot_options)
-
-                # ensure bias option is handled first (to set z_statistic_sign)
-                if "bias" in mod_plot_options:
-                    mod_plot_options.remove("bias")
-                    mod_plot_options.insert(0, "bias")
-
-                # disable bias when threshold is active and viceversa
-                if (
-                    ("bias" in self.previous_plot_options[plot_type])
-                    and ("bias" in self.current_plot_options[plot_type])
-                    and ("threshold" in self.current_plot_options[plot_type])
-                ):
-                    msg = "Bias will be deactivated to show threshold lines"
-                    show_message(self.read_instance, msg)
-                    bias_index = orig_plot_options.index("bias")
-                    self.update_option_on_combobox(event_source, bias_index)
-                    self.current_plot_options[plot_type].remove("bias")
-                if (
-                    ("threshold" in self.previous_plot_options[plot_type])
-                    and ("bias" in self.current_plot_options[plot_type])
-                    and ("threshold" in self.current_plot_options[plot_type])
-                    and (len(self.read_instance.data_labels) > 1)
-                ):
-                    msg = "Thresholds will be deactivated to show bias plots"
-                    show_message(self.read_instance, msg)
-                    threshold_index = orig_plot_options.index("threshold")
-                    self.update_option_on_combobox(event_source, threshold_index)
-                    self.current_plot_options[plot_type].remove("threshold")
-
-                # apply smooth/regression if hide data is checked for timeseries
-                if "hidedata" in self.current_plot_options[plot_type]:
-                    # get option to check
-                    if (plot_type == "timeseries") and (
-                        "smooth" not in self.current_plot_options[plot_type]
-                    ):
-                        self.current_plot_options[plot_type].append("smooth")
-                        index_to_check = orig_plot_options.index("smooth")
-                    elif (plot_type == "scatter") and (
-                        "regression" not in self.current_plot_options[plot_type]
-                    ):
-                        self.current_plot_options[plot_type].append("regression")
-                        index_to_check = orig_plot_options.index("regression")
-
-                    if "index_to_check" in locals():
-                        # check option in combobox
-                        self.update_option_on_combobox(
-                            event_source, index_to_check, uncheck=False
-                        )
-
-                        # ensure hidedata option is handled second (to show smooth/regression after hiding data)
-                        mod_plot_options.remove("hidedata")
-                        mod_plot_options.insert(1, "hidedata")
-
-                for option in mod_plot_options:
-                    # get index to raise errors and uncheck options (in original plot options order)
-                    index = orig_plot_options.index(option)
-
-                    # if any option other than domain is selected
-                    if (
-                        len(
-                            [
-                                option
-                                for option in self.current_plot_options[plot_type]
-                                if option != "domain"
-                            ]
-                        )
-                        >= 1
-                    ):
-                        # return if do not have selected station_station_data in memory, then no data plotted yet
-                        if not hasattr(self, "selected_station_data"):
-                            msg = "Select at least one station in the plot to apply options."
-                            show_message(self.read_instance, msg)
-                            self.update_option_on_combobox(event_source, index)
-                            return None
-
-                        # return from function if selected_station_data has not been updated for new species yet
-                        if (
-                            self.read_instance.networkspeci
-                            not in self.selected_station_data
-                        ):
-                            return None
-
-                    # undo plot options that were selected before but not now
-                    if (option in self.previous_plot_options[plot_type]) and (
-                        option not in self.current_plot_options[plot_type]
-                    ):
-                        undo = True
-                    # make plot option if currently selected
-                    elif option in self.current_plot_options[plot_type]:
-                        undo = False
-                    # do nothing if options were never selected
-                    elif (option not in self.previous_plot_options[plot_type]) and (
-                        option not in self.current_plot_options[plot_type]
-                    ):
-                        continue
-
-                    # if plot type not in plot_elements, then return
-                    if plot_type not in self.plot_elements:
-                        return None
-
-                    # if no selected stations then remove all plot_elements for active plot_options,
-                    # and then return
-                    if len(self.relative_selected_station_inds) == 0:
-                        for active_type in self.plot_elements[plot_type]:
-                            if active_type != "active":
-                                for data_label in self.plot_elements[plot_type][
-                                    active_type
-                                ]:
-                                    for plot_option in self.current_plot_options[
-                                        plot_type
-                                    ]:
-                                        # do not remove domain even if there are no selected stations
-                                        if (
-                                            plot_option
-                                            in self.plot_elements[plot_type][
-                                                active_type
-                                            ][data_label]
-                                        ) and (plot_option != "domain"):
-                                            for plot_element in self.plot_elements[
-                                                plot_type
-                                            ][active_type][data_label][plot_option]:
-                                                plot_element.remove()
-                                            del self.plot_elements[plot_type][
-                                                active_type
-                                            ][data_label][plot_option]
-                        # do not skip applying domain to map
-                        if (plot_type != "map") and (plot_option != "domain"):
-                            return None
-
-                    # remove current option elements (both absolute and bias)
-                    for active_type in self.plot_elements[plot_type]:
-                        if active_type != "active":
-                            for data_label in self.plot_elements[plot_type][
-                                active_type
-                            ]:
-                                if (
-                                    option
-                                    in self.plot_elements[plot_type][active_type][
-                                        data_label
-                                    ]
-                                ):
-                                    for plot_element in self.plot_elements[plot_type][
-                                        active_type
-                                    ][data_label][option]:
-                                        plot_element.remove()
-                                    del self.plot_elements[plot_type][active_type][
-                                        data_label
-                                    ][option]
-
-                    # if option is 'bias', then remove all other current option elements (both absolute and bias)
-                    if option == "bias":
-                        for active_type in self.plot_elements[plot_type]:
-                            if active_type != "active":
-                                for data_label in self.plot_elements[plot_type][
-                                    active_type
-                                ]:
-                                    for plot_option in self.current_plot_options[
-                                        plot_type
-                                    ]:
-                                        if (
-                                            plot_option
-                                            in self.plot_elements[plot_type][
-                                                active_type
-                                            ][data_label]
-                                        ):
-                                            for plot_element in self.plot_elements[
-                                                plot_type
-                                            ][active_type][data_label][plot_option]:
-                                                plot_element.remove()
-                                            del self.plot_elements[plot_type][
-                                                active_type
-                                            ][data_label][plot_option]
-
-                    # options 'logy' and 'logx'
-                    # only plot if axis has all positive values
-                    if (option == "logy") or (option == "logx"):
-                        if isinstance(self.plot_axes[plot_type], dict):
-                            for temporal_resolution, sub_ax in self.plot_axes[
-                                plot_type
-                            ].items():
-                                log_valid = log_validity(sub_ax, option)
-                                if log_valid:
-                                    log_axes(
-                                        sub_ax,
-                                        option,
-                                        self.plot_characteristics[plot_type],
-                                        undo=undo,
-                                    )
-                                else:
-                                    msg = "It is not possible to log the {0}-axis ".format(
-                                        option[-1]
-                                    )
-                                    msg += "in {0} with negative values.".format(
-                                        plot_type
-                                    )
-                                    show_message(self.read_instance, msg)
-                                    self.update_option_on_combobox(event_source, index)
-                                    return None
-                        else:
-                            log_valid = log_validity(self.plot_axes[plot_type], option)
-                            if log_valid:
-                                log_axes(
-                                    self.plot_axes[plot_type],
-                                    option,
-                                    self.plot_characteristics[plot_type],
-                                    undo=undo,
-                                )
-                            else:
-                                msg = "It is not possible to log the {0}-axis ".format(
-                                    option[-1]
-                                )
-                                msg += "in {0} with negative values.".format(plot_type)
-                                show_message(self.read_instance, msg)
-                                self.update_option_on_combobox(event_source, index)
-                                return None
-
-                    # option 'annotate'
-                    # only plot if have selected stations (for map annotations)
-                    elif option == "annotate":
-                        if not undo:
-                            if isinstance(self.plot_axes[plot_type], dict):
-                                for (
-                                    relevant_temporal_resolution,
-                                    sub_ax,
-                                ) in self.plot_axes[plot_type].items():
-                                    if (
-                                        relevant_temporal_resolution
-                                        in self.read_instance.periodic_relevant_temporal_resolutions
-                                    ):
-                                        annotation(
-                                            self.read_instance,
-                                            self,
-                                            sub_ax,
-                                            self.get_plot_networkspeci(plot_type),
-                                            self.read_instance.data_labels,
-                                            plot_type,
-                                            self.plot_characteristics[plot_type],
-                                            self.current_plot_options[plot_type],
-                                            plot_z_statistic_sign=z_statistic_sign,
-                                        )
-                                        break
-                            else:
-                                if plot_type == 'heatmap':
-                                    # clear all previously plotted artists for plot type
-                                    self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
-                                    
-                                    # make plot again considering plot option
-                                    func = getattr(self.plotting, "make_heatmap")
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        self.read_instance.data_labels,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        self.heatmap_stat.currentText(),
-                                    )
-                                else:
-                                    # TODO: If we have multiple species, show annotations for all of them
-                                    annotation(
-                                        self.read_instance,
-                                        self,
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        self.read_instance.data_labels,
-                                        plot_type,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        plot_z_statistic_sign=z_statistic_sign,
-                                    )
-                        else:
-                            if plot_type == 'heatmap':
-                                # clear all previously plotted artists for plot type
-                                self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
-
-                                # make plot again considering plot option
-                                func = getattr(self.plotting, "make_heatmap")
-                                func(
-                                    self.plot_axes[plot_type],
-                                    self.get_plot_networkspeci(plot_type),
-                                    self.read_instance.data_labels,
-                                    self.plot_characteristics[plot_type],
-                                    self.current_plot_options[plot_type],
-                                    self.heatmap_stat.currentText(),
-                                )
-
-                    # option 'smooth'
-                    elif option == "smooth":
-                        if not undo:
-                            # uncheck option in combobox if window is 0
-                            if (
-                                self.plot_characteristics[plot_type]["smooth"]["window"]
-                                == 0
-                            ):
-                                msg = "It is not possible to show the smooth line "
-                                msg += "if window is 0, increase it in advance."
-                                show_message(self.read_instance, msg)
-                                self.update_option_on_combobox(event_source, index)
-                                return None
-                            smooth(
-                                self.read_instance,
-                                self,
-                                self.plot_axes[plot_type],
-                                self.get_plot_networkspeci(plot_type),
-                                self.read_instance.data_labels,
-                                plot_type,
-                                self.plot_characteristics[plot_type],
-                                self.current_plot_options[plot_type],
-                            )
-
-                    # option 'hidedata'
-                    elif option == "hidedata":
-                        # uncheck option in combobox if smooth window is 0
-                        if plot_type == "timeseries":
-                            if (
-                                self.plot_characteristics[plot_type]["smooth"]["window"]
-                                == 0
-                            ):
-                                msg = "It is not possible to show the smooth line "
-                                msg += "if window is 0, increase it in advance."
-                                show_message(self.read_instance, msg)
-                                self.update_option_on_combobox(event_source, index)
-                                # Deactivate also smooth
-                                smooth_index = orig_plot_options.index("smooth")
-                                self.update_option_on_combobox(
-                                    event_source, smooth_index
-                                )
-                                return None
-                        active_type = (
-                            "bias"
-                            if "bias" in self.current_plot_options[plot_type]
-                            else "absolute"
-                        )
-                        for data_label in self.plot_elements[plot_type][active_type]:
-                            if (
-                                "plot"
-                                in self.plot_elements[plot_type][active_type][
-                                    data_label
-                                ]
-                            ):
-                                for element in self.plot_elements[plot_type][
-                                    active_type
-                                ][data_label]["plot"]:
-                                    if not undo:
-                                        element.set_visible(False)
-                                    else:
-                                        element.set_visible(True)
-
-                    # option 'domain'
-                    elif option == "domain":
-                        if not undo:
-                            # plot model grid domain edges on map
-                            self.update_model_domain_edges()
-                        else:
-                            # remove grid domain polygon if previously plotted
-                            self.remove_axis_objects(
-                                self.plot_axes["map"].patches,
-                                types_to_remove=[matplotlib.patches.Polygon],
-                            )
-
-                    # option 'regression'
-                    elif option == "regression":
-                        if not undo:
-                            # uncheck option in combobox if line width is 0
-                            if (
-                                self.plot_characteristics[plot_type]["regression"][
-                                    "linewidth"
-                                ]
-                                == 0
-                            ):
-                                msg = "It is not possible to show the regression line "
-                                msg += "if line width is 0, increase it in advance."
-                                show_message(self.read_instance, msg)
-                                self.update_option_on_combobox(event_source, index)
-                                return None
-                            linear_regression(
-                                self.read_instance,
-                                self,
-                                self.plot_axes[plot_type],
-                                self.get_plot_networkspeci(plot_type),
-                                self.read_instance.data_labels,
-                                plot_type,
-                                self.plot_characteristics[plot_type],
-                                self.current_plot_options[plot_type],
-                            )
-
-                    # option 'gerrity'
-                    elif option == "gerrity":
-                        # clear all previously plotted artists for plot type
-                        self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
-
-                        # make plot again considering plot option
-                        func = getattr(self.plotting, "make_contingencytable")
-                        func(
-                            self.plot_axes[plot_type],
-                            self.get_plot_networkspeci(plot_type),
-                            self.read_instance.data_labels,
-                            self.plot_characteristics[plot_type],
-                            self.current_plot_options[plot_type],
-                        )
-
-                    # option 'perstation' (Taylor diagram)
-                    # switches between one aggregated point per model and a
-                    # per-station cloud, so the whole diagram needs remaking
-                    elif option == "perstation":
-                        # clear all previously plotted artists for plot type
-                        self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
-
-                        # make plot again considering plot option
-                        func = getattr(self.plotting, "make_taylor")
-                        func(
-                            self.plot_axes[plot_type],
-                            self.get_plot_networkspeci(plot_type),
-                            self.read_instance.data_labels,
-                            self.plot_characteristics[plot_type],
-                            self.current_plot_options[plot_type],
-                            self.plot_characteristics[plot_type]["corr_stat"],
-                        )
-
-                    # option 'perstation' (Taylor diagram)
-                    # switches between one aggregated point per model and a
-                    # per-station cloud, so the whole diagram needs remaking
-                    elif option == "perstation":
-                        # clear all previously plotted artists for plot type
-                        self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
-
-                        # make plot again considering plot option
-                        func = getattr(self.plotting, "make_taylor")
-                        func(
-                            self.plot_axes[plot_type],
-                            self.read_instance.networkspeci,
-                            self.read_instance.data_labels,
-                            self.plot_characteristics[plot_type],
-                            self.current_plot_options[plot_type],
-                            self.plot_characteristics[plot_type]["corr_stat"],
-                        )
-
-                    # option 'threshold'
-                    elif option == "threshold":
-                        # meaningless once "Station statistic" is active - refused silently
-                        if (
-                            (not undo)
-                            and (plot_type in ["distribution", "histogram"])
-                            and (
-                                self.plot_characteristics[plot_type].get(
-                                    "station_statistic"
-                                )
-                                not in (None, "", "None")
-                            )
-                        ):
-                            self.update_option_on_combobox(event_source, index)
-                            self.current_plot_options[plot_type].remove("threshold")
-                            return None
-
-                        if not undo:
-                            if isinstance(self.plot_axes[plot_type], dict):
-                                for (
-                                    relevant_temporal_resolution,
-                                    sub_ax,
-                                ) in self.plot_axes[plot_type].items():
-                                    if (
-                                        relevant_temporal_resolution
-                                        in self.read_instance.periodic_relevant_temporal_resolutions
-                                    ):
-                                        threshold(
-                                            self.read_instance,
-                                            self,
-                                            sub_ax,
-                                            self.get_plot_networkspeci(plot_type),
-                                            plot_type,
-                                            self.plot_characteristics[plot_type],
-                                        )
-                            else:
-                                threshold(
-                                    self.read_instance,
-                                    self,
-                                    self.plot_axes[plot_type],
-                                    self.get_plot_networkspeci(plot_type),
-                                    plot_type,
-                                    self.plot_characteristics[plot_type],
-                                )
-
-                    # option 'bias'
-                    elif option == "bias":
-                        # a modbias "Station statistic" has no "bias" of its own - refused silently
-                        if (
-                            (plot_type in ["distribution", "histogram"])
-                            and (
-                                self.plot_characteristics[plot_type].get(
-                                    "station_statistic"
-                                )
-                                in self.read_instance.modbias_stats
-                            )
-                        ):
-                            self.update_option_on_combobox(event_source, index)
-                            self.current_plot_options[plot_type].remove("bias")
-                            return None
-
-                        # firstly if just 1 data label then cannot make bias plot
-                        if len(self.read_instance.data_labels) == 1:
-                            msg = "It is not possible to make a bias plot with just observations loaded."
-                            show_message(self.read_instance, msg)
-                            self.update_option_on_combobox(event_source, index)
-                            self.plot_elements[plot_type]["active"] = "absolute"
-                            self.current_plot_options[plot_type].remove("bias")
-
-                            # create other active plot option elements for now absolute plot (if do not already exist)
-                            self.redraw_active_options(
-                                self.read_instance.data_labels,
-                                plot_type,
-                                "absolute",
-                                self.current_plot_options[plot_type],
-                                z_statistic_sign=z_statistic_sign,
-                            )
-                            return None
-
-                        # if bias option is enabled then first check if bias elements stored
-                        elif not undo:
-                            # update active (bias)
-                            self.plot_elements[plot_type]["active"] = "bias"
-
-                            # handle some special case for periodic plot
-                            if plot_type == "periodic":
-                                # get currently selected periodic statistic name
-                                base_zstat = self.periodic_stat.currentText()
-                                zstat = get_z_statistic_comboboxes(
-                                    base_zstat, bias=True
-                                )
-
-                                # get zstat information
-                                (
-                                    zstat,
-                                    base_zstat,
-                                    z_statistic_type,
-                                    z_statistic_sign,
-                                    z_statistic_period,
-                                ) = get_z_statistic_info(zstat=zstat)
-
-                                # if get_z_statistic_type == 'modbias' then return as bias already plotted
-                                if z_statistic_type == "modbias":
-                                    self.update_option_on_combobox(event_source, index)
-                                    self.plot_elements[plot_type]["active"] = "absolute"
-                                    self.current_plot_options[
-                                        plot_type
-                                    ] = copy.deepcopy(
-                                        self.previous_plot_options[plot_type]
-                                    )
-                                    return None
-
-                            if plot_type == "timeseries":
-                                # get currently selected chunk statistic and resolution name
-                                chunk_stat = self.timeseries_chunk_stat.currentText()
-                                chunk_resolution = (
-                                    self.timeseries_chunk_resolution.currentText()
-                                )
-
-                                # if get_z_statistic_type == 'modbias' then return as bias already plotted
-                                z_statistic_type = get_z_statistic_type(chunk_stat)
-                                if z_statistic_type == "modbias":
-                                    # chunk timeseries is active?
-                                    if (chunk_stat != "None") and (
-                                        chunk_resolution != "None"
-                                    ):
-                                        self.update_option_on_combobox(
-                                            event_source, index
-                                        )
-                                        self.plot_elements[plot_type][
-                                            "active"
-                                        ] = "absolute"
-                                        self.current_plot_options[
-                                            plot_type
-                                        ] = copy.deepcopy(
-                                            self.previous_plot_options[plot_type]
-                                        )
-                                        return None
-
-                            # iterate through valid data labels
-                            bias_labels_to_plot = []
-                            for data_label in self.read_instance.data_labels + ["ALL"]:
-                                # hide absolute plot elements
-                                if (
-                                    data_label
-                                    in self.plot_elements[plot_type]["absolute"]
-                                ):
-                                    for element_type in self.plot_elements[plot_type][
-                                        "absolute"
-                                    ][data_label]:
-                                        for element in self.plot_elements[plot_type][
-                                            "absolute"
-                                        ][data_label][element_type]:
-                                            element.set_visible(False)
-
-                                # if have bias elements pre-stored then simply show bias elements (if data label on legend is active)
-                                if "bias" in self.plot_elements[plot_type]:
-                                    if (
-                                        data_label
-                                        in self.plot_elements[plot_type]["bias"]
-                                    ):
-                                        if (
-                                            data_label
-                                            in self.plot_elements["data_labels_active"]
-                                        ) or (data_label == "ALL"):
-                                            for element_type in self.plot_elements[
-                                                plot_type
-                                            ]["bias"][data_label]:
-                                                for element in self.plot_elements[
-                                                    plot_type
-                                                ]["bias"][data_label][element_type]:
-                                                    element.set_visible(True)
-                                    else:
-                                        if plot_type == "statsummary":
-                                            if (
-                                                data_label
-                                                == self.read_instance.observations_data_label
-                                            ):
-                                                bias_labels_to_plot.append(data_label)
-                                        else:
-                                            if data_label not in [
-                                                self.read_instance.observations_data_label,
-                                                "ALL",
-                                            ]:
-                                                bias_labels_to_plot.append(data_label)
-                                else:
-                                    if plot_type == "statsummary":
-                                        if (
-                                            data_label
-                                            == self.read_instance.observations_data_label
-                                        ):
-                                            bias_labels_to_plot.append(data_label)
-                                    else:
-                                        if data_label not in [
-                                            self.read_instance.observations_data_label,
-                                            "ALL",
-                                        ]:
-                                            bias_labels_to_plot.append(data_label)
-
-                            # if do not already have bias elements, then make them (tracking plot elements also)
-                            if bias_labels_to_plot:
-                                # get plotting function for specific plot
-                                if plot_type == "statsummary":
-                                    func = getattr(self.plotting, "make_table")
-                                elif plot_type in [
-                                    "fairmode-target",
-                                    "fairmode-statsummary",
-                                ]:
-                                    func = getattr(
-                                        self.plotting,
-                                        "make_{}".format(plot_type.replace("-", "_")),
-                                    )
-                                else:
-                                    func = getattr(
-                                        self.plotting,
-                                        "make_{}".format(plot_type.split("-")[0]),
-                                    )
-
-                                # call function to update plot
-                                # periodic plot
-                                if plot_type == "periodic":
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        bias_labels_to_plot,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        zstat=zstat,
-                                    )
-                                # make table / statsummary plot
-                                elif plot_type in ['statsummary', 'table']:
-                                    if plot_type == 'statsummary':
-                                        statsummary = True
-                                        relevant_zstats = self.active_statsummary_stats["modbias"]
-                                    else:
-                                        statsummary = False
-                                        # TODO: Get bias stat if bias in plot options
-                                        relevant_zstats = [self.table_stat.currentText()]
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        self.read_instance.data_labels,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        zstats=relevant_zstats,
-                                        statsummary=statsummary,
-                                    )
-                                # make heatmap plot
-                                elif plot_type == "heatmap":
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        bias_labels_to_plot,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        self.heatmap_stat.currentText(),
-                                    )
-                                # other plots
-                                else:
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        bias_labels_to_plot,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                    )
-
-                            # create other active plot option elements for bias plot (if do not already exist)
-                            self.redraw_active_options(
-                                self.read_instance.data_labels,
-                                plot_type,
-                                "bias",
-                                self.current_plot_options[plot_type],
-                                z_statistic_sign=z_statistic_sign,
-                            )
-
-                        # if bias option is not enabled then hide bias plot elements and show absolute plots again
-                        else:
-                            # update active (absolute)
-                            self.plot_elements[plot_type]["active"] = "absolute"
-
-                            # handle some special case for periodic plot
-                            if plot_type == "periodic":
-                                # get currently selected periodic statistic name
-                                base_zstat = self.periodic_stat.currentText()
-                                zstat = get_z_statistic_comboboxes(
-                                    base_zstat, bias=False
-                                )
-
-                                # get zstat information
-                                (
-                                    zstat,
-                                    base_zstat,
-                                    z_statistic_type,
-                                    z_statistic_sign,
-                                    z_statistic_period,
-                                ) = get_z_statistic_info(zstat=zstat)
-
-                            # iterate through valid data labels
-                            absolute_labels_to_plot = []
-                            for data_label in list(self.read_instance.data_labels) + [
-                                "ALL"
-                            ]:
-                                # hide bias plot elements
-                                if "bias" in self.plot_elements[plot_type]:
-                                    if (
-                                        data_label
-                                        in self.plot_elements[plot_type]["bias"]
-                                    ):
-                                        for element_type in self.plot_elements[
-                                            plot_type
-                                        ]["bias"][data_label]:
-                                            for element in self.plot_elements[
-                                                plot_type
-                                            ]["bias"][data_label][element_type]:
-                                                element.set_visible(False)
-
-                                # show absolute plot elements (if data label on legend is active)
-                                if (
-                                    data_label
-                                    in self.plot_elements[plot_type]["absolute"]
-                                ):
-                                    if (
-                                        data_label
-                                        in self.plot_elements["data_labels_active"]
-                                    ) or (data_label == "ALL"):
-                                        for element_type in self.plot_elements[
-                                            plot_type
-                                        ]["absolute"][data_label]:
-                                            for element in self.plot_elements[
-                                                plot_type
-                                            ]["absolute"][data_label][element_type]:
-                                                element.set_visible(True)
-                                else:
-                                    if plot_type == "statsummary":
-                                        if (
-                                            data_label
-                                            == self.read_instance.observations_data_label
-                                        ):
-                                            absolute_labels_to_plot.append(data_label)
-                                    else:
-                                        if data_label != "ALL":
-                                            absolute_labels_to_plot.append(data_label)
-
-                            # if do not already have absolute elements, then make them (tracking plot elements also)
-                            if absolute_labels_to_plot:
-                                # get plotting function for specific plot
-                                if plot_type == "statsummary":
-                                    func = getattr(self.plotting, "make_table")
-                                elif plot_type in [
-                                    "fairmode-target",
-                                    "fairmode-statsummary",
-                                ]:
-                                    func = getattr(
-                                        self.plotting,
-                                        "make_{}".format(plot_type.replace("-", "_")),
-                                    )
-                                else:
-                                    func = getattr(
-                                        self.plotting,
-                                        "make_{}".format(plot_type.split("-")[0]),
-                                    )
-
-                                # call function to update plot
-                                # periodic plot
-                                if plot_type == "periodic":
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        absolute_labels_to_plot,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        zstat=zstat,
-                                    )
-                                # make table / statsummary plot
-                                elif plot_type in ['statsummary', 'table']:
-                                    if plot_type == 'statsummary':
-                                        statsummary = True
-                                        relevant_zstats = self.active_statsummary_stats["basic"]
-                                    else:
-                                        statsummary = False
-                                        # TODO: Get bias stat if bias in plot options
-                                        relevant_zstats = [self.table_stat.currentText()]
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        self.read_instance.data_labels,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        zstats=relevant_zstats,
-                                        statsummary=statsummary,
-                                    )
-                                # make heatmap plot
-                                elif plot_type == "heatmap":
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        absolute_labels_to_plot,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                        self.heatmap_stat.currentText(),
-                                    )
-                                # other plots
-                                else:
-                                    func(
-                                        self.plot_axes[plot_type],
-                                        self.get_plot_networkspeci(plot_type),
-                                        absolute_labels_to_plot,
-                                        self.plot_characteristics[plot_type],
-                                        self.current_plot_options[plot_type],
-                                    )
-
-                            # create other active plot option elements for absolute plot (if do not already exist)
-                            self.redraw_active_options(
-                                self.read_instance.data_labels,
-                                plot_type,
-                                "absolute",
-                                self.current_plot_options[plot_type],
-                                z_statistic_sign=z_statistic_sign,
-                            )
-
-                    # check stats for the selected periodic cycle
-                    if plot_type in ["statsummary"]:
-                        self.read_instance.block_config_bar_handling_updates = True
-                        self.check_statsummary_stats()
-                        self.read_instance.block_config_bar_handling_updates = False
-
-                    # reset axes limits (harmonising across subplots for periodic plots)
-                    if plot_type not in ["map", "taylor", "fairmode-statsummary", "heatmap"]:
-                        if plot_type == "scatter":
-                            harmonise_xy_lims_paradigm(
-                                self.read_instance,
-                                self,
-                                self.plot_axes[plot_type],
-                                plot_type,
-                                self.plot_characteristics[plot_type],
-                                self.current_plot_options[plot_type],
-                                relim=True,
-                            )
-                        else:
-                            harmonise_xy_lims_paradigm(
-                                self.read_instance,
-                                self,
-                                self.plot_axes[plot_type],
-                                plot_type,
-                                self.plot_characteristics[plot_type],
-                                self.current_plot_options[plot_type],
-                                relim=True,
-                                autoscale=True,
-                            )
-
-                # save current plot options as previous
-                self.previous_plot_options[plot_type] = self.current_plot_options[
-                    plot_type
-                ]
-
-                # draw changes
-                self.figure.canvas.draw_idle()
-
-        return None
+        return update_plot_option(self, self.sender())
 
     def handle_networkspeci_update(self):
 
@@ -7886,134 +5701,6 @@ class Canvas(FigureCanvas):
         # fall back to the globally active networkspeci
         return self.read_instance.networkspeci
     
-    def redraw_active_options(
-        self, data_labels, plot_type, active, plot_options, z_statistic_sign="absolute"
-    ):
-        """
-        Redraw active plot option elements when moving between absolute and bias plots,
-        if do not already exist
-
-        Parameters
-        ----------
-        data_labels : list
-            Data labels
-        plot_type : str
-            Plot type
-        active : str
-            'bias' if bias is active, else 'absolute'
-        plot_options : list
-            Plot options
-        z_statistic_sign : str
-            Statistic sign
-        """
-
-        # if 'bias' is active, remove observations data label from data labels
-        data_labels_alt = copy.deepcopy(data_labels)
-        if active == "bias":
-            data_labels_alt.remove(self.read_instance.observations_data_label)
-
-        # iterate through plot_options
-        for plot_option in plot_options:
-            if plot_option == "annotate":
-                if isinstance(self.plot_axes[plot_type], dict):
-                    for relevant_temporal_resolution, sub_ax in self.plot_axes[
-                        plot_type
-                    ].items():
-                        if (
-                            relevant_temporal_resolution
-                            in self.read_instance.periodic_relevant_temporal_resolutions
-                        ):
-                            annotation(
-                                self.read_instance,
-                                self,
-                                sub_ax,
-                                self.get_plot_networkspeci(plot_type),
-                                data_labels,
-                                plot_type,
-                                self.plot_characteristics[plot_type],
-                                plot_options,
-                                plot_z_statistic_sign=z_statistic_sign,
-                            )
-                            break
-                else:
-                    if plot_type == 'heatmap':
-                        # clear all previously plotted artists for plot type
-                        self.remove_axis_elements(self.plot_axes[plot_type], plot_type)
-                        
-                        # make plot again considering plot option
-                        func = getattr(self.plotting, "make_heatmap")
-                        func(
-                            self.plot_axes[plot_type],
-                            self.get_plot_networkspeci(plot_type),
-                            self.read_instance.data_labels,
-                            self.plot_characteristics[plot_type],
-                            self.current_plot_options[plot_type],
-                            self.heatmap_stat.currentText(),
-                        )
-                    else:
-                        annotation(
-                            self.read_instance,
-                            self,
-                            self.plot_axes[plot_type],
-                            self.get_plot_networkspeci(plot_type),
-                            data_labels,
-                            plot_type,
-                            self.plot_characteristics[plot_type],
-                            plot_options,
-                            plot_z_statistic_sign=z_statistic_sign,
-                        )
-
-            elif plot_option == "smooth":
-                smooth(
-                    self.read_instance,
-                    self,
-                    self.plot_axes[plot_type],
-                    self.get_plot_networkspeci(plot_type),
-                    data_labels_alt,
-                    plot_type,
-                    self.plot_characteristics[plot_type],
-                    plot_options,
-                )
-
-            elif plot_option == "threshold":
-                if isinstance(self.plot_axes[plot_type], dict):
-                    for relevant_temporal_resolution, sub_ax in self.plot_axes[
-                        plot_type
-                    ].items():
-                        if (
-                            relevant_temporal_resolution
-                            in self.read_instance.periodic_relevant_temporal_resolutions
-                        ):
-                            threshold(
-                                self.read_instance,
-                                self,
-                                sub_ax,
-                                self.get_plot_networkspeci(plot_type),
-                                plot_type,
-                                self.plot_characteristics[plot_type],
-                            )
-                else:
-                    threshold(
-                        self.read_instance,
-                        self,
-                        self.plot_axes[plot_type],
-                        self.get_plot_networkspeci(plot_type),
-                        plot_type,
-                        self.plot_characteristics[plot_type],
-                    )
-
-            elif plot_option == "regression":
-                linear_regression(
-                    self.read_instance,
-                    self,
-                    self.plot_axes[plot_type],
-                    self.get_plot_networkspeci(plot_type),
-                    data_labels_alt,
-                    plot_type,
-                    self.plot_characteristics[plot_type],
-                    plot_options,
-                )
-
     def update_markersize(self, ax, plot_type, markersize, event_source):
         """
         Update markers size for each plot type
@@ -8682,26 +6369,3 @@ class Canvas(FigureCanvas):
         self.read_instance.timeseries_statistic_aggregation = (
             self.read_instance.selected_timeseries_statistic_aggregation
         )
-
-    def update_option_on_combobox(self, event_source, index, uncheck=True):
-        """
-        Check or uncheck option in combobox dropdown
-
-        Parameters
-        ----------
-        event_source : object
-            Event source
-        index : int
-            Index
-        uncheck : bool
-            Check or uncheck combobox
-        """
-
-        self.read_instance.block_MPL_canvas_updates = True
-        if uncheck:
-            event_source.model().item(index).setCheckState(QtCore.Qt.Unchecked)
-        else:
-            event_source.model().item(index).setCheckState(QtCore.Qt.Checked)
-        self.read_instance.block_MPL_canvas_updates = False
-
-        return None

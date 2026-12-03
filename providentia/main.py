@@ -88,7 +88,7 @@ class Providentia(object):
             elif args.website:
                 from ines_providentia.website import main
             else:
-                from .dashboard import main
+                from .dashboard.dashboard import main
 
             # execute the selected mode
             main(**res)
