@@ -5205,7 +5205,7 @@ class Canvas(FigureCanvas):
         # BOXPLOT PLOT SETTINGS MENU #
         # whether the category labels fit along the x-axis (horizontal, or
         # rotated) is worked out fresh every time the boxplot is drawn (see
-        # Plotting.make_boxplot() / fit_xticklabels()); this
+        # BoxplotMatplotlib.make_boxplot() / fit_xticklabels()); this
         # checkbox just reports what was decided, and lets that decision be
         # overridden for what is currently on screen without redoing the
         # whole plot (see handle_xlabels_update())

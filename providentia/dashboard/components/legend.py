@@ -364,7 +364,7 @@ class Legend:
                     # shown, so it is redrawn from scratch here rather than
                     # having the hidden one's box merely toggled invisible in
                     # place, which left its own tick and label behind (see
-                    # make_boxplot() in plotting.py)
+                    # BoxplotMatplotlib.make_boxplot() in plotting/engines/matplotlib/plots/boxplot.py)
                     if "boxplot" in self.canvas_instance.read_instance.dashboard_plots:
                         self.canvas_instance.update_associated_active_dashboard_plot("boxplot")
 

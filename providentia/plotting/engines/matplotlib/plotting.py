@@ -21,6 +21,7 @@ from .plots.fairmode_statsummary import FairmodeStatsummaryMatplotlib
 from .plots.contingency_table import ContingencyTableMatplotlib
 from .plots.scatter import ScatterMatplotlib
 from .plots.metadata import MetadataMatplotlib
+from .plots.boxplot import BoxplotMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -50,6 +51,7 @@ class PlottingMatplotlib(Plotting):
         self.contingencytable = ContingencyTableMatplotlib(self)
         self.scatter = ScatterMatplotlib(self)
         self.metadata = MetadataMatplotlib(self)
+        self.boxplot = BoxplotMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -651,6 +653,39 @@ class PlottingMatplotlib(Plotting):
         """
 
         return self.metadata.make_metadata(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+        )
+
+    def make_boxplot(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+    ):
+        """
+        Draws the boxplot, see BoxplotMatplotlib.make_boxplot.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str or list
+            Current networkspeci (e.g. EBAS|sconco3), or the networkspecies shown together.
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        """
+
+        return self.boxplot.make_boxplot(
             relevant_axis,
             networkspeci,
             data_labels,
