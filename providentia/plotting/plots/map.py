@@ -21,7 +21,7 @@ class MapPlot:
 
         self.plotting = plotting
 
-    def get_map_data(self, networkspeci, zstat, labela="", labelb="", date_range=None):
+    def get_data(self, networkspeci, zstat, labela="", labelb="", date_range=None):
         """
         Gets the station data of the map: the statistic per station and the stations it is for.
         The drawing is done by make_map in each engine's map class (MapMatplotlib, MapPlotly).
@@ -97,7 +97,7 @@ class MapPlot:
 
         return resolution
 
-    def calculate_map_marker_size(self, coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi):
+    def calculate_station_marker_size(self, coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi):
         """
         Get the marker size for a map, from how densely the stations being shown
         are packed into its panel. Shared by every mode, so the same map reads the

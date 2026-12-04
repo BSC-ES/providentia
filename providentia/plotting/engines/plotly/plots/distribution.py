@@ -39,7 +39,7 @@ class DistributionPlotly(DistributionPlot):
         station_statistic_range=None,
     ):
         """
-        Renders the probability density functions of get_distribution_data as plotly lines.
+        Renders the probability density functions of get_data as plotly lines.
 
         Parameters
         ----------
@@ -58,9 +58,9 @@ class DistributionPlotly(DistributionPlot):
         data_range_max : float, optional
             Maximum data range of distribution plot grid.
         zstat : str, optional
-            Statistic parsed from a "distribution-<stat>" plot type, see get_distribution_data.
+            Statistic parsed from a "distribution-<stat>" plot type, see get_data.
         station_statistic_range : tuple of float, optional
-            Minimum and maximum of the statistic's own per-station values, see get_distribution_data.
+            Minimum and maximum of the statistic's own per-station values, see get_data.
         """
 
         # keep the figure drawn on and its characteristics for the methods called on this plot afterwards
@@ -68,7 +68,7 @@ class DistributionPlotly(DistributionPlot):
         self.plot_characteristics = plot_characteristics
 
         # get PDF per data label (None if the plot is not made)
-        distribution_data = self.get_distribution_data(
+        distribution_data = self.get_data(
             networkspeci,
             data_labels,
             self.plot_characteristics,

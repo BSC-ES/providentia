@@ -97,7 +97,7 @@ class MapPlotly(MapPlot):
         self.plot_characteristics = plot_characteristics
 
         # get statistic per station (None if only model gridded data is loaded)
-        z_statistic, active_map_valid_station_inds = self.get_map_data(
+        z_statistic, active_map_valid_station_inds = self.get_data(
             networkspeci, zstat, labela=labela, labelb=labelb, date_range=date_range
         )
 
@@ -484,7 +484,7 @@ class MapPlotly(MapPlot):
     ):
         """
         Get the size of each station of a plotly map, as the automatic sizing of Providentia
-        dashboard: from how densely the stations are packed into the map (MapPlot.calculate_map_marker_size()
+        dashboard: from how densely the stations are packed into the map (MapPlot.calculate_station_marker_size()
         in plots/map.py), with the selected stations larger, for the caller to set on the figure. The map is looked at as it is first shown, as the figure is not
         made again when it is zoomed.
 
@@ -512,7 +512,7 @@ class MapPlotly(MapPlot):
         """
 
         # plotly's pixels are CSS pixels, 96 to the inch, and the size is in points squared
-        size = self.calculate_map_marker_size(
+        size = self.calculate_station_marker_size(
             stations[:, 0], stations[:, 1], view_x, view_y, panel_width, panel_height, 96
         )
 

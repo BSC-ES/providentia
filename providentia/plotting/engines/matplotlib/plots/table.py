@@ -82,7 +82,7 @@ class TableMatplotlib(TablePlot):
             cell_colours,
             col_colours,
             bias,
-        ) = self.get_table_data(
+        ) = self.get_data(
             networkspeci,
             data_labels,
             self.plot_characteristics,

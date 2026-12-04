@@ -24,7 +24,7 @@ class FairmodeStatsummaryPlot:
 
         self.plotting = plotting
 
-    def get_fairmode_statsummary_data(
+    def get_data(
         self, networkspeci, data_labels, plot_characteristics
     ):
         """

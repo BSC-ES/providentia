@@ -56,7 +56,7 @@ class FairmodeStatsummaryMatplotlib(FairmodeStatsummaryPlot):
         self.ax = relevant_axis
         self.plot_characteristics = plot_characteristics
 
-        data = self.get_fairmode_statsummary_data(
+        data = self.get_data(
             networkspeci, data_labels, self.plot_characteristics
         )
 

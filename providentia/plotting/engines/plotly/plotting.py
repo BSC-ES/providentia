@@ -321,9 +321,9 @@ class PlottingPlotly(Plotting):
         data_range_max : float, optional
             Maximum data range of distribution plot grid.
         zstat : str, optional
-            Statistic parsed from a "distribution-<stat>" plot type, see get_distribution_data.
+            Statistic parsed from a "distribution-<stat>" plot type, see DistributionPlot.get_data.
         station_statistic_range : tuple of float, optional
-            Minimum and maximum of the statistic's own per-station values, see get_distribution_data.
+            Minimum and maximum of the statistic's own per-station values, see DistributionPlot.get_data.
         """
 
         return self.distribution.make_distribution(

@@ -62,7 +62,7 @@ class TimeseriesMatplotlib(TimeseriesPlot):
         self.plotting.timeseries_plot = []
 
         # get timeseries per data label, and position of bias line (None if there is none)
-        timeseries, bias_line_y, bias = self.get_timeseries_data(
+        timeseries, bias_line_y, bias = self.get_data(
             networkspeci,
             data_labels,
             self.plot_characteristics,

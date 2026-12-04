@@ -26,7 +26,7 @@ class TablePlot:
 
         self.plotting = plotting
 
-    def get_table_data(
+    def get_data(
         self,
         networkspeci,
         data_labels,

@@ -81,7 +81,7 @@ class MapMatplotlib(MapPlot):
         self.plot_characteristics = plot_characteristics
 
         # get statistic per station (None if only model gridded data is loaded)
-        z_statistic, active_map_valid_station_inds = self.get_map_data(
+        z_statistic, active_map_valid_station_inds = self.get_data(
             networkspeci, zstat, labela=labela, labelb=labelb, date_range=date_range
         )
         plot_stations = z_statistic is not None
@@ -183,7 +183,7 @@ class MapMatplotlib(MapPlot):
 
     def get_map_view(self, datacrs, longitudes, latitudes, map_extent=None):
         """
-        Read from a matplotlib map axis the inputs calculate_map_marker_size() needs
+        Read from a matplotlib map axis the inputs calculate_station_marker_size() needs
         to size the markers by how densely the stations fill the visible map:
         the station positions, the visible area (in the same coordinates as
         the positions) and the size of the axis in pixels.
@@ -253,7 +253,7 @@ class MapMatplotlib(MapPlot):
         """
         Get the automatic size of the unselected and selected stations of a
         matplotlib map, from how densely the stations fill the visible map
-        (self.calculate_map_marker_size() in plots/map.py, shared with every mode), the
+        (self.calculate_station_marker_size() in plots/map.py, shared with every mode), the
         selected ones larger.
 
         Parameters
@@ -279,7 +279,7 @@ class MapMatplotlib(MapPlot):
         coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = self.get_map_view(
             datacrs, longitudes, latitudes
         )
-        unsel_size = self.calculate_map_marker_size(
+        unsel_size = self.calculate_station_marker_size(
             coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi
         )
         sel_size = unsel_size * map_markers["map_auto_sizing_selected_size_boost"]

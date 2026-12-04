@@ -18,6 +18,7 @@ from .plots.map import MapMatplotlib
 from .plots.distribution import DistributionMatplotlib
 from .plots.table import TableMatplotlib
 from .plots.fairmode_statsummary import FairmodeStatsummaryMatplotlib
+from .plots.contingency_table import ContingencyTableMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -44,6 +45,7 @@ class PlottingMatplotlib(Plotting):
         self.distribution = DistributionMatplotlib(self)
         self.table = TableMatplotlib(self)
         self.fairmode_statsummary = FairmodeStatsummaryMatplotlib(self)
+        self.contingencytable = ContingencyTableMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -450,9 +452,9 @@ class PlottingMatplotlib(Plotting):
             Maximum data range of distribution plot grid.
         zstat : str, optional
             Statistic parsed from a "distribution-<stat>" plot type (report/library modes),
-            see get_distribution_data.
+            see DistributionPlot.get_data.
         station_statistic_range : tuple of float, optional
-            Minimum and maximum of the statistic's own per-station values, see get_distribution_data.
+            Minimum and maximum of the statistic's own per-station values, see DistributionPlot.get_data.
         """
 
         return self.distribution.make_distribution(
@@ -546,6 +548,39 @@ class PlottingMatplotlib(Plotting):
         """
 
         return self.fairmode_statsummary.make_fairmode_statsummary(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+        )
+
+    def make_contingencytable(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+    ):
+        """
+        Draws the contingency table or the Gerrity score table, see ContingencyTableMatplotlib.make_contingencytable.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        """
+
+        return self.contingencytable.make_contingencytable(
             relevant_axis,
             networkspeci,
             data_labels,

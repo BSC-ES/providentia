@@ -27,7 +27,6 @@ import yaml
 from providentia.auxiliar import (
     CURRENT_PATH,
     join,
-    get_conversion_factor,
 )
 from ..calculate import ModBias
 from ..statistics import (
@@ -68,9 +67,6 @@ pyproj.set_use_global_context()
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
 fairmode_settings = yaml.safe_load(
     open(join(PROVIDENTIA_ROOT, "settings/fairmode.yaml"))
-)
-contingency_settings = yaml.safe_load(
-    open(join(PROVIDENTIA_ROOT, "settings/contingency.yaml"))
 )
 
 
@@ -1427,7 +1423,7 @@ class Plotting:
                 )
 
                 # calculate PDF for data label
-                period_x_grid, PDFs_sampled = self.distribution.get_distribution_data(
+                period_x_grid, PDFs_sampled = self.distribution.get_data(
                     networkspeci,
                     data_labels,
                     plot_characteristics,
@@ -2108,7 +2104,7 @@ class Plotting:
                 return None
 
         # the resolution the species is reported to, used to square the bins up
-        # with the values that can actually be reported - see get_distribution_data(),
+        # with the values that can actually be reported - see DistributionPlot.get_data(),
         # which floors its bandwidth against the same number. Not meaningful
         # for a statistic's own values, which are not reported at that
         # resolution themselves
@@ -2215,7 +2211,7 @@ class Plotting:
                 continue
 
             # one value has no spread across stations to show, as it does not
-            # on the distribution (see _get_distribution_station_statistic_data())
+            # on the distribution (see _get_station_statistic_data())
             if station_statistic_active and (data.size == 1):
                 msg = (
                     "The histogram cannot be made for {} because only one station "
@@ -3806,255 +3802,6 @@ class Plotting:
             handles=legend_elements, **plot_characteristics["markers"]["legend"]
         )
 
-    def make_contingencytable(
-        self,
-        relevant_axis,
-        networkspeci,
-        data_labels,
-        plot_characteristics,
-        plot_options,
-    ):
-        """
-        Renders a contingency table or a gerrity score table per station
-
-        Parameters
-        ----------
-        relevant_axis : object
-            Axis to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
-        data_labels : list
-            Data arrays to plot.
-        plot_characteristics : dict
-            Plot characteristics.
-        plot_options : list
-            Options to configure plot.
-        """
-
-        # get limits
-        speci = networkspeci.split("|")[1]
-        if speci in list(contingency_settings.keys()):
-            limits = contingency_settings[speci]["limits"]
-            limits_units = contingency_settings[speci]["units"]
-
-        # get input and output units
-        standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
-        initial_units = limits_units
-        final_units = self.read_instance.measurement_units[speci]
-
-        # convert units using conversion factor
-        conversion_factor = get_conversion_factor(
-            initial_units, final_units, standard_parameter_speci
-        )
-        if isinstance(conversion_factor, str):
-            self.read_instance.logger.error(conversion_factor)
-            sys.exit(1)
-        limits = [limit * conversion_factor for limit in limits]
-
-        # define categories
-        index_levels = plot_characteristics["index_levels"]
-        levels = plot_characteristics["levels"]
-        edges = plot_characteristics["edges"]
-        gerrity_row_limit = plot_characteristics["gerrity_row_limit"]
-
-        # get valid data labels for networkspeci
-        valid_data_labels = self.canvas_instance.selected_station_data_labels[
-            networkspeci
-        ]
-
-        # cut data_labels for those in valid data labels
-        cut_data_labels = [
-            data_label for data_label in data_labels if data_label in valid_data_labels
-        ]
-
-        # check if there is data
-        if (
-            "per_station"
-            not in self.canvas_instance.selected_station_data[networkspeci]
-        ):
-            msg = "Contingency table cannot be calculated without data."
-            show_message(self.read_instance, msg)
-            return
-
-        # get observations data (flattened)
-        observations_data = self.canvas_instance.selected_station_data[networkspeci][
-            "per_station"
-        ][0, :, :]
-        n_stations = observations_data.shape[0]
-
-        # if gerrity score is in plot options or we select more than one station, then make gerrity plot
-        make_gerrity = True if "gerrity" in plot_options or n_stations > 1 else False
-        if "gerrity" not in plot_options and n_stations > 1:
-            msg = "Contingency table will be replaced by Gerrity score table because there is data for more than one station."
-            show_message(self.read_instance, msg)
-
-        # iterate through data labels
-        results = []
-        for data_label in cut_data_labels:
-            # continue for observations data label
-            if data_label == self.read_instance.observations_data_label:
-                continue
-
-            # get model data (flattened)# If gerrity score is in plot options or we are in dashboard and we select more than one station
-            model_data = self.canvas_instance.selected_station_data[networkspeci][
-                "per_station"
-            ][valid_data_labels.index(data_label), :, :]
-
-            for station_ind in np.arange(n_stations):
-                st_observations_data = observations_data[station_ind, :]
-                st_model_data = model_data[station_ind, :]
-
-                # calculate rolling average for PM10 and PM2.5
-                if speci in ["pm2p5", "pm10"]:
-                    st_observations_data = (
-                        pd.Series(st_observations_data)
-                        .rolling(window=24, min_periods=18)
-                        .mean()
-                        .to_numpy()
-                    )
-                    st_model_data = (
-                        pd.Series(st_model_data)
-                        .rolling(window=24, min_periods=18)
-                        .mean()
-                        .to_numpy()
-                    )
-
-                # calculate contingency table
-                contingency_table = ModBias.calculate_contingency_table(
-                    st_observations_data,
-                    st_model_data,
-                    limits,
-                    index_levels,
-                    self.read_instance.time_index,
-                    edges,
-                )
-
-                # calculate gerrity score per station
-                if make_gerrity:
-                    gerrity_score = round(
-                        ModBias.calculate_gerrity_score(contingency_table), 2
-                    )
-                    current_lon = round(
-                        self.canvas_instance.selected_station_metadata[networkspeci][
-                            "longitude"
-                        ][station_ind][0],
-                        2,
-                    )
-                    current_lat = round(
-                        self.canvas_instance.selected_station_metadata[networkspeci][
-                            "latitude"
-                        ][station_ind][0],
-                        2,
-                    )
-                    current_station_reference = (
-                        self.canvas_instance.selected_station_metadata[networkspeci][
-                            "station_reference"
-                        ][station_ind][0]
-                    )
-
-                    # do not make table / append data if station reference is nan
-                    if pd.isna(current_station_reference):
-                        continue
-                    current_station_name = (
-                        self.canvas_instance.selected_station_metadata[networkspeci][
-                            "station_name"
-                        ][station_ind][0]
-                    )
-
-                    results.append(
-                        {
-                            "Station reference": current_station_reference,
-                            "Station name": current_station_name,
-                            "Latitude": current_lat,
-                            "Longitude": current_lon,
-                            "Gerrity Score": gerrity_score,
-                        }
-                    )
-
-                    # hide last rows if there is a limit
-                    if gerrity_row_limit is not None:
-                        if (
-                            station_ind > gerrity_row_limit - 1
-                            and n_stations != gerrity_row_limit
-                        ):
-                            results.append(
-                                {
-                                    "Station reference": "...",
-                                    "Station name": "...",
-                                    "Latitude": "...",
-                                    "Longitude": "...",
-                                    "Gerrity Score": "...",
-                                }
-                            )
-                            break
-
-                # show contingency table (only available per station)
-                else:
-                    results_df = pd.DataFrame(
-                        contingency_table.table.values, index=levels, columns=levels
-                    )
-
-            # make table
-            if make_gerrity:
-                results_df = pd.DataFrame(results)
-
-            if not results_df.empty:
-                table = relevant_axis.table(
-                    cellText=results_df.values,
-                    colLabels=results_df.columns,
-                    rowLabels=None if make_gerrity else results_df.index,
-                    **plot_characteristics["plot"],
-                )
-
-                if not make_gerrity:
-                    # Show data label on a row above value columns
-                    for col in range(len(results_df.columns)):
-                        # Center horizontally
-                        if col == 3:
-                            text = data_label
-                        else:
-                            text = ""
-                        table.add_cell(
-                            row=-1,
-                            col=col,
-                            width=1,
-                            height=table[0, 0].get_height(),
-                            text=text,
-                            loc="center",
-                        )
-                    cells_to_merge = [
-                        (-1, col) for col in range(len(results_df.columns))
-                    ]
-                    self.table.merge_cells(table, cells_to_merge, visibility=True)
-
-                    # Show observations label above index column
-                    table.add_cell(
-                        row=0,
-                        col=-1,
-                        width=table[0, 0].get_width(),
-                        height=table[0, 0].get_height(),
-                        text=self.read_instance.observations_data_label,
-                        loc="center",
-                    )
-
-                # adjust cell height
-                if "cell_height" in plot_characteristics:
-                    table.scale(1, plot_characteristics["cell_height"])
-
-                # adjust fontsize
-                if "fontsize" in plot_characteristics:
-                    table.auto_set_font_size(False)
-                    table.set_fontsize(plot_characteristics["fontsize"])
-                    table.auto_set_column_width(
-                        np.arange(-1, len(results_df.columns) + 1)
-                    )
-
-                # track plot elements
-                if self.read_instance.mode not in ["report"]:
-                    self.track_plot_elements(
-                        data_label, "contingencytable", "plot", [table], bias=False
-                    )
-
     def track_plot_elements(
         self, data_label, base_plot_type, element_type, plot_object, bias=False
     ):
@@ -4239,6 +3986,6 @@ class Plotting:
                     self.read_instance.station_latitudes[networkspeci][active_map_valid_station_inds],
                     map_extent=map_extent,
                 )
-                plot_characteristics["plot"]["stations"]["s"] = self.map.calculate_map_marker_size(
+                plot_characteristics["plot"]["stations"]["s"] = self.map.calculate_station_marker_size(
                     coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi
                 )

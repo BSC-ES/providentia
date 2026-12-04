@@ -27,7 +27,7 @@ class DistributionPlot:
 
         self.plotting = plotting
 
-    def get_distribution_data(
+    def get_data(
         self,
         networkspeci,
         data_labels,
@@ -119,7 +119,7 @@ class DistributionPlot:
             if station_statistic_action == "skip":
                 return None
             if station_statistic_action == "statistic":
-                return self._get_distribution_station_statistic_data(
+                return self._get_station_statistic_data(
                     networkspeci,
                     cut_data_labels,
                     plot_characteristics,
@@ -540,7 +540,7 @@ class DistributionPlot:
         else:
             return np.squeeze(grid)
 
-    def _get_distribution_station_statistic_data(
+    def _get_station_statistic_data(
         self,
         networkspeci,
         cut_data_labels,
@@ -551,7 +551,7 @@ class DistributionPlot:
         data_range_max=None,
     ):
         """
-        "Station statistic" mode for get_distribution_data() - gets the KDE of
+        "Station statistic" mode for get_data() - gets the KDE of
         a statistic's own per-station value across the current selection,
         one curve per data label, in place of the KDE of the raw values
         (see _station_statistic_label_data()).
@@ -578,7 +578,7 @@ class DistributionPlot:
         Returns
         -------
         tuple or None
-            (x_grid, PDFs per data label, bias), as get_distribution_data(),
+            (x_grid, PDFs per data label, bias), as get_data(),
             or None if the distribution cannot be calculated.
         """
 
@@ -630,7 +630,7 @@ class DistributionPlot:
         data_range_max += pad
 
         # no natural reporting resolution to size the grid against for a
-        # statistic's own values (unlike the raw data - see get_distribution_data()),
+        # statistic's own values (unlike the raw data - see get_data()),
         # so the minimum sample count is used as it stands
         n_samples = plot_characteristics["pdf_min_samples"]
         n_samples = 2 ** np.ceil(np.log2(n_samples))
