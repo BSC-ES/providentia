@@ -4,7 +4,6 @@ from matplotlib.offsetbox import AnchoredOffsetbox
 import matplotlib.pyplot as plt
 import mpl_toolkits.axisartist.floating_axes as fa
 
-from ...plot_aux import get_taylor_diagram_ghelper
 from ...plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
@@ -112,7 +111,7 @@ class PlottingMatplotlib(Plotting):
             ax = fig.add_subplot(main_gs[0], projection=self.canvas_instance.plotcrs)
         elif base_plot_type == "taylor":
             reference_stddev = 7.5
-            ghelper = get_taylor_diagram_ghelper(
+            ghelper = self.taylor.get_grid_helper(
                 reference_stddev, plot_characteristics[plot_type]
             )
             ax = fig.add_subplot(

@@ -37,7 +37,7 @@ from .dashboard.fields_menus import (
 )
 from .filter import DataFilter
 from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
-from .plotting.plot_aux import get_taylor_diagram_ghelper, histogram_bin_target
+from .plotting.plot_aux import histogram_bin_target
 from .plotting.plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
@@ -1010,7 +1010,7 @@ class Report:
                     }
                 elif base_plot_type == "taylor":
                     reference_stddev = 7.5
-                    ghelper = get_taylor_diagram_ghelper(
+                    ghelper = self.plotting.taylor.get_grid_helper(
                         reference_stddev, plot_characteristics
                     )
                     plot_characteristics["figure"]["subplot_kw"] = {

@@ -1,10 +1,10 @@
 """ Taylor diagram drawn with matplotlib """
 from matplotlib.projections import PolarAxes
 import mpl_toolkits.axisartist.floating_axes as fa
+import mpl_toolkits.axisartist.grid_finder as gf
 import numpy as np
 
 from ....plots.taylor import TaylorPlot
-from ....plot_aux import get_taylor_diagram_ghelper_info
 from .....dashboard.components.legend import Legend
 
 
@@ -177,7 +177,7 @@ class TaylorMatplotlib(TaylorPlot):
         """
 
         # update axis extremes and labels
-        tmin, tmax, smin, smax, gl1, tf1 = get_taylor_diagram_ghelper_info(
+        tmin, tmax, smin, smax, gl1, tf1 = self.get_grid_helper_info(
             stddev_max, self.plot_characteristics, extend
         )
         self.ax.get_grid_helper().update_grid_finder(
@@ -313,3 +313,95 @@ class TaylorMatplotlib(TaylorPlot):
         self.plotting.taylor_polar_relevant_axis.plot(
             ref_x, ref_y, **self.plot_characteristics["contours"]["style"]["obs"]
         )
+
+    def get_grid_helper(self, reference_stddev, plot_characteristics, extend=False):
+        """
+        Create a Taylor diagram grid helper.
+
+        Parameters
+        ----------
+        reference_stddev : float
+            Reference standard deviation used to set the axis limits.
+        plot_characteristics : dict
+            Dictionary containing plot characteristics.
+        extend : bool, optional
+            If True, the diagram includes negative correlations,
+            otherwise, only positive correlations are shown (default is False).
+
+        Returns
+        -------
+        ghelper : mpl_toolkits.axisartist.grid_finder.GridHelperCurveLinear
+            Grid helper object for the Taylor diagram.
+        """
+
+        # get axis extremes
+        tmin, tmax, smin, smax, gl1, tf1 = self.get_grid_helper_info(
+            reference_stddev, plot_characteristics, extend
+        )
+
+        # get grid helper
+        ghelper = fa.GridHelperCurveLinear(
+            PolarAxes.PolarTransform(apply_theta_transforms=False),
+            extremes=(tmin, tmax, smin, smax),
+            grid_locator1=gl1,
+            tick_formatter1=tf1,
+        )
+
+        return ghelper
+
+    def get_grid_helper_info(self, reference_stddev, plot_characteristics, extend=False):
+        """
+        Compute Taylor diagram axis extremes and labels.
+
+        Parameters
+        ----------
+        reference_stddev : float
+            Reference standard deviation used to set the limits.
+        plot_characteristics : dict
+            Dictionary containing plot characteristics.
+        extend : bool, optional
+            If True, the diagram shows negative correlations; otherwise, only positive correlations are shown (default is False).
+
+        Returns
+        -------
+        tmin : float
+            Minimum angle (radians) for the polar plot.
+        tmax : float
+            Maximum angle (radians) for the polar plot.
+        smin : float
+            Minimum standard deviation for the plot axis.
+        smax : float
+            Maximum standard deviation for the plot axis.
+        gl1 : matplotlib.ticker.FixedLocator
+            Locator for correlation labels.
+        tf1 : matplotlib.ticker.DictFormatter
+            Formatter for correlation labels.
+        """
+
+        tmin = 0
+
+        # diagram extended to negative correlations
+        if extend:
+            tmax = np.pi
+        # diagram limited to positive correlations
+        else:
+            tmax = np.pi / 2
+
+        # get standard deviation axis extent
+        srange = plot_characteristics["srange"]
+        smin = srange[0] * reference_stddev
+        smax = srange[1] * reference_stddev
+
+        # correlation labels
+        if extend:
+            rlocs = np.array(plot_characteristics["rlocs"]["all"])
+            rlocs = np.concatenate((-rlocs[:0:-1], rlocs))
+        else:
+            rlocs = np.array(plot_characteristics["rlocs"]["positive"])
+
+        # convert correlation values into polar angles
+        tlocs = np.arccos(rlocs)
+        gl1 = gf.FixedLocator(tlocs)
+        tf1 = gf.DictFormatter(dict(zip(tlocs, map(str, rlocs))))
+
+        return tmin, tmax, smin, smax, gl1, tf1

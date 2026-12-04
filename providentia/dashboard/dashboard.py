@@ -47,7 +47,6 @@ from .fields_menus import (
     update_period_fields,
     update_metadata_fields,
 )
-from ..plotting.plot_aux import get_taylor_diagram_ghelper
 from ..plotting.plot_formatting import format_axis
 from .components.pop_up_window import PopUpWindow
 from ..read import DataReader
@@ -2497,7 +2496,7 @@ class Dashboard(QtWidgets.QWidget):
         if changed_plot_type == "taylor":
             reference_stddev = 7.5
             plot_characteristics = canvas_instance.plot_characteristics["taylor"]
-            ghelper = get_taylor_diagram_ghelper(reference_stddev, plot_characteristics)
+            ghelper = canvas_instance.plotting.taylor.get_grid_helper(reference_stddev, plot_characteristics)
         elif changed_plot_type == "fairmode-statsummary":
             # get number of rows and columns
             ncols = 4

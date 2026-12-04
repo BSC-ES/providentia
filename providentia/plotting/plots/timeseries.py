@@ -1,6 +1,10 @@
 """ Data of the timeseries plot, shared by both engines """
-from ...statistics import get_z_statistic_type
-from ..plot_aux import create_statistical_timeseries
+import sys
+
+import numpy as np
+import pandas as pd
+
+from ...statistics import calculate_statistic, get_z_statistic_sign, get_z_statistic_type
 
 
 class TimeseriesPlot:
@@ -97,9 +101,7 @@ class TimeseriesPlot:
 
         # chunk timeseries
         if (chunk_stat is not None) and (chunk_resolution is not None):
-            timeseries_data = create_statistical_timeseries(
-                self.plotting.read_instance,
-                self.plotting.canvas_instance,
+            timeseries_data = self.get_chunked_data(
                 chunk_stat,
                 chunk_resolution,
                 networkspeci,
@@ -149,3 +151,100 @@ class TimeseriesPlot:
             timeseries[data_label] = ts
 
         return timeseries, bias_line_y, bias
+
+    def get_chunked_data(
+        self,
+        chunk_stat,
+        chunk_resolution,
+        networkspeci,
+        cut_data_labels,
+        bias,
+    ):
+        """
+        Create statistical timeseries data by chunk resolution.
+
+        Parameters
+        ----------
+        chunk_stat : str
+            Statistic to calculate for each chunk.
+        chunk_resolution : str
+            Temporal resolution of the chunks.
+        networkspeci : str
+            Current network-species combination.
+        cut_data_labels : list
+            List of valid data labels to include in the calculation.
+        bias : bool
+            Indicates if bias statistics should be calculated.
+
+        Returns
+        -------
+        timeseries_data : pandas.DataFrame
+            DataFrame containing the calculated statistics for each chunk and data label.
+        """
+
+        z_statistic_sign = get_z_statistic_sign(chunk_stat)
+
+        # if have forecast data in memory, set the forecast type
+        forecast_type = None
+        if self.plotting.read_instance.daily_forecast:
+            forecast_type = "daily"
+        elif self.plotting.read_instance.combined_forecast:
+            forecast_type = "combined"
+
+        if (z_statistic_sign == "bias") or (bias):
+            if self.plotting.read_instance.observations_data_label in cut_data_labels:
+                cut_data_labels.remove(self.plotting.read_instance.observations_data_label)
+            stats_calc = calculate_statistic(
+                self.plotting.read_instance,
+                self.plotting.canvas_instance,
+                networkspeci,
+                chunk_stat,
+                [self.plotting.read_instance.observations_data_label] * len(cut_data_labels),
+                cut_data_labels,
+                chunk_resolution=chunk_resolution,
+                statistic_aggregation=self.plotting.read_instance.timeseries_statistic_aggregation,
+                forecast_type=forecast_type,
+            )
+        else:
+            stats_calc = calculate_statistic(
+                self.plotting.read_instance,
+                self.plotting.canvas_instance,
+                networkspeci,
+                chunk_stat,
+                cut_data_labels,
+                [],
+                chunk_resolution=chunk_resolution,
+                statistic_aggregation=self.plotting.read_instance.timeseries_statistic_aggregation,
+                forecast_type=forecast_type,
+            )
+
+        if (chunk_resolution == self.plotting.read_instance.active_resolution) & (
+            forecast_type == "combined"
+        ):
+            chunk_dates = self.plotting.read_instance.time_index_ts
+        elif (chunk_resolution == self.plotting.read_instance.active_resolution) & (
+            forecast_type != "daily"
+        ):
+            chunk_dates = self.plotting.read_instance.time_index
+        else:
+            chunk_dates = self.plotting.canvas_instance.grouped_ts_index
+
+        timeseries_data = pd.DataFrame(
+            index=chunk_dates, columns=cut_data_labels, dtype=np.float32
+        )
+
+        # if shape of stats_calc is not correct return error
+        if (stats_calc.shape[0] != len(chunk_dates)) or (
+            stats_calc.shape[1] != len(cut_data_labels)
+        ):
+            error = "Error: The shape of the calculated statistical timseseries does not match the expected shape."
+            self.plotting.read_instance.logger.error(error)
+            sys.exit(1)
+
+        for chunk_date_idx, chunk_date in enumerate(chunk_dates):
+            for label_idx, data_label in enumerate(cut_data_labels):
+                timeseries_data.loc[chunk_date, data_label] = np.float32(
+                    stats_calc[chunk_date_idx, label_idx]
+                )
+
+        return timeseries_data

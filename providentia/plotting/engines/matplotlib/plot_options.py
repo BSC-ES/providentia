@@ -8,7 +8,6 @@ import numpy as np
 from ....statistics import calculate_statistic, get_z_statistic_info, exceedance_lim
 from ....warnings_prv import show_message
 from ....dashboard.components.legend import Legend
-from ...plot_aux import create_statistical_timeseries
 
 
 def format_plot_options(
@@ -457,9 +456,7 @@ def smooth(
 
     # chunk timeseries
     if (chunk_stat is not None) and (chunk_resolution is not None):
-        timeseries_data = create_statistical_timeseries(
-            read_instance,
-            canvas_instance,
+        timeseries_data = canvas_instance.plotting.timeseries.get_chunked_data(
             chunk_stat,
             chunk_resolution,
             networkspeci,
