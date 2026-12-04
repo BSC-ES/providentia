@@ -39,13 +39,11 @@ from .components.legend import Legend
 from .components.map_zoom import MapZoom
 from .fields_menus import update_metadata_fields
 from ..filter import DataFilter
-from ..plotting_matplotlib import PlottingMatplotlib
-from ..plot_aux import (
+from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
+from ..plotting.plot_aux import (
     download_plot_data_to_csv,
-    get_map_extent,
 )
-from ..plot_aux_matplotlib import get_map_marker_opacities, get_map_marker_sizes
-from ..plot_formatting import (
+from ..plotting.engines.matplotlib.plot_formatting import (
     format_axis,
     fit_xticklabels,
     harmonise_xy_lims_paradigm,
@@ -55,7 +53,7 @@ from ..plot_formatting import (
     remove_map_features,
     draw_map_gridlines,
 )
-from ..plot_options import (
+from ..plotting.plot_options import (
     _sync_station_statistic_incompatible_options,
     update_plot_option,
     update_plot_options,
@@ -174,6 +172,10 @@ class Canvas(FigureCanvas):
             self.read_instance.plot_characteristics_templates
         )
         self.plot_characteristics = {}
+
+        # species each plot that needs a model shows, so that picking a species without model
+        # data in its menu can put the shown one back
+        self.plot_networkspeci_shown = {}
 
         # add general plot characteristics to self (if not passed via command line)
         for k, val in self.plot_characteristics_templates["general"].items():
@@ -309,7 +311,7 @@ class Canvas(FigureCanvas):
                 "fairmode-target",
                 "fairmode-statsummary",
             ]:
-                combo_plot_type = combo_plot_type.replace("-", "_")
+                combo_plot_type = correct_plot_type_name(combo_plot_type)
             combo = getattr(self, "{}_options".format(combo_plot_type), None)
             if combo is None:
                 continue
@@ -1520,7 +1522,7 @@ class Canvas(FigureCanvas):
         # mid-handler and the button's clicked signal never fired
         self.figure.canvas.repaint()
 
-    def update_associated_active_dashboard_plot(self, plot_type):
+    def update_associated_active_dashboard_plot(self, plot_type, switch_networkspeci=False):
         """
         Function that updates a plot associated with selected stations on map
 
@@ -1528,6 +1530,11 @@ class Canvas(FigureCanvas):
         ----------
         plot_type : str
             Plot type
+        switch_networkspeci : bool, optional
+            If True, a plot that needs a model and has no model data for the species of its menu
+            switches its menu to the first species with model data. True when the plot is placed
+            or the stations change, False when the user picks a species in the plot's menu, so
+            that choice is kept. Defaults to False.
         """
 
         if hasattr(self, "relative_selected_station_inds"):
@@ -1574,16 +1581,67 @@ class Canvas(FigureCanvas):
                         )
                         return
 
-                speci = self.read_instance.networkspeci.split("|")[1]
-                if plot_type == "contingencytable":
-                    # if we have more than one model, skip contingency table
-                    if len(data_labels) > 2:
-                        msg = f"It is not possible to make {plot_type} plots with more than 1 model."
-                        show_message(self.read_instance, msg)
-                        self.read_instance.handle_layout_update(
-                            "None", sender=plot_type_position
+                    # models can be loaded but have no data for the species of this plot (e.g. no
+                    # files for this species), then the plot would only have observations and draw nothing
+                    plot_networkspeci = self.get_plot_networkspeci(plot_type)
+                    model_data_labels = [
+                        data_label
+                        for data_label in data_labels
+                        if data_label != self.read_instance.observations_data_label
+                    ]
+                    networkspecies_with_model_data = [
+                        networkspeci
+                        for networkspeci in sorted(self.read_instance.networkspecies)
+                        if any(
+                            data_label in self.selected_station_data_labels[networkspeci]
+                            for data_label in model_data_labels
                         )
-                        return
+                    ]
+                    if (
+                        self.selected_station_data_labels[plot_networkspeci]
+                        and plot_networkspeci not in networkspecies_with_model_data
+                    ):
+                        # show the first species with model data (in the order of the menu), unless
+                        # the user picked this species in the plot's menu, then keep that choice
+                        combobox = getattr(
+                            self, f"{correct_plot_type_name(plot_type)}_networkspecies"
+                        )
+                        # placed or stations changed: show the first species with model data
+                        if switch_networkspeci and networkspecies_with_model_data:
+                            combobox.blockSignals(True)
+                            combobox.setCurrentText(networkspecies_with_model_data[0])
+                            combobox.blockSignals(False)
+                            msg = f"There is no model data for {plot_networkspeci} in the selected stations, {plot_type} shows {networkspecies_with_model_data[0]}."
+                            show_message(self.read_instance, msg)
+                        # picked in the plot's menu: keep the plot as it is, and put back in the
+                        # menu the species it shows
+                        elif networkspecies_with_model_data:
+                            shown_networkspeci = self.plot_networkspeci_shown.get(
+                                plot_type, networkspecies_with_model_data[0]
+                            )
+                            combobox.blockSignals(True)
+                            combobox.setCurrentText(shown_networkspeci)
+                            combobox.blockSignals(False)
+                            msg = f"There is no model data for {plot_networkspeci} in the selected stations, {plot_type} keeps showing {shown_networkspeci}."
+                            show_message(self.read_instance, msg)
+                            return
+                        # no species has model data
+                        else:
+                            msg = f"It is not possible to make {plot_type} plots as no species has model data in the selected stations."
+                            show_message(self.read_instance, msg)
+                            self.read_instance.handle_layout_update(
+                                "None", sender=plot_type_position
+                            )
+                            return
+
+                    # remember the species shown, for when a species without model data is picked
+                    self.plot_networkspeci_shown[plot_type] = self.get_plot_networkspeci(plot_type)
+
+                # species of this plot, from its own menu; multispecies plots get a list, and the
+                # checks below that use speci are only for single-species plots
+                plot_networkspeci = self.get_plot_networkspeci(plot_type)
+                speci = plot_networkspeci.split("|")[1] if isinstance(plot_networkspeci, str) else None
+                if plot_type == "contingencytable":
                     # if do not have correct species or resolution, cannot make contingency table
                     if speci not in [
                         "sconco3",
@@ -1662,11 +1720,9 @@ class Canvas(FigureCanvas):
                 plot_options = copy.deepcopy(self.current_plot_options[plot_type])
 
                 # get plotting function for specific plot
-                if plot_type in ['table', 'statsummary']:
-                    func = getattr(self.plotting, "make_table")
-                elif plot_type in ["fairmode-target", "fairmode-statsummary"]:
+                if plot_type in ["fairmode-target", "fairmode-statsummary"]:
                     func = getattr(
-                        self.plotting, "make_{}".format(plot_type.replace("-", "_"))
+                        self.plotting, "make_{}".format(correct_plot_type_name(plot_type))
                     )
                 else:
                     func = getattr(
@@ -1819,13 +1875,11 @@ class Canvas(FigureCanvas):
                 # make statsummary plot
                 elif plot_type in ['statsummary', 'table']:
                     if plot_type == 'statsummary':
-                        statsummary = True
                         if "bias" in plot_options:
                             relevant_zstats = self.active_statsummary_stats["modbias"]
                         else:
                             relevant_zstats = self.active_statsummary_stats["basic"]
                     else:
-                        statsummary = False
                         # TODO: Get bias stat if bias in plot options
                         relevant_zstats = [self.table_stat.currentText()]
                     func(
@@ -1835,7 +1889,6 @@ class Canvas(FigureCanvas):
                         self.plot_characteristics[plot_type],
                         plot_options,
                         zstats=relevant_zstats,
-                        statsummary=statsummary,
                     )
                 # make taylor diagram
                 elif plot_type == "taylor":
@@ -1967,7 +2020,9 @@ class Canvas(FigureCanvas):
                 for plot_type in active_plots:
                     # update plot
                     if plot_type != "None":
-                        self.update_associated_active_dashboard_plot(plot_type)
+                        self.update_associated_active_dashboard_plot(
+                            plot_type, switch_networkspeci=True
+                        )
 
                 # un-hide plotting axes
                 self.top_right_canvas_cover.hide()
@@ -3050,7 +3105,7 @@ class Canvas(FigureCanvas):
         against the rest.
 
         Size comes from get_map_marker_sizes() and opacity from
-        get_map_marker_opacities() (plot_aux_matplotlib.py). The size formula
+        get_map_marker_opacities() (engines/matplotlib/plots/map.py). The size formula
         is shared with report and library so the same map reads the same way
         in every mode. Opacity is dashboard only, and tracks the zoom ratio.
 
@@ -3082,12 +3137,11 @@ class Canvas(FigureCanvas):
 
         # size from the density of the stations currently in view, and opacity
         # from how far the map is zoomed in, both shared with any matplotlib map
-        # (plot_aux_matplotlib.py)
+        # (engines/matplotlib/plots/map.py)
         ax = self.plot_axes["map"]
         networkspeci = self.read_instance.networkspeci
         station_inds = getattr(self, "active_map_valid_station_inds", [])
-        unsel_size, sel_size = get_map_marker_sizes(
-            ax,
+        unsel_size, sel_size = self.plotting.map.get_map_marker_sizes(
             self.datacrs,
             self.read_instance.station_longitudes[networkspeci][station_inds],
             self.read_instance.station_latitudes[networkspeci][station_inds],
@@ -3096,7 +3150,7 @@ class Canvas(FigureCanvas):
             self, "absolute_selected_station_inds", np.array([], dtype=np.int32)
         )
         any_selected = len(selected) > 0
-        unsel_opacity, sel_opacity = get_map_marker_opacities(ax, any_selected)
+        unsel_opacity, sel_opacity = self.plotting.map.get_map_marker_opacities(any_selected)
 
         # keep the underlying config in sync too - read by anything resolving
         # marker style from it directly, and by the manual sliders if
@@ -3200,7 +3254,7 @@ class Canvas(FigureCanvas):
             "map",
             self.plot_characteristics["map"],
         )
-        self.read_instance.map_extent = get_map_extent(self)
+        self.read_instance.map_extent = self.plotting.map.get_map_extent()
 
         # redraw station data, colourbar, and any toggled options (domain
         # edges/annotations) onto the new axes
@@ -4092,7 +4146,7 @@ class Canvas(FigureCanvas):
             # redo FAIRMODE's own stats/unit-conversion pass for nothing, as
             # the legend alone does not depend on any of that
             if not self.read_instance.block_MPL_canvas_updates:
-                self.plotting.refresh_fairmode_target_legend(
+                self.plotting.fairmode_target.refresh_legend(
                     self.plot_axes["fairmode-target"],
                     self.plot_characteristics["fairmode-target"],
                 )
@@ -4339,7 +4393,7 @@ class Canvas(FigureCanvas):
             self.read_instance.busy_cursor.set("select_extent_stations")
 
             # get map extent (in data coords)
-            self.read_instance.map_extent = get_map_extent(self)
+            self.read_instance.map_extent = self.plotting.map.get_map_extent()
 
             # make copy of current full array relative selected stations indices, before selecting new ones
             self.previous_relative_selected_station_inds = copy.deepcopy(
@@ -4487,7 +4541,7 @@ class Canvas(FigureCanvas):
         # if have no valid selected indices, add a small tolerance (variable by visible map extent) to try get a match
         if len(absolute_selected_station_inds) == 0:
             # take first selected point coordinates and get matches of stations within tolerance
-            self.read_instance.map_extent = get_map_extent(self)
+            self.read_instance.map_extent = self.plotting.map.get_map_extent()
             tolerance = (
                 np.average(
                     [
@@ -5096,7 +5150,7 @@ class Canvas(FigureCanvas):
         )
 
         # automatic bin count, on by default - worked out from the data every
-        # time the histogram is drawn (see get_histogram_bin_edges()). The
+        # time the histogram is drawn (see HistogramPlot.get_bin_edges()). The
         # slider stays showing the count in use while automatic is on, just
         # disabled, so taking manual control starts from what is on screen
         self.histogram_auto_bins = self.histogram_menu.checkboxes["auto_bins"]
@@ -5146,7 +5200,7 @@ class Canvas(FigureCanvas):
         # BOXPLOT PLOT SETTINGS MENU #
         # whether the category labels fit along the x-axis (horizontal, or
         # rotated) is worked out fresh every time the boxplot is drawn (see
-        # Plotting.make_boxplot() / fit_xticklabels()); this
+        # BoxplotMatplotlib.make_boxplot() / fit_xticklabels()); this
         # checkbox just reports what was decided, and lets that decision be
         # overridden for what is currently on screen without redoing the
         # whole plot (see handle_xlabels_update())

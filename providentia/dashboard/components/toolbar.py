@@ -17,8 +17,7 @@ from ...configuration import load_conf
 from .input_dialog import InputDialog
 from .lasso_selector import LassoSelector
 from ..fields_menus import init_flags, init_qa, multispecies_conf
-from ...plot_aux import get_map_extent
-from ...plot_formatting import harmonise_xy_lims_paradigm
+from ...plotting.engines.matplotlib.plot_formatting import harmonise_xy_lims_paradigm
 from ...read_aux import generate_file_trees
 from ...warnings_prv import show_message
 from ...writing import export_configuration, export_data_npz, export_netcdf
@@ -351,7 +350,7 @@ class NavigationToolbar(NavigationToolbar2QT):
         self.canvas.draw_idle()
 
         # update map extent
-        self.read_instance.map_extent = get_map_extent(self.canvas_instance)
+        self.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
 
     def home(self):
         """
@@ -376,7 +375,7 @@ class NavigationToolbar(NavigationToolbar2QT):
         self.check_for_axis_limit_changes(previous_state, current_state)
 
         # update map extent
-        self.read_instance.map_extent = get_map_extent(self.canvas_instance)
+        self.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
 
     def back(self):
         """
@@ -401,7 +400,7 @@ class NavigationToolbar(NavigationToolbar2QT):
         self.check_for_axis_limit_changes(previous_state, current_state)
 
         # update map extent
-        self.read_instance.map_extent = get_map_extent(self.canvas_instance)
+        self.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
 
     def forward(self):
         """
@@ -426,7 +425,7 @@ class NavigationToolbar(NavigationToolbar2QT):
         self.check_for_axis_limit_changes(previous_state, current_state)
 
         # update map extent
-        self.read_instance.map_extent = get_map_extent(self.canvas_instance)
+        self.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
 
     def drag_pan(self, event):
         """
@@ -454,7 +453,7 @@ class NavigationToolbar(NavigationToolbar2QT):
             self.harmonise_changed_axis(event.inaxes, fallback_axes=pan_axes)
 
             # update map extent
-            self.read_instance.map_extent = get_map_extent(self.canvas_instance)
+            self.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
 
             # repaint synchronously, inside the busy-cursor scope - matplotlib
             # only schedules a deferred draw, so for any plot
@@ -490,7 +489,7 @@ class NavigationToolbar(NavigationToolbar2QT):
             self.harmonise_changed_axis(event.inaxes, fallback_axes=zoom_axes)
 
             # update map extent
-            self.read_instance.map_extent = get_map_extent(self.canvas_instance)
+            self.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
 
             # repaint synchronously, inside the busy-cursor scope - matplotlib
             # only schedules a deferred draw, so for any plot

@@ -19,10 +19,9 @@ from PIL import Image
 import yaml
 
 from providentia.auxiliar import CURRENT_PATH, join, get_map_colours
-from .plot_aux import get_land_polygon_resolution, set_map_extent
-from .read_aux import get_periodic_relevant_temporal_resolutions
-from .plot_options_matplotlib import get_data_lims, get_no_margin_lim
-from .warnings_prv import show_message
+from ....read_aux import get_periodic_relevant_temporal_resolutions
+from .plot_options import get_data_lims, get_no_margin_lim
+from ....warnings_prv import show_message
 
 Image.MAX_IMAGE_PIXELS = None
 
@@ -54,7 +53,7 @@ def enable_cjk_font_fallback():
     seaborn's sns.reset_orig() on every plot-parameters refresh, which
     restores *all* rcParams (mpl.rcParams.update(mpl.rcParamsOrig)) to
     their state from before this module ever ran, silently wiping this
-    fallback back out mid-session. So Plotting.make_metadata() also
+    fallback back out mid-session. So MetadataMatplotlib.make_metadata() also
     calls this again right before it draws text, to reinstate it every
     time regardless of what reset happened in between. It's cheap
     (a handful of dict lookups plus a handful of os.path.isfile() checks)
@@ -186,7 +185,6 @@ _EDGE_LABEL_FIT_PASSES = 5
 _EDGE_LABEL_FIT_TOLERANCE = 0.5
 
 # months to look through for a month start inside a view
-_MONTH_START_SEARCH_LIMIT = 24
 
 # tick kinds landing on dates a reader recognises, rather than on a stride
 # counted from wherever the data happens to start
@@ -307,39 +305,6 @@ def _format_single_observation_tick(dt):
     if (dt.second, dt.microsecond) == (0, 0):
         return dt.strftime("%Y-%m-%d %H:%M")
     return dt.strftime("%Y-%m-%d %H:%M:%S")
-
-
-def _month_start_within(left, right):
-    """
-    The first month start inside the view, if it holds one.
-
-    What a day stride counts from, so that the 1st of the month carries a
-    label rather than the grid running through it at whatever offset the
-    data's own first day happens to give.
-
-    Parameters
-    ----------
-    left : datetime.datetime
-        Start of the range
-    right : datetime.datetime
-        End of the range
-
-    Returns
-    -------
-    datetime.datetime or None
-        The first month start in the range, or None if it holds none
-    """
-
-    year, month = left.year, left.month
-    for _ in range(_MONTH_START_SEARCH_LIMIT):
-        current = datetime(year, month, 1)
-        if current > right:
-            return None
-        if current >= left:
-            return current
-        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-
-    return None
 
 
 def _aligned_timeseries_ticks(left, right, kind, multiple, anchor=None):
@@ -593,38 +558,6 @@ def _set_timeseries_tick_alignment(tick_labels):
             base_transform = label.get_transform()
             label._ptv_base_transform = base_transform
         label.set_transform(base_transform)
-
-
-def _edge_tick_text(dt, kind):
-    """
-    Get one edge's label text at the chosen tier - normally the same format as
-    any interior tick of that tier, so the edge reads like it belongs on the
-    same axis. "month", "year" and "hour" formats drop precision that is right
-    for an edge genuinely on that tier's boundary but would hide a real
-    difference otherwise, so each falls back one precision level finer for an
-    edge that is not on its own boundary.
-
-    Parameters
-    ----------
-    dt : datetime.datetime
-        Edge time
-    kind : str
-        Step kind of the chosen tier
-
-    Returns
-    -------
-    str
-        Label text
-    """
-    if kind == "year" and (dt.month, dt.day) != (1, 1):
-        return dt.strftime("%Y-%m-%d")
-    if kind == "month" and dt.day != 1:
-        return dt.strftime("%Y-%m-%d")
-    if kind == "hour" and (dt.minute, dt.second, dt.microsecond) != (0, 0, 0):
-        if dt.second or dt.microsecond:
-            return dt.strftime("%Y-%m-%d %H:%M:%S")
-        return dt.strftime("%Y-%m-%d %H:%M")
-    return _format_timeseries_tick(dt, kind)
 
 
 def _timeseries_labels_fit(ax, renderer, dates, texts, min_gap_pixels, xlim):
@@ -1998,7 +1931,7 @@ def draw_map_features(canvas_instance, ax):
     """
 
     map_template = canvas_instance.plot_characteristics_templates["map"]
-    resolution = get_land_polygon_resolution(map_template["map_resolution"])
+    resolution = canvas_instance.plotting.map.get_land_polygon_resolution(map_template["map_resolution"])
     artists = {"ocean": None, "land": None, "borders": None}
 
     # land/ocean colours come from the active preset unless set explicitly
@@ -2360,7 +2293,7 @@ def format_axis(
 
             # set map extent (if wanted)
             if map_extent:
-                set_map_extent(canvas_instance, ax_to_format, map_extent)
+                canvas_instance.plotting.map.set_map_extent(ax_to_format, map_extent)
 
         elif base_plot_type == "fairmode-target":
             # the fixed xticks/yticks list was applied once at plot creation

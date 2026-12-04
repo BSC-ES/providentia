@@ -1,0 +1,1440 @@
+""" Class for plotting """
+
+import copy
+from datetime import datetime
+import math
+import sys
+
+import cartopy
+import cartopy.crs as ccrs
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Polygon
+import matplotlib.pyplot as plt
+import numpy as np
+from PIL import Image
+import pyproj
+import yaml
+
+
+from providentia.auxiliar import (
+    CURRENT_PATH,
+    join,
+)
+from ..statistics import (
+    calculate_statistic,
+    get_selected_station_count,
+    get_station_inds,
+    get_z_statistic_info,
+)
+
+from ..read_aux import (
+    get_data_label_lead_day, get_model_id, is_on_map_grid
+)
+from ..dashboard.components.legend import Legend
+
+from ..warnings_prv import show_message
+
+# speed up transformations in cartopy
+pyproj.set_use_global_context()
+
+PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
+fairmode_settings = yaml.safe_load(
+    open(join(PROVIDENTIA_ROOT, "settings/fairmode.yaml"))
+)
+
+
+class Plotting:
+    """Class for plotting"""
+
+    def __init__(self, read_instance=None, canvas_instance=None):
+        """
+        Initialise the Plotting instance.
+
+        Parameters
+        ----------
+        read_instance : object, optional
+            The data management instance containing configuration and raw data.
+        canvas_instance : object, optional
+            The Matplotlib/Cartopy canvas where visualisations are rendered.
+        """
+
+        self.read_instance = read_instance
+        self.canvas_instance = canvas_instance
+
+        # set cartopy data directory
+        cartopy.config["pre_existing_data_dir"] = self.read_instance.cartopy_data_dir
+
+        # define projections for map plot and actual geographic coordinates
+        self.canvas_instance.datacrs = ccrs.PlateCarree()
+        proj_class = getattr(
+            ccrs,
+            self.canvas_instance.plot_characteristics_templates["map"]["projection"],
+        )
+        self.canvas_instance.plotcrs = proj_class()
+
+        # set miscellaneous vars
+        # ticks, names and axis label of each resolution of the periodic plots
+        periodic_axes = yaml.safe_load(
+            open(join(PROVIDENTIA_ROOT, "settings/internal/periodic_axes.yaml"))
+        )
+        self.canvas_instance.periodic_xticks = {
+            resolution: np.array(list(axis["xticks"]), dtype=np.int8)
+            for resolution, axis in periodic_axes.items()
+        }
+        self.canvas_instance.periodic_labels = {
+            resolution: axis["label"] for resolution, axis in periodic_axes.items()
+        }
+        self.canvas_instance.temporal_axis_mapping_dict = {
+            length: {
+                resolution: {tick: names[length] for tick, names in axis["xticks"].items()}
+                for resolution, axis in periodic_axes.items()
+            }
+            for length in ["short", "long"]
+        }
+
+    def available_plot_types(self):
+        """
+        Get the plot types that can be asked for, i.e. the plots of
+        available_matplotlib_plots in settings/available_inputs.yaml.
+
+        Returns
+        -------
+        list of str
+            Plot type names, in alphabetical order
+        """
+
+        return sorted(self.read_instance.available_matplotlib_plots)
+
+    def _exit_unavailable_plot_type(self, plot_type, base_plot_type):
+        """
+        Stop with a clear message for a plot type that does not exist, as the
+        dashboard does for one given in "dashboard_plots" - the name cannot be
+        drawn as anything, and a bare lookup failure says nothing about what
+        to correct.
+
+        Parameters
+        ----------
+        plot_type : str
+            Plot type as it was asked for, options and stat included.
+        base_plot_type : str
+            Plot type with its stat and options stripped, i.e. what was
+            looked for among the available plot types.
+        """
+
+        error = f"Error: Plot type {plot_type} is not an option. "
+        error += f"The available plots are: {self.available_plot_types()}."
+
+        # a preset is only expanded when it is the only plot asked for, so
+        # one named alongside others arrives here as a plot type of its own
+        presets = getattr(self.read_instance, "report_plots_presets", {})
+        if base_plot_type in presets:
+            error += (
+                f" {base_plot_type} is a preset in settings/report_plots.yaml, "
+                "which is only used as a preset when it is the only plot listed."
+            )
+
+        self.read_instance.logger.error(error)
+        sys.exit(1)
+
+    def set_plot_characteristics(
+        self, plot_types, zstat=False, data_labels=None, format={}
+    ):
+        """
+        Validates requested plot types against available data and configures their visual attributes.
+
+        Parameters
+        ----------
+        plot_types : list
+            Plot types to create.
+        zstat : str, optional
+            Statistic to be plotted.
+        data_labels : list, optional
+            Data arrays to plot.
+        format : dict, optional
+            Dictionary to overwrite default formatting.
+
+        Returns
+        -------
+        valid_plot_type : bool
+            Returns a boolean indicating plot validity when operating in library mode.
+        """
+
+        # if data_labels are not defined, take all in memory
+        if data_labels is None:
+            data_labels = copy.deepcopy(self.read_instance.data_labels)
+
+        # add all valid defined plots to plot_characteristics
+        for plot_type in plot_types:
+            # initialize condition
+            valid_plot_type = True
+
+            # do not create empty plots
+            if plot_type == "None":
+                continue
+
+            # get options defined to configure plot (e.g. bias, individual, annotate, etc.)
+            plot_options = plot_type.split("_")[1:]
+
+            # get zstat information from plot_type
+            (
+                zstat,
+                base_zstat,
+                z_statistic_type,
+                z_statistic_sign,
+                z_statistic_period,
+            ) = get_z_statistic_info(plot_type)
+
+            # a stat-less taylor plot defaults to "r", as the dashboard does
+            if (not zstat) and (plot_type.split("_")[0] == "taylor"):
+                (
+                    zstat,
+                    base_zstat,
+                    z_statistic_type,
+                    z_statistic_sign,
+                    z_statistic_period,
+                ) = get_z_statistic_info("taylor-r")
+
+            # a name that is not a plot type at all cannot be drawn as
+            # anything, so stop here rather than fail on the lookup below
+            if zstat and ("-" in plot_type):
+                base_plot_type = plot_type.split("-")[0]
+            else:
+                base_plot_type = plot_type.split("_")[0]
+            # sections that are not plots (legend, header, doi) also have their plot
+            # characteristics; which plots can be asked for is in available_plot_types()
+            if base_plot_type not in self.canvas_instance.plot_characteristics_templates:
+                self._exit_unavailable_plot_type(plot_type, base_plot_type)
+
+            # check if plot type is correct for report and library modes
+            if self.read_instance.mode in ["report", "library"]:
+                # remove plots where setting 'obs' and 'bias' options together
+                if ("obs" in plot_options) & ("bias" in plot_options):
+                    msg = f"{plot_type} cannot not be created as 'obs' and 'bias' options set together."
+                    show_message(self.read_instance, msg)
+                    valid_plot_type = False
+
+                # remove plots when calculating bias stat but temporal_colocation is not active
+                elif (z_statistic_type == "modbias") & (
+                    not self.read_instance.temporal_colocation
+                ):
+                    msg = f"To calculate the model bias stat {zstat}, temporal_colocation must be set to True, so {plot_type} plot cannot be created."
+                    show_message(self.read_instance, msg)
+                    valid_plot_type = False
+
+                # if no models are defined, remove all bias plots, or plots with bias statistics
+                elif ("bias" in plot_options) or (z_statistic_sign == "bias"):
+                    if len(data_labels) == 1:
+                        msg = (
+                            f"No models defined, so {plot_type} plot cannot be created."
+                        )
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                # break loop if the plot type is not valid and remove plot type from lists
+                if not valid_plot_type:
+                    if self.read_instance.mode == "report":
+                        if plot_type in self.read_instance.summary_plots_to_make:
+                            self.read_instance.summary_plots_to_make.remove(plot_type)
+                        if plot_type in self.read_instance.station_plots_to_make:
+                            self.read_instance.station_plots_to_make.remove(plot_type)
+                    elif self.read_instance.mode == "library":
+                        return valid_plot_type
+                    continue
+
+            # add new keys to make plots with stats (map, periodic, heatmap, table)
+            if zstat:
+                # get base plot type (without stat and options) - usually
+                # ahead of the "-stat" that implied zstat, but a stat-less
+                # taylor plot type defaulted above has no "-" of its own
+                if "-" in plot_type:
+                    base_plot_type = plot_type.split("-")[0]
+                else:
+                    base_plot_type = plot_type.split("_")[0]
+                # combine basic and modbias stats dicts together
+                stats_dict = {
+                    **self.read_instance.basic_stats,
+                    **self.read_instance.modbias_stats,
+                }
+
+                # check if plot type is correct for report and library modes
+                if self.read_instance.mode in ["report", "library"]:
+                    # check all defined plot options are allowed for current plot type
+                    invalid_plot_options = [
+                        plot_option
+                        for plot_option in plot_options
+                        if plot_option
+                        not in self.canvas_instance.plot_characteristics_templates[
+                            base_plot_type
+                        ]["plot_options"]
+                    ]
+                    if len(invalid_plot_options) > 0:
+                        msg = f"{plot_type} cannot be created as {invalid_plot_options} plot options are not valid."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # check desired statistic is defined in stats dict
+                    elif base_zstat not in stats_dict:
+                        msg = f"{plot_type} cannot be created as {base_zstat} not defined in Providentia's statistical library."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # remove plots where setting 'obs', but z_statistic_sign is 'bias'
+                    elif ("obs" in plot_options) & (z_statistic_sign == "bias"):
+                        msg = f"{plot_type} cannot be created as are plotting a bias statistic but 'obs' option is set."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # warning for taylor plot if have no models
+                    elif (base_plot_type in ["taylor"]) & (len(data_labels) == 1):
+                        msg = f"No models defined, so {plot_type} cannot be created."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # warning for timeseries bias plot if the temporal colocation is not active
+                    elif (
+                        ("timeseries" == base_plot_type)
+                        & ("bias" in plot_options)
+                        & (not self.read_instance.temporal_colocation)
+                    ):
+                        msg = f"{plot_type} cannot be created as temporal colocation is not active."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # warning for periodic plot when active resolution is annual
+                    elif ("periodic" == base_plot_type) & (
+                        self.read_instance.active_resolution == "annual"
+                    ):
+                        msg = f"{plot_type} cannot be created when active temporal resolution is annual"
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # break loop if the plot type is not valid and remove plot type from lists
+                    if not valid_plot_type:
+                        if self.read_instance.mode == "report":
+                            if plot_type in self.read_instance.summary_plots_to_make:
+                                self.read_instance.summary_plots_to_make.remove(
+                                    plot_type
+                                )
+                            if plot_type in self.read_instance.station_plots_to_make:
+                                self.read_instance.station_plots_to_make.remove(
+                                    plot_type
+                                )
+                        elif self.read_instance.mode == "library":
+                            return valid_plot_type
+                        continue
+
+                # add information for plot type
+                # first try get it from custom plot charcteristics, and then from base plot type template
+                if plot_type in self.canvas_instance.plot_characteristics_templates:
+                    self.canvas_instance.plot_characteristics[
+                        plot_type
+                    ] = copy.deepcopy(
+                        self.canvas_instance.plot_characteristics_templates[plot_type]
+                    )
+                else:
+                    self.canvas_instance.plot_characteristics[
+                        plot_type
+                    ] = copy.deepcopy(
+                        self.canvas_instance.plot_characteristics_templates[
+                            base_plot_type
+                        ]
+                    )
+
+                # overwrite default plot characteristics with custom formatting
+                for format_var in format:
+                    self.canvas_instance.plot_characteristics[plot_type][
+                        format_var
+                    ] = format[format_var]
+
+                # set page title
+                if "page_title" in self.canvas_instance.plot_characteristics[plot_type]:
+                    if (
+                        "t"
+                        in self.canvas_instance.plot_characteristics[plot_type][
+                            "page_title"
+                        ].keys()
+                    ):
+                        if "bias" in plot_options:
+                            self.canvas_instance.plot_characteristics[plot_type][
+                                "page_title"
+                            ]["t"] = "{} {} bias".format(
+                                self.canvas_instance.plot_characteristics[plot_type][
+                                    "page_title"
+                                ]["t"],
+                                stats_dict[base_zstat]["label"],
+                            )
+                        else:
+                            self.canvas_instance.plot_characteristics[plot_type][
+                                "page_title"
+                            ]["t"] = "{} {}".format(
+                                self.canvas_instance.plot_characteristics[plot_type][
+                                    "page_title"
+                                ]["t"],
+                                stats_dict[base_zstat]["label"],
+                            )
+            # add new keys for plots without stats
+            else:
+                # get base plot type (without options)
+                base_plot_type = plot_type.split("_")[0]
+
+                # check if plot type is correct for report and library modes
+                if self.read_instance.mode in ["report", "library"]:
+                    # check all defined plot options are allowed for current plot type
+                    invalid_plot_options = [
+                        plot_option
+                        for plot_option in plot_options
+                        if plot_option
+                        not in self.canvas_instance.plot_characteristics_templates[
+                            base_plot_type
+                        ]["plot_options"]
+                    ]
+                    if len(invalid_plot_options) > 0:
+                        msg = f"{plot_type} cannot be created as {invalid_plot_options} plot options are not valid."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # warning for scatter and fairmode plots if have no models
+                    elif (
+                        base_plot_type
+                        in ["scatter", "fairmode-target", "fairmode-statsummary"]
+                    ) & (len(data_labels) == 1):
+                        msg = f"No models defined, so {plot_type} cannot be created."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # warning for scatter and fairmode plots if the temporal colocation is not active
+                    elif (
+                        base_plot_type
+                        in ["scatter", "fairmode-target", "fairmode-statsummary"]
+                    ) & (not self.read_instance.temporal_colocation):
+                        msg = f"{plot_type} cannot be created as temporal colocation is not active."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # warning for timeseries bias plot if the temporal colocation is not active
+                    elif (
+                        ("timeseries" == base_plot_type)
+                        & ("bias" in plot_options)
+                        & (not self.read_instance.temporal_colocation)
+                    ):
+                        msg = f"{plot_type} cannot be created as temporal colocation is not active."
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # warning for periodic-violin plot when active resolution is annual
+                    elif ("periodic-violin" == base_plot_type) & (
+                        self.read_instance.active_resolution == "annual"
+                    ):
+                        msg = f"{plot_type} cannot be created when active temporal resolution is annual"
+                        show_message(self.read_instance, msg)
+                        valid_plot_type = False
+
+                    # break loop if the plot type is not valid and remove plot type from lists
+                    if not valid_plot_type:
+                        if self.read_instance.mode == "report":
+                            if plot_type in self.read_instance.summary_plots_to_make:
+                                self.read_instance.summary_plots_to_make.remove(
+                                    plot_type
+                                )
+                            if plot_type in self.read_instance.station_plots_to_make:
+                                self.read_instance.station_plots_to_make.remove(
+                                    plot_type
+                                )
+                        elif self.read_instance.mode == "library":
+                            return valid_plot_type
+                        continue
+
+                # add information for plot type for base plot type
+                if plot_type in self.canvas_instance.plot_characteristics_templates:
+                    self.canvas_instance.plot_characteristics[
+                        plot_type
+                    ] = copy.deepcopy(
+                        self.canvas_instance.plot_characteristics_templates[plot_type]
+                    )
+                else:
+                    self.canvas_instance.plot_characteristics[
+                        plot_type
+                    ] = copy.deepcopy(
+                        self.canvas_instance.plot_characteristics_templates[
+                            base_plot_type
+                        ]
+                    )
+
+                # overwrite default plot characteristics with custom formatting
+                for format_var in format:
+                    self.canvas_instance.plot_characteristics[plot_type][
+                        format_var
+                    ] = format[format_var]
+
+                # change page title if have 'bias' option
+                if "page_title" in self.canvas_instance.plot_characteristics[plot_type]:
+                    if "bias" in plot_options:
+                        self.canvas_instance.plot_characteristics[plot_type][
+                            "page_title"
+                        ]["t"] = "{} bias".format(
+                            self.canvas_instance.plot_characteristics[plot_type][
+                                "page_title"
+                            ]["t"]
+                        )
+
+            # add figsize for plot orientation
+            if "orientation" in self.canvas_instance.plot_characteristics[plot_type]:
+                if (
+                    self.canvas_instance.plot_characteristics[plot_type]["orientation"]
+                    == "landscape"
+                ):
+                    self.canvas_instance.plot_characteristics[plot_type]["figure"][
+                        "figsize"
+                    ] = self.canvas_instance.landscape_figsize
+                elif (
+                    self.canvas_instance.plot_characteristics[plot_type]["orientation"]
+                    == "portrait"
+                ):
+                    self.canvas_instance.plot_characteristics[plot_type]["figure"][
+                        "figsize"
+                    ] = self.canvas_instance.portrait_figsize
+
+        # return valid plot type if library mode
+        if self.read_instance.mode == "library":
+            return valid_plot_type
+
+    def make_model_handles(self, plot_characteristics_legend, data_label):
+        """
+        Make the legend handles of a model data label, in its colour.
+
+        Parameters
+        ----------
+        plot_characteristics_legend : dict
+            Plot characteristics for relevant legend.
+        data_label : str
+            Model data label, also used for the legend text.
+
+        Returns
+        -------
+        square_handle : Line2D
+            Empty square with coloured border, for gridded models.
+        dot_handle : Line2D
+            Filled dot, for interpolated models.
+        """
+
+        colour = self.read_instance.plotting_params[data_label]["colour"]
+        display_label = Legend.get_display_label(
+            self.read_instance, data_label.replace(" (gridded)", "")
+        )
+
+        # empty square with coloured border, for gridded models
+        square_handle = Line2D(
+            [0], [0],
+            marker="s",
+            linestyle="none",
+            markerfacecolor="none",
+            markeredgecolor=colour,
+            markeredgewidth=1.2,
+            markersize=plot_characteristics_legend["handles"]["markersize"] * 1.15,
+            label=display_label,
+        )
+        # filled dot, for interpolated models
+        dot_handle = Line2D(
+            [0], [0],
+            marker=plot_characteristics_legend["handles"]["marker"],
+            color=plot_characteristics_legend["handles"]["color"],
+            markerfacecolor=colour,
+            markersize=plot_characteristics_legend["handles"]["markersize"],
+            label=display_label,
+        )
+
+        return square_handle, dot_handle
+
+    def make_legend_handles(
+        self, plot_characteristics_legend, data_labels=None, set_obs=True, map_grid_data_label=None,
+        map_grid_lead_days=None
+    ):
+        """
+        Constructs Matplotlib legend handle objects for observational and model data labels.
+
+        Parameters
+        ----------
+        plot_characteristics_legend : dict
+            Plot characteristics for relevant legend.
+        data_labels : list, optional
+            Data arrays to plot.
+        set_obs : bool, optional
+            Indicates if to set observations in legend or not.
+        map_grid_data_label : str, optional
+            Data label whose lead day is drawn on the map grid, if map_grid_lead_days is
+            not given. In day forecast mode (e.g. 'fc-day3'), the gridded square is only
+            shown next to it, as the grid only has its lead day.
+        map_grid_lead_days : list of int, optional
+            Lead days drawn on the map grid (e.g. chosen in the dashboard). In day forecast
+            mode, the gridded square is only shown next to the labels of these lead days.
+
+        Returns
+        -------
+        plot_characteristics_legend : dict
+            Updated plot characteristics dictionary containing the generated handle objects.
+        """
+
+        # if data_labels are not defined, take all in memory
+        if data_labels is None:
+            data_labels = copy.deepcopy(self.read_instance.data_labels)
+
+        # pair each data label with its raw counterpart, only the raw label carries the
+        # interpolation mode, as the display label can be an alias set in the .conf file
+        raw_per_data_label = dict(
+            zip(self.read_instance.data_labels, self.read_instance.data_labels_raw)
+        )
+        label_pairs = [
+            (data_label, raw_per_data_label.get(data_label, data_label))
+            for data_label in data_labels
+        ]
+
+        # initialise legend elements and labels
+        legend_elements = []
+        legend_labels = []
+
+        # initialise labels that are already in legend
+        processed_labels = set()
+
+        # get lead days drawn on map grid: the ones given, or the lead day of the map grid
+        # data label in day forecast mode (None if all loaded lead days are drawn)
+        if map_grid_lead_days is None:
+            map_grid_lead_day = get_data_label_lead_day(self.read_instance, map_grid_data_label)
+            if map_grid_lead_day is not None:
+                map_grid_lead_days = [map_grid_lead_day]
+
+        for data_label, data_label_raw in label_pairs:
+            if data_label in processed_labels:
+                continue
+
+            if (data_label == self.read_instance.observations_data_label) and (not set_obs):
+                continue
+
+            # observations show as a filled dot
+            if data_label == self.read_instance.observations_data_label:
+                legend_elements.append(
+                    Line2D(
+                        [0],
+                        [0],
+                        marker=plot_characteristics_legend["handles"]["marker"],
+                        color=plot_characteristics_legend["handles"]["color"],
+                        markerfacecolor=self.read_instance.plotting_params[data_label][
+                            "colour"
+                        ],
+                        markersize=plot_characteristics_legend["handles"]["markersize"],
+                        label=Legend.get_display_label(
+                            self.read_instance, self.read_instance.observations_data_label)
+                    )
+                )
+                legend_labels.append(data_label)
+                processed_labels.add(data_label)
+                continue
+
+            # group the gridded/non-gridded versions of the same model together, so a
+            # model loaded both ways shows as a filled dot with a square
+            # display labels can be aliases and interpolated labels can have a forecast suffix
+            # (e.g. '-combined') that gridded labels do not have, so models are matched on the
+            # raw label model id (gridded model is read for the same forecast days)
+            is_gridded = data_label_raw.endswith("::gridded")
+            model_id = get_model_id(data_label_raw)
+            gridded_labels = [
+                label
+                for label, label_raw in label_pairs
+                if label_raw.endswith("::gridded") and get_model_id(label_raw) == model_id
+            ]
+            non_gridded_labels = [
+                label
+                for label, label_raw in label_pairs
+                if (not label_raw.endswith("::gridded"))
+                and get_model_id(label_raw) == model_id
+            ]
+
+            # the gridded model is read for the same forecast days as its interpolated
+            # versions, so every interpolated version (e.g. -day2 and -day4) is paired with it
+            paired = (len(gridded_labels) == 1) and (len(non_gridded_labels) > 0)
+            if paired:
+                processed_labels.update(gridded_labels + non_gridded_labels)
+            else:
+                processed_labels.add(data_label)
+
+            # gridded and interpolated show combined square+dot entry per interpolated
+            # label (including forecast suffix), in that label's colour.
+            # In day forecast mode the grid only has the lead days drawn on it,
+            # so other forecast days show dot only
+            if paired:
+                for label in non_gridded_labels:
+                    square_handle, dot_handle = self.make_model_handles(
+                        plot_characteristics_legend, label
+                    )
+                    if is_on_map_grid(self.read_instance, label, map_grid_lead_days):
+                        legend_elements.append((square_handle, dot_handle))
+                    else:
+                        legend_elements.append(dot_handle)
+                    legend_labels.append(label)
+            # only gridded show square only
+            # the ' (gridded)' suffix is dropped from the legend text (an alias has none)
+            elif is_gridded:
+                # in day forecast mode the grid only has the lead days drawn on it,
+                # so other forecast days of a gridded model loaded alone are left out
+                if not is_on_map_grid(self.read_instance, data_label, map_grid_lead_days):
+                    continue
+                square_handle, _ = self.make_model_handles(
+                    plot_characteristics_legend, data_label
+                )
+                legend_elements.append(square_handle)
+                legend_labels.append(data_label.replace(" (gridded)", ""))
+            # only interpolated loaded show dot only
+            else:
+                _, dot_handle = self.make_model_handles(
+                    plot_characteristics_legend, data_label
+                )
+                legend_elements.append(dot_handle)
+                legend_labels.append(data_label)
+
+        plot_characteristics_legend["plot"]["handles"] = legend_elements
+        plot_characteristics_legend["plot"]["labels"] = [
+            handle[-1].get_label() if isinstance(handle, tuple) else handle.get_label()
+            for handle in legend_elements
+        ]
+        plot_characteristics_legend["data_labels_ordered"] = legend_labels
+
+        return plot_characteristics_legend
+
+    def make_model_domain_polygons(self, data_labels=None):
+        """
+        Creates polygon objects representing the geographical boundaries of model domains.
+
+        Parameters
+        ----------
+        data_labels : list, optional
+            Data arrays to plot.
+
+        Returns
+        -------
+        grid_edge_polygons : list
+            List of Matplotlib Polygon objects representing the grid boundaries.
+        """
+
+        # if data_labels are not defined, or are just observations, then take all labels in memory
+        if data_labels is None:
+            data_labels = copy.deepcopy(self.read_instance.data_labels)
+        elif len(data_labels) == 1:
+            if data_labels[0] == self.read_instance.observations_data_label:
+                data_labels = copy.deepcopy(self.read_instance.data_labels)
+
+        grid_edge_polygons = []
+
+        # get raw data labels, as only they carry the interpolation mode (an alias has no ' (gridded)')
+        raw_per_data_label = dict(
+            zip(self.read_instance.data_labels, self.read_instance.data_labels_raw)
+        )
+
+        # iterate through read models and plot grid domain edges on map
+        for model in data_labels:
+            if model != self.read_instance.observations_data_label:
+                if (
+                    "grid_edge_longitude"
+                    not in self.read_instance.plotting_params[model]
+                ) or (
+                    "grid_edge_latitude"
+                    not in self.read_instance.plotting_params[model]
+                ):
+                    continue
+                
+                # grid domain is plotted only from interpolated data label if loaded
+                if raw_per_data_label.get(model, "").endswith("::gridded"):
+                    continue
+
+                # create matplotlib polygon object from model grid edge map projection coordinates
+                grid_edge_outline_poly = Polygon(
+                    np.vstack(
+                        (
+                            self.read_instance.plotting_params[model][
+                                "grid_edge_longitude"
+                            ],
+                            self.read_instance.plotting_params[model][
+                                "grid_edge_latitude"
+                            ],
+                        )
+                    ).T,
+                    edgecolor=self.read_instance.plotting_params[model]["colour"],
+                    transform=self.canvas_instance.datacrs,
+                    **self.canvas_instance.model_domain_polygon,
+                )
+                # append polygon
+                grid_edge_polygons.append(grid_edge_outline_poly)
+
+        return grid_edge_polygons
+
+    def draw_line(self, fig, key, value, plot_characteristics, y, spacing, max_len):
+        """
+        Renders a key-value pair as text on a PDF cover page with automatic line wrapping for long values.
+
+        Parameters
+        ----------
+        fig : plt.figure
+            Cover page.
+        key : str
+            Key of line.
+        value : str
+            Value of line.
+        plot_characteristics : dict
+            Formatting specifications for keys and values.
+        y : float
+            Y position of last line.
+        spacing : float
+            Spacing between lines.
+        max_len : int
+            Maximum characters in value.
+
+        Returns
+        -------
+        n_lines : int
+            The number of lines used to render the value.
+        """
+
+        # calculate number of lines for value if it is more than max length characters
+        value = str(value)
+        lines = [value[i : i + max_len] for i in range(0, len(value), max_len)]
+        n_lines = len(lines)
+
+        # add key
+        fig.text(
+            y=y + (n_lines - 1) * spacing, s=f"{key}:", **plot_characteristics["keys"]
+        )
+
+        # add value, wrapped when too long
+        for j, line in enumerate(reversed(lines)):
+            fig.text(y=y + j * spacing, s=line, **plot_characteristics["values"])
+
+        return n_lines
+
+    def format_value(self, value):
+        """
+        Serialises lists or NumPy arrays into comma-separated strings for textual display.
+
+        Parameters
+        ----------
+        value : list, np.ndarray, str
+            The value to be formatted.
+
+        Returns
+        -------
+        formatted_value : str
+            The input value converted to a string.
+        """
+
+        if isinstance(value, (list, np.ndarray)):
+            return ", ".join(map(str, value))
+        return value
+
+    def get_key_by_bsc_name(self, standard_parameters, bsc_name):
+        """
+        Retrieves the GHOST standard parameter key that corresponds to a specific BSC species name.
+
+        Parameters
+        ----------
+        standard_parameters : dict
+            GHOST standard parameters dictionary.
+        bsc_name : str
+            BSC species name.
+
+        Returns
+        -------
+        key : str
+            The matching GHOST parameter key, or None if no match is found.
+        """
+
+        for key, value in standard_parameters.items():
+            if value.get("bsc_parameter_name") == bsc_name:
+                return key
+        return None
+
+    def make_header(self, pdf, plot_characteristics):
+        """
+        Creates and renders a formatted cover page for the PDF report, including background, logos, and metadata.
+
+        Parameters
+        ----------
+        pdf : matplotlib.backends.backend_pdf.PdfPages
+            The PDF object used to save the generated page.
+        plot_characteristics : dict
+            Configuration for visual styling, including dark mode settings and logo placement.
+        """
+
+        # load external image as background
+        if plot_characteristics["dark_mode"]:
+            bg_image_path = "assets/report_dark.png"
+            for key in ["keys", "values"]:
+                plot_characteristics[key]["color"] = plot_characteristics[key]["color"][
+                    "dark_mode"
+                ]
+            logo_image_path = plot_characteristics["logo"]["path"]["dark_mode"]
+        else:
+            bg_image_path = "assets/report.png"
+            for key in ["keys", "values"]:
+                plot_characteristics[key]["color"] = plot_characteristics[key]["color"][
+                    "light_mode"
+                ]
+            logo_image_path = plot_characteristics["logo"]["path"]["light_mode"]
+
+        # add background image
+        bg_img = Image.open(join(PROVIDENTIA_ROOT, bg_image_path))
+        dpi = self.canvas_instance.dpi
+        fig_width, fig_height = bg_img.size[0] / dpi, bg_img.size[1] / dpi
+        fig = plt.figure(figsize=(fig_width, fig_height), dpi=dpi)
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.axis("off")
+        ax.imshow(bg_img)
+
+        # add logo image if path is defined
+        if logo_image_path:
+            logo_img = Image.open(join(PROVIDENTIA_ROOT, logo_image_path))
+
+            # resize logo to scale of the background width (1/4 by default)
+            bg_width, bg_height = bg_img.size
+            scale = plot_characteristics["logo"]["scale"]
+            logo_new_width = int(bg_width * scale)
+            aspect_ratio = logo_img.height / logo_img.width
+            logo_new_height = int(logo_new_width * aspect_ratio)
+            logo_img_resized = logo_img.resize((logo_new_width, logo_new_height))
+            logo_array = np.asarray(logo_img_resized)
+            logo_ax = fig.add_axes(
+                [
+                    plot_characteristics["logo"]["x"],
+                    plot_characteristics["logo"]["y"],
+                    scale,
+                    logo_new_height / bg_height,
+                ]
+            )
+            logo_ax.imshow(logo_array)
+            logo_ax.axis("off")
+
+        # if len of network or species uniques is 1, set that instead of long list of duplicates
+        _, idx = np.unique(self.read_instance.network, return_index=True)
+        network_to_write = np.array(self.read_instance.network)[np.sort(idx)]
+        _, idx = np.unique(self.read_instance.species, return_index=True)
+        species_to_write = np.array(self.read_instance.species)[np.sort(idx)]
+
+        # get key from standard parameters as name for species
+        from GHOST_standards import standard_parameters
+
+        species = []
+        for speci in species_to_write:
+            species.append(self.get_key_by_bsc_name(standard_parameters, speci))
+
+        # format date
+        start_date = datetime.strptime(
+            self.read_instance.start_date, "%Y%m%d"
+        ).strftime("%d/%m/%Y")
+        end_date = datetime.strptime(self.read_instance.end_date, "%Y%m%d").strftime(
+            "%d/%m/%Y"
+        )
+        dates = f"{start_date} - {end_date}"
+
+        variable_values = {
+            "network": self.format_value(network_to_write),
+            "species": self.format_value(species),
+            "resolution": self.read_instance.resolution.capitalize().replace("_", " "),
+            "dates": dates,
+            "models": self.format_value(list(self.read_instance.experiments.values())),
+            "temporal_colocation": self.read_instance.temporal_colocation,
+            "spatial_colocation": self.read_instance.spatial_colocation,
+            "filter_species": self.format_value(
+                list(self.read_instance.filter_species.keys())
+            ),
+            "calibration": getattr(self.read_instance, "calibration_factor", ""),
+            "subsections": self.format_value(self.read_instance.subsections),
+        }
+
+        visible_items = []
+        for key, value in variable_values.items():
+            if not value:
+                continue
+            if plot_characteristics["variables"][key]["active"]:
+                if plot_characteristics["variables"][key]["value"]:
+                    value = plot_characteristics["variables"][key]["value"]
+                visible_items.append((key, value))
+
+        # add key: value as line
+        spacing = plot_characteristics["spacing"]
+        max_len = plot_characteristics["max_len"]
+        y = plot_characteristics["y_end"]
+        for key, value in reversed(visible_items):
+            n_lines = self.draw_line(
+                fig,
+                plot_characteristics["variables"][key]["key"],
+                value,
+                plot_characteristics,
+                y,
+                spacing,
+                max_len,
+            )
+            y += n_lines * spacing
+
+        # save and close
+        pdf.savefig(fig)
+        plt.close(fig)
+
+    def make_doi_pdf(self, plot_characteristics, reports_doi_path_temp):
+        """
+        Create temporary PDF with DOIs per station reference to be added after reordering pages.
+
+        Parameters
+        ----------
+        plot_characteristics : dict
+            Plot characteristics
+        reports_doi_path_temp : str
+            PDF temporary path
+
+        Returns
+        -------
+        PdfPages
+            PDF
+        """
+
+        with PdfPages(reports_doi_path_temp) as pdf:
+            for key in ["keys", "values"]:
+                plot_characteristics[key]["color"] = plot_characteristics[key]["color"][
+                    "light_mode"
+                ]
+
+            # Get plot characteristics
+            title_spacing = plot_characteristics["title_spacing"]
+            spacing = plot_characteristics["spacing"]
+            chunk_size = plot_characteristics["chunk_size"]
+
+            # Set figure dimensions
+            dpi = self.canvas_instance.dpi
+            bg_img = [1414, 2000]
+            fig_width, fig_height = bg_img[0] / dpi, bg_img[1] / dpi
+
+            # Get DOI per station
+            for subsection in self.canvas_instance.station_reference_data:
+                for networkspeci in self.read_instance.networkspecies:
+                    # DOI pages can only be created for ACTRIS
+                    if networkspeci.split("|")[0] != "actris/actris":
+                        continue
+
+                    reference_data = self.canvas_instance.station_reference_data[
+                        subsection
+                    ][networkspeci]
+                    doi_data = self.canvas_instance.station_doi_data[subsection][
+                        networkspeci
+                    ]
+
+                    visible_items = []
+                    extra_rows = 0
+
+                    for station_reference, station_doi in zip(reference_data, doi_data):
+                        # Show DOIs only if station reference is consistent across time
+                        unique_station_references = list(np.unique(station_reference))
+                        if len(unique_station_references) > 1:
+                            error = (
+                                f"Error: Station references change with time "
+                                f"({unique_station_references}), cannot create DOI page."
+                            )
+                            self.read_instance.logger.error(error)
+                            return None
+
+                        # Get DOIs per station reference
+                        unique_station_dois = list(np.unique(station_doi))
+                        if len(unique_station_dois) > 1:
+                            extra_rows += len(unique_station_dois) - 1
+
+                        visible_items.append(
+                            (unique_station_references, unique_station_dois)
+                        )
+
+                    # If there are extra rows, chunk size needs to be lower to see all DOIs in a page
+                    if extra_rows > 2:
+                        msg = (
+                            f"Warning: Some stations have multiple DOIs, "
+                            f"lower chunk size in plot_characteristics.yaml "
+                            f"(current: {chunk_size})."
+                        )
+                        self.read_instance.logger.info(msg)
+
+                    # Create a page for every 30 stations
+                    num_pages = math.ceil(len(visible_items) / chunk_size)
+
+                    for page_idx in range(num_pages):
+                        y = plot_characteristics["y_end"]
+                        fig = plt.figure(figsize=(fig_width, fig_height), dpi=dpi)
+                        ax = fig.add_axes([0, 0, 1, 1])
+                        ax.axis("off")
+
+                        # Page title
+                        fig.text(
+                            y=y,
+                            s=(
+                                f"List of DOIs - {subsection} - {networkspeci} "
+                                f"(Page {page_idx+1}/{num_pages})"
+                            ),
+                            fontweight="bold",
+                            **plot_characteristics["keys"],
+                        )
+                        y -= title_spacing
+
+                        # Slice visible_items for this page
+                        start = page_idx * chunk_size
+                        end = start + chunk_size
+                        page_items = visible_items[start:end]
+
+                        # Show station (key) and DOI data (value)
+                        for stations, dois in page_items:
+                            # Save starting height of this block
+                            block_y = y
+
+                            # Write stations
+                            y = block_y
+                            for i, station in enumerate(stations):
+                                fig.text(y=y, s=station, **plot_characteristics["keys"])
+                                if i < len(stations) - 1:
+                                    y -= spacing
+
+                            # Write DOIs
+                            y = block_y
+                            for j, doi in enumerate(dois):
+                                fig.text(y=y, s=doi, **plot_characteristics["values"])
+                                if j < len(dois) - 1:
+                                    y -= spacing
+
+                            # After finishing block, lower height once
+                            y = min(y, block_y) - spacing
+
+                        # Save page to PDF
+                        pdf.savefig(fig)
+                        plt.close(fig)
+
+        return pdf
+
+    def _resolve_station_statistic(
+        self, plot_type, plot_characteristics, station_statistic, networkspeci
+    ):
+        """
+        Works out what a "Station statistic" distribution/histogram can show:
+        it needs at least 2 stations to have any spread across stations at
+        all, since a single station's value has nothing to compare it to.
+
+        Where there are fewer, the dashboard falls back to the concentration
+        plot, with "Station statistic" reset to "None" both in
+        plot_characteristics and on the combobox itself, so that it does not
+        go on showing a statistic that is not actually being plotted. Report
+        and library do not make the plot at all, as they do for anything else
+        they cannot draw as asked for - the statistic is part of the plot
+        type name there, so drawing the raw values instead would leave a page
+        or figure that does not match the name it was asked for.
+
+        The count is taken from the stations actually behind the data being
+        plotted (see get_selected_station_count()) - the dashboard's map
+        selection, or every valid station for a report summary page or a
+        library plot, but a report station page is drawn for one station at a
+        time and has no spread across stations to show.
+
+        Parameters
+        ----------
+        plot_type : str
+            "distribution" or "histogram".
+        plot_characteristics : dict
+            Plot characteristics - mutated in place to reset
+            "station_statistic" where the dashboard falls back.
+        station_statistic : str
+            Name of the statistic the user asked for.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+
+        Returns
+        -------
+        str
+            "statistic" to draw the statistic's own per-station values,
+            "concentration" to fall back to the raw values, or "skip" to not
+            make the plot at all.
+        """
+
+        n_selected_stations = get_selected_station_count(
+            self.read_instance, self.canvas_instance, networkspeci
+        )
+        if n_selected_stations >= 2:
+            return "statistic"
+
+        # report and library ask for the statistic by name, so there is
+        # nothing to fall back to - the plot is simply not made
+        if self.read_instance.mode in ["report", "library"]:
+            msg = (
+                "Cannot make {}-{} because a station statistic needs at least 2 "
+                "stations. Not making plot."
+            ).format(plot_type, station_statistic)
+            show_message(self.read_instance, msg)
+            return "skip"
+
+        msg = (
+            "The station statistic distribution needs at least 2 selected "
+            "stations to be made. Resetting to the concentration distribution."
+        ).format(
+            station_statistic,
+            n_selected_stations,
+            "station is" if n_selected_stations == 1 else "stations are",
+        )
+        show_message(self.read_instance, msg)
+
+        plot_characteristics["station_statistic"] = "None"
+        if hasattr(self.canvas_instance, "sync_station_statistic_combobox"):
+            self.canvas_instance.sync_station_statistic_combobox(plot_type, "None")
+
+        return "concentration"
+
+    def _station_statistic_label_data(
+        self, networkspeci, data_labels, station_statistic
+    ):
+        """
+        Per-data_label arrays of a statistic's own value at each of the
+        current selection's stations - the source data behind "Station
+        statistic" mode on the distribution and histogram plots, which show
+        the spread of a statistic across stations rather than the spread of
+        the raw values themselves. Mirrors TaylorPlot.get_data()'s own "perstation"
+        computation, just pooled into one distribution per model rather
+        than kept as individual points on a diagram.
+
+        A statistic drawn from model_bias_stats (e.g. MB, RMSE, r) already
+        compares a model against the observations, so there is no separate
+        "observations" version of it - it is left out of the returned dict
+        entirely rather than plotted as a meaningless self-comparison.
+
+        Parameters
+        ----------
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data labels to compute the statistic for.
+        station_statistic : str
+            Name of the statistic (from basic_stats or model_bias_stats).
+
+        Returns
+        -------
+        dict
+            data_label -> 1D array of per-station values (NaNs dropped).
+        """
+
+        is_modbias = station_statistic in self.read_instance.modbias_stats
+        observations_label = self.read_instance.observations_data_label
+
+        label_data = {}
+        for data_label in data_labels:
+            if is_modbias and data_label == observations_label:
+                continue
+            if is_modbias:
+                arr = calculate_statistic(
+                    self.read_instance,
+                    self.canvas_instance,
+                    networkspeci,
+                    station_statistic,
+                    [observations_label],
+                    [data_label],
+                    per_station=True,
+                )
+            else:
+                arr = calculate_statistic(
+                    self.read_instance,
+                    self.canvas_instance,
+                    networkspeci,
+                    station_statistic,
+                    [data_label],
+                    [],
+                    per_station=True,
+                )
+            if arr.size == 0:
+                label_data[data_label] = np.array([], dtype=np.float32)
+                continue
+            arr = arr[0]
+            label_data[data_label] = arr[~np.isnan(arr)]
+
+        return label_data
+
+    def track_plot_elements(
+        self, data_label, base_plot_type, element_type, plot_object, bias=False
+    ):
+        """
+        Registers plotted artists and collections to manage their visibility dynamically on the dashboard.
+
+        Parameters
+        ----------
+        data_label : str
+            Data array to plot.
+        base_plot_type : str
+            Plot type, without statistical information.
+        element_type : str
+            Element type.
+        plot_object : object
+            Plotted element object.
+        bias : boolean, optional
+            Indicates if plot is a bias plot.
+        """
+
+        # set variable name to access plot elements (absolute or bias versions)
+        if not bias:
+            plot_element_varname = "absolute"
+        else:
+            plot_element_varname = "bias"
+
+        # add dictionary for plot_type elements if does not yet exist
+        if base_plot_type not in self.canvas_instance.plot_elements:
+            self.canvas_instance.plot_elements[base_plot_type] = {
+                "active": "absolute",
+                "absolute": {},
+            }
+
+        # add plot_element_varname if does not yet exist
+        if (
+            plot_element_varname
+            not in self.canvas_instance.plot_elements[base_plot_type]
+        ):
+            self.canvas_instance.plot_elements[base_plot_type][
+                plot_element_varname
+            ] = {}
+
+        # add dictionary for data label if does not yet exist
+        if (
+            data_label
+            not in self.canvas_instance.plot_elements[base_plot_type][
+                plot_element_varname
+            ]
+        ):
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ] = {}
+
+        # add list for element type if does not yet exist
+        # in library mode save elements of current plot only
+        if (
+            element_type
+            not in self.canvas_instance.plot_elements[base_plot_type][
+                plot_element_varname
+            ][data_label]
+        ) or (self.read_instance.mode == "library"):
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] = []
+        # if does exist already then remove plot element return, as element has already been plotted
+        else:
+            return
+
+        # track plot elements
+        # periodic plot specific elements
+        if (base_plot_type in ["periodic", "periodic-violin"]) & (data_label != "ALL"):
+            # add list of collections
+            if isinstance(plot_object, dict):
+                self.canvas_instance.plot_elements[base_plot_type][
+                    plot_element_varname
+                ][data_label][element_type] += plot_object["bodies"]
+            # add list of lines
+            elif isinstance(plot_object, list):
+                self.canvas_instance.plot_elements[base_plot_type][
+                    plot_element_varname
+                ][data_label][element_type] += plot_object
+        # boxplot plot specific elements
+        elif (base_plot_type == "boxplot") & (data_label != "ALL"):
+            # add lines for all boxplot elements
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] += plot_object["boxes"]
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] += plot_object["medians"]
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] += plot_object["whiskers"]
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] += plot_object["caps"]
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] += plot_object["fliers"]
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] += plot_object["means"]
+        # do not save elements for plot objecplot type, without statistical information
+        # all other plot elements
+        else:
+            # add list of lines
+            self.canvas_instance.plot_elements[base_plot_type][plot_element_varname][
+                data_label
+            ][element_type] += plot_object
+
+        # in dashboard set element visibility
+        if self.read_instance.mode not in ["report", "library"]:
+            if (
+                data_label
+                not in self.canvas_instance.plot_elements["data_labels_active"]
+            ) & (data_label != "ALL"):
+                if base_plot_type not in [
+                    "metadata",
+                    "map",
+                    "heatmap",
+                    "table",
+                    "statsummary",
+                ]:
+                    for element in self.canvas_instance.plot_elements[base_plot_type][
+                        plot_element_varname
+                    ][data_label][element_type]:
+                        element.set_visible(False)
+
+    def get_markersize(
+        self,
+        relevant_axis,
+        base_plot_type,
+        networkspeci,
+        plot_characteristics,
+        data=None,
+        active_map_valid_station_inds=[],
+        map_extent=None,
+    ):
+        """
+        Determines and updates the marker size within plot_characteristics based on data density and plot type.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        base_plot_type : str
+            Plot type, without statistical information.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        plot_characteristics : dict
+            Plot characteristics.
+        data : numpy array, optional
+            Data array to be plotted.
+        active_map_valid_station_inds : numpy array, optional
+            Valid map indices to plot.
+        map_extent : array-like, shape (4,), optional
+            Extent the map will be shown at, passed to get_map_view().
+        """
+
+        if base_plot_type in ["timeseries", "scatter"]:
+            if plot_characteristics["plot"]["markersize"] == "":
+                # get minimum number of non-NaN data points for plot type across data labels
+                min_points = np.count_nonzero(~np.isnan(data))
+
+                # configure size of plots if have very few points
+                if min_points < plot_characteristics["markersize_npoints_threshold"]:
+                    markersize = plot_characteristics["markersize"]["few_points"]
+                else:
+                    markersize = plot_characteristics["markersize"]["standard"]
+
+                # add to plot_characteristics yaml
+                plot_characteristics["plot"]["markersize"] = markersize
+
+        elif base_plot_type == "map":
+            if plot_characteristics["plot"]["stations"]["s"] == "":
+                # calculate marker size considering the density of the points
+                # currently in view - shared with the dashboard's automatic
+                # sizing, so the same map reads the same way in every mode
+                coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi = self.map.get_map_view(
+                    self.canvas_instance.datacrs,
+                    self.read_instance.station_longitudes[networkspeci][active_map_valid_station_inds],
+                    self.read_instance.station_latitudes[networkspeci][active_map_valid_station_inds],
+                    map_extent=map_extent,
+                )
+                plot_characteristics["plot"]["stations"]["s"] = self.map.calculate_station_marker_size(
+                    coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi
+                )

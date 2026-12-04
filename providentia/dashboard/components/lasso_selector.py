@@ -7,7 +7,6 @@ from matplotlib.path import Path
 from matplotlib.widgets import _SelectorWidget
 import numpy as np
 
-from ...plot_aux import get_map_extent
 
 
 class LassoSelector(_SelectorWidget):
@@ -181,7 +180,7 @@ class LassoSelector(_SelectorWidget):
         # if have no valid selected indices, add a small tolerance (variable by visible map extent) to try get a match
         if len(self.canvas_instance.absolute_selected_station_inds) == 0:
             # take first selected point coordinates and get matches of stations within tolerance
-            self.canvas_instance.read_instance.map_extent = get_map_extent(self.canvas_instance)
+            self.canvas_instance.read_instance.map_extent = self.canvas_instance.plotting.map.get_map_extent()
             tolerance = (
                 np.average(
                     [

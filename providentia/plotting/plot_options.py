@@ -6,8 +6,8 @@ import matplotlib
 from PyQt5 import QtCore
 
 from providentia.auxiliar import correct_plot_type_name
-from .plot_formatting import harmonise_xy_lims_paradigm
-from .plot_options_matplotlib import (
+from .engines.matplotlib.plot_formatting import harmonise_xy_lims_paradigm
+from .engines.matplotlib.plot_options import (
     annotation,
     linear_regression,
     log_axes,
@@ -15,12 +15,12 @@ from .plot_options_matplotlib import (
     smooth,
     threshold,
 )
-from .statistics import (
+from ..statistics import (
     get_z_statistic_comboboxes,
     get_z_statistic_info,
     get_z_statistic_type,
 )
-from .warnings_prv import show_message
+from ..warnings_prv import show_message
 
 
 def update_plot_option(canvas_instance, event_source):
@@ -695,15 +695,13 @@ def update_plot_option(canvas_instance, event_source):
                         # if do not already have bias elements, then make them (tracking plot elements also)
                         if bias_labels_to_plot:
                             # get plotting function for specific plot
-                            if plot_type == "statsummary":
-                                func = getattr(canvas_instance.plotting, "make_table")
-                            elif plot_type in [
+                            if plot_type in [
                                 "fairmode-target",
                                 "fairmode-statsummary",
                             ]:
                                 func = getattr(
                                     canvas_instance.plotting,
-                                    "make_{}".format(plot_type.replace("-", "_")),
+                                    "make_{}".format(correct_plot_type_name(plot_type)),
                                 )
                             else:
                                 func = getattr(
@@ -725,10 +723,8 @@ def update_plot_option(canvas_instance, event_source):
                             # make table / statsummary plot
                             elif plot_type in ['statsummary', 'table']:
                                 if plot_type == 'statsummary':
-                                    statsummary = True
                                     relevant_zstats = canvas_instance.active_statsummary_stats["modbias"]
                                 else:
-                                    statsummary = False
                                     # TODO: Get bias stat if bias in plot options
                                     relevant_zstats = [canvas_instance.table_stat.currentText()]
                                 func(
@@ -738,7 +734,6 @@ def update_plot_option(canvas_instance, event_source):
                                     canvas_instance.plot_characteristics[plot_type],
                                     canvas_instance.current_plot_options[plot_type],
                                     zstats=relevant_zstats,
-                                    statsummary=statsummary,
                                 )
                             # make heatmap plot
                             elif plot_type == "heatmap":
@@ -841,15 +836,13 @@ def update_plot_option(canvas_instance, event_source):
                         # if do not already have absolute elements, then make them (tracking plot elements also)
                         if absolute_labels_to_plot:
                             # get plotting function for specific plot
-                            if plot_type == "statsummary":
-                                func = getattr(canvas_instance.plotting, "make_table")
-                            elif plot_type in [
+                            if plot_type in [
                                 "fairmode-target",
                                 "fairmode-statsummary",
                             ]:
                                 func = getattr(
                                     canvas_instance.plotting,
-                                    "make_{}".format(plot_type.replace("-", "_")),
+                                    "make_{}".format(correct_plot_type_name(plot_type)),
                                 )
                             else:
                                 func = getattr(
@@ -871,10 +864,8 @@ def update_plot_option(canvas_instance, event_source):
                             # make table / statsummary plot
                             elif plot_type in ['statsummary', 'table']:
                                 if plot_type == 'statsummary':
-                                    statsummary = True
                                     relevant_zstats = canvas_instance.active_statsummary_stats["basic"]
                                 else:
-                                    statsummary = False
                                     # TODO: Get bias stat if bias in plot options
                                     relevant_zstats = [canvas_instance.table_stat.currentText()]
                                 func(
@@ -884,7 +875,6 @@ def update_plot_option(canvas_instance, event_source):
                                     canvas_instance.plot_characteristics[plot_type],
                                     canvas_instance.current_plot_options[plot_type],
                                     zstats=relevant_zstats,
-                                    statsummary=statsummary,
                                 )
                             # make heatmap plot
                             elif plot_type == "heatmap":

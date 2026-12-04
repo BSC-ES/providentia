@@ -21,6 +21,7 @@ from providentia.auxiliar import (
     join,
     expand_plot_characteristics,
     resolve_plots_or_preset,
+    correct_plot_type_name,
 )
 from .configuration import load_conf
 from .configuration import ProvConfiguration
@@ -36,15 +37,15 @@ from .dashboard.fields_menus import (
     metadata_conf,
 )
 from .filter import DataFilter
-from .plotting_matplotlib import PlottingMatplotlib
-from .plot_aux import get_taylor_diagram_ghelper, histogram_bin_target, set_map_extent
-from .plot_formatting import (
+from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
+from .plotting.plot_aux import histogram_bin_target
+from .plotting.engines.matplotlib.plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
     set_axis_label,
     set_axis_title,
 )
-from .plot_options_matplotlib import format_plot_options
+from .plotting.engines.matplotlib.plot_options import format_plot_options
 from .read import DataReader
 from .read_aux import (
     generate_file_trees,
@@ -60,7 +61,6 @@ from .read_aux import (
 from .statistics import (
     boxplot_inner_fences,
     calculate_statistic,
-    get_fairmode_data,
     generate_colourbar,
     get_gridded_statistic,
     get_selected_station_count,
@@ -1010,7 +1010,7 @@ class Report:
                     }
                 elif base_plot_type == "taylor":
                     reference_stddev = 7.5
-                    ghelper = get_taylor_diagram_ghelper(
+                    ghelper = self.plotting.taylor.get_grid_helper(
                         reference_stddev, plot_characteristics
                     )
                     plot_characteristics["figure"]["subplot_kw"] = {
@@ -1765,9 +1765,9 @@ class Report:
                     continue
 
                 # skip making plot if there is no valid data
-                data, valid_station_idxs = get_fairmode_data(
-                    self, self, networkspeci, self.data_labels
-                )
+                data, valid_station_idxs = getattr(
+                    self.plotting, correct_plot_type_name(base_plot_type)
+                ).filter_data(networkspeci, self.data_labels)
                 if not any(valid_station_idxs):
                     self.logger.info(
                         f"No data to generate FAIRMODE plot after filtering by coverage for {speci}."
@@ -2105,9 +2105,9 @@ class Report:
                         continue
 
                     # skip making plot if there is no valid data
-                    data, valid_station_idxs = get_fairmode_data(
-                        self, self, networkspeci, self.data_labels
-                    )
+                    data, valid_station_idxs = getattr(
+                        self.plotting, correct_plot_type_name(base_plot_type)
+                    ).filter_data(networkspeci, self.data_labels)
                     if not any(valid_station_idxs):
                         self.logger.info(
                             f"No data to generate FAIRMODE plot after filtering by coverage for {speci} in {self.current_station_name}."
@@ -2657,19 +2657,13 @@ class Report:
             return plot_indices
 
         if base_plot_type == "contingencytable":
-            if (not self.temporal_colocation) or (
-                (self.temporal_colocation)
-                and (len(data_labels) == 1 or len(data_labels) > 2)
-            ):
+            if (not self.temporal_colocation) or (len(data_labels) == 1):
                 # do not make contingencytable if temporal colocation if off
                 if not self.temporal_colocation:
                     msg = f"Cannot make {plot_type} plots without activating the temporal colocation."
                 # do not make contingencytable if no model is loaded
-                elif len(data_labels) == 1:
+                else:
                     msg = f"Cannot make {plot_type} plots without loading models."
-                # do not make contingencytable if more than one model is loaded
-                elif len(data_labels) > 2:
-                    msg = f"Cannot make {plot_type} plots with more than 1 model."
                 show_message(self, msg)
                 return plot_indices
 
@@ -2681,7 +2675,10 @@ class Report:
         # determine if have some data to plot
         plot_validity = False
         if (
-            (base_plot_type in ["scatter", "fairmode-target", "fairmode-statsummary"])
+            (
+                base_plot_type
+                in ["scatter", "taylor", "fairmode-target", "fairmode-statsummary", "contingencytable"]
+            )
             or ("bias" in plot_options)
             or (z_statistic_sign == "bias")
         ):
@@ -2810,7 +2807,7 @@ class Report:
 
                 # set map extent ?
                 if self.map_extent:
-                    set_map_extent(self, relevant_axis, self.map_extent)
+                    self.plotting.map.set_map_extent(relevant_axis, self.map_extent)
 
                 # make map plot
                 self.plotting.make_map(
@@ -3097,7 +3094,7 @@ class Report:
                 if base_plot_type in ["fairmode-target", "fairmode-statsummary"]:
                     func = getattr(
                         self.plotting,
-                        "make_{}".format(base_plot_type.replace("-", "_")),
+                        "make_{}".format(correct_plot_type_name(base_plot_type)),
                     )
                 else:
                     func = getattr(
@@ -3487,7 +3484,7 @@ class Report:
             if (len(stats_df.index) > 0) & (not stats_df.isnull().values.all()):
                 if base_plot_type == "statsummary":
                     # make statsummary
-                    func = getattr(self.plotting, "make_table")
+                    func = getattr(self.plotting, "make_statsummary")
                     func(
                         relevant_axis,
                         networkspeci,
@@ -3495,7 +3492,6 @@ class Report:
                         self.plot_characteristics[plot_type],
                         plot_options,
                         stats,
-                        statsummary=True,
                         subsection=self.subsection,
                         plotting_paradigm=plotting_paradigm,
                         stats_df=stats_df,

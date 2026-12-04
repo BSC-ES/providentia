@@ -10,7 +10,7 @@ from providentia.auxiliar import (
     get_map_colours,
     join,
 )
-from ...plot_aux import maps
+from ...plotting.plot_aux import maps
 from ...statistics import (
     get_colourmap_role,
     get_z_statistic_comboboxes,

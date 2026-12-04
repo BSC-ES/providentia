@@ -13,7 +13,7 @@ import cartopy.crs as ccrs
 import yaml
 import warnings
 
-from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, Tee
+from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, Tee, correct_plot_type_name
 from .configuration import load_conf
 from .configuration import ProvConfiguration
 from .dashboard.fields_menus import (
@@ -28,9 +28,9 @@ from .dashboard.fields_menus import (
     coverage_conf,
 )
 from .filter import DataFilter
-from .plotting_plotly import PlottingPlotly
-from .plotting_matplotlib import PlottingMatplotlib
-from .plot_aux import download_plot_data_to_csv
+from .plotting.engines.plotly.plotting import PlottingPlotly
+from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
+from .plotting.plot_aux import download_plot_data_to_csv
 from .read import DataReader
 from .read_aux import (
     generate_file_trees,
@@ -46,7 +46,6 @@ from .statistics import (
     calculate_statistic,
     generate_colourbar,
     generate_colourbar_detail,
-    get_fairmode_data,
     get_gridded_statistic,
     get_selected_station_count,
     get_selected_station_data,
@@ -663,7 +662,9 @@ class Providentia:
             figsize in the plotly block of plot_characteristics.yaml, 450),
             defaults to None.
         networkspeci : str, optional
-            Selected networkspeci for non-multispecies plots
+            Selected networkspeci for non-multispecies plots. If not passed, the first one is taken;
+            for plots that compare models with observations (scatter, taylor, FAIRMODE, contingency
+            table), the first one with model data in the selected stations.
         save_data : str, optional
             Indicates if you want to save data to CSV
         save_data_path : str, optional
@@ -767,11 +768,32 @@ class Providentia:
         # get networkspeci to plot (for non-multispecies plots), taking first one preferentially
         if len(self.networkspecies) > 0:
             if networkspeci is None:
-                if "multispecies" not in plot_options and len(self.networkspecies) > 1:
-                    msg = f"There are multiple species and this is not a multispecies plot, first one {self.networkspecies[0]} is selected. "
-                    msg += f"If you want to select a specific one pass 'networkspeci' to the plotting function 'plot' with one of these options: {self.networkspecies}."
-                    show_message(self, msg)
                 networkspeci = self.networkspecies[0]
+                # a plot that compares models with the observations takes the first networkspeci
+                # with model data in the selected stations, as it would draw nothing otherwise
+                if (
+                    base_plot_type
+                    in ["scatter", "taylor", "fairmode-target", "fairmode-statsummary", "contingencytable"]
+                ) and ("multispecies" not in plot_options):
+                    networkspecies_with_model_data = [
+                        ns
+                        for ns in self.networkspecies
+                        if any(
+                            data_label in self.selected_station_data_labels[ns]
+                            for data_label in self.data_labels
+                            if data_label != self.observations_data_label
+                        )
+                    ]
+                    if networkspecies_with_model_data and (
+                        networkspeci not in networkspecies_with_model_data
+                    ):
+                        networkspeci = networkspecies_with_model_data[0]
+                if "multispecies" not in plot_options and len(self.networkspecies) > 1:
+                    msg = f"There are multiple species and this is not a multispecies plot, {networkspeci} is selected"
+                    if networkspeci != self.networkspecies[0]:
+                        msg += ", the first one with model data in the selected stations"
+                    msg += f". If you want to select a specific one pass 'networkspeci' to the plotting function 'plot' with one of these options: {self.networkspecies}."
+                    show_message(self, msg)
             else:
                 if networkspeci not in self.networkspecies:
                     msg = f"Networkspeci is not valid, choose from: {self.networkspecies}."
@@ -1004,13 +1026,16 @@ class Providentia:
                 show_message(self, msg)
                 return
 
-            # skip making plot if there is no valid data
-            data, valid_station_idxs = get_fairmode_data(
-                self, self, networkspeci, self.data_labels
-            )
-            if not any(valid_station_idxs):
-                self.logger.info(f"No data after filtering by coverage for {speci}.")
-                return
+            # skip making plot if there is no valid data; an engine without the FAIRMODE
+            # plots (plotly) has no object to filter with, and the engine check below says so
+            fairmode_plot = getattr(self.plotting, correct_plot_type_name(base_plot_type), None)
+            if fairmode_plot is not None:
+                data, valid_station_idxs = fairmode_plot.filter_data(
+                    networkspeci, self.data_labels
+                )
+                if not any(valid_station_idxs):
+                    self.logger.info(f"No data after filtering by coverage for {speci}.")
+                    return
 
         if base_plot_type == "contingencytable":
             # warning for contingency table if species aren't PM2.5, PM10, NO2, O3, or SO2
@@ -1026,19 +1051,13 @@ class Providentia:
                 show_message(self, msg)
                 return
 
-            if (not self.temporal_colocation) or (
-                (self.temporal_colocation)
-                and (len(self.data_labels) == 1 or len(self.data_labels) > 2)
-            ):
+            if (not self.temporal_colocation) or (len(self.data_labels) == 1):
                 # do not make contingencytable if temporal colocation if off
                 if not self.temporal_colocation:
                     msg = f"Cannot make {plot_type} plots without activating the temporal colocation."
                 # do not make contingencytable if no model is loaded
-                elif len(self.data_labels) == 1:
+                else:
                     msg = f"Cannot make {plot_type} plots without loading models."
-                # do not make contingencytable if more than one model is loaded
-                elif len(self.data_labels) > 2:
-                    msg = f"Cannot make {plot_type} plots with more than 1 model."
                 show_message(self, msg)
                 return
 
@@ -1066,6 +1085,22 @@ class Providentia:
                     invalid_data_labels
                 )
                 show_message(self, msg)
+
+        # models can be loaded but have no data for this networkspeci (e.g. no files for this
+        # species), then the plot would only have observations and draw nothing
+        if (
+            base_plot_type
+            in ["scatter", "taylor", "fairmode-target", "fairmode-statsummary", "contingencytable"]
+        ) and ("multispecies" not in plot_options):
+            valid_data_labels = self.selected_station_data_labels[networkspeci]
+            if valid_data_labels and not any(
+                data_label in valid_data_labels
+                for data_label in data_labels
+                if data_label != self.observations_data_label
+            ):
+                msg = f"Cannot make {plot_type} plots as there is no model data for {networkspeci} in the selected stations."
+                show_message(self, msg)
+                return
 
         # set plot characteristics
         self.plot_characteristics = dict()
@@ -1102,10 +1137,8 @@ class Providentia:
             map_extent = copy.deepcopy(self.map_extent)
 
         # get plotting function, stopping if the engine cannot draw this plot
-        if base_plot_type == "statsummary":
-            func_name = "make_table"
-        elif base_plot_type in ["fairmode-target", "fairmode-statsummary"]:
-            func_name = "make_{}".format(base_plot_type.replace("-", "_"))
+        if base_plot_type in ["fairmode-target", "fairmode-statsummary"]:
+            func_name = "make_{}".format(correct_plot_type_name(base_plot_type))
         elif base_plot_type != "legend":
             func_name = "make_{}".format(base_plot_type.split("-")[0])
         
@@ -1340,7 +1373,6 @@ class Providentia:
                 self.plot_characteristics[plot_type],
                 plot_options,
                 stats_to_plot,
-                statsummary=True,
                 plotting_paradigm="summary",
                 stats_df=stats_df,
             )
