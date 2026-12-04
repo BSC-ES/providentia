@@ -53,7 +53,7 @@ def enable_cjk_font_fallback():
     seaborn's sns.reset_orig() on every plot-parameters refresh, which
     restores *all* rcParams (mpl.rcParams.update(mpl.rcParamsOrig)) to
     their state from before this module ever ran, silently wiping this
-    fallback back out mid-session. So Plotting.make_metadata() also
+    fallback back out mid-session. So MetadataMatplotlib.make_metadata() also
     calls this again right before it draws text, to reinstate it every
     time regardless of what reset happened in between. It's cheap
     (a handful of dict lookups plus a handful of os.path.isfile() checks)

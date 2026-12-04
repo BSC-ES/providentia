@@ -20,6 +20,7 @@ from .plots.table import TableMatplotlib
 from .plots.fairmode_statsummary import FairmodeStatsummaryMatplotlib
 from .plots.contingency_table import ContingencyTableMatplotlib
 from .plots.scatter import ScatterMatplotlib
+from .plots.metadata import MetadataMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -48,6 +49,7 @@ class PlottingMatplotlib(Plotting):
         self.fairmode_statsummary = FairmodeStatsummaryMatplotlib(self)
         self.contingencytable = ContingencyTableMatplotlib(self)
         self.scatter = ScatterMatplotlib(self)
+        self.metadata = MetadataMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -616,6 +618,39 @@ class PlottingMatplotlib(Plotting):
         """
 
         return self.scatter.make_scatter(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+        )
+
+    def make_metadata(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+    ):
+        """
+        Draws the metadata plot, see MetadataMatplotlib.make_metadata.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        """
+
+        return self.metadata.make_metadata(
             relevant_axis,
             networkspeci,
             data_labels,
