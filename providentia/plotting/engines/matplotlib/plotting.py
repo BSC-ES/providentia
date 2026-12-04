@@ -494,14 +494,12 @@ class PlottingMatplotlib(Plotting):
         plot_characteristics,
         plot_options,
         zstats=None,
-        statsummary=False,
         subsection=None,
         plotting_paradigm=None,
         stats_df=None,
     ):
         """
-        Draws the table, see TableTableMatplotlib.make_table, or with statsummary the statsummary,
-        see make_statsummary.
+        Draws the table, see TableTableMatplotlib.make_table.
 
         Parameters
         ----------
@@ -517,8 +515,6 @@ class PlottingMatplotlib(Plotting):
             Options to configure plot.
         zstats : list, optional
             Statistics.
-        statsummary : boolean, optional
-            To make the statsummary instead of the table.
         subsection : str, optional
             Currently active subsection.
         plotting_paradigm : str, optional
@@ -526,19 +522,6 @@ class PlottingMatplotlib(Plotting):
         stats_df : pandas dataframe, optional
             Dataframe of previously calculated statistics.
         """
-
-        if statsummary:
-            return self.make_statsummary(
-                relevant_axis,
-                networkspeci,
-                data_labels,
-                plot_characteristics,
-                plot_options,
-                zstats=zstats,
-                subsection=subsection,
-                plotting_paradigm=plotting_paradigm,
-                stats_df=stats_df,
-            )
 
         return self.table.make_table(
             relevant_axis,

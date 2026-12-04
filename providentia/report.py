@@ -3484,7 +3484,7 @@ class Report:
             if (len(stats_df.index) > 0) & (not stats_df.isnull().values.all()):
                 if base_plot_type == "statsummary":
                     # make statsummary
-                    func = getattr(self.plotting, "make_table")
+                    func = getattr(self.plotting, "make_statsummary")
                     func(
                         relevant_axis,
                         networkspeci,
@@ -3492,7 +3492,6 @@ class Report:
                         self.plot_characteristics[plot_type],
                         plot_options,
                         stats,
-                        statsummary=True,
                         subsection=self.subsection,
                         plotting_paradigm=plotting_paradigm,
                         stats_df=stats_df,

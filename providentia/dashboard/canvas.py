@@ -1720,9 +1720,7 @@ class Canvas(FigureCanvas):
                 plot_options = copy.deepcopy(self.current_plot_options[plot_type])
 
                 # get plotting function for specific plot
-                if plot_type in ['table', 'statsummary']:
-                    func = getattr(self.plotting, "make_table")
-                elif plot_type in ["fairmode-target", "fairmode-statsummary"]:
+                if plot_type in ["fairmode-target", "fairmode-statsummary"]:
                     func = getattr(
                         self.plotting, "make_{}".format(plot_type.replace("-", "_"))
                     )
@@ -1877,13 +1875,11 @@ class Canvas(FigureCanvas):
                 # make statsummary plot
                 elif plot_type in ['statsummary', 'table']:
                     if plot_type == 'statsummary':
-                        statsummary = True
                         if "bias" in plot_options:
                             relevant_zstats = self.active_statsummary_stats["modbias"]
                         else:
                             relevant_zstats = self.active_statsummary_stats["basic"]
                     else:
-                        statsummary = False
                         # TODO: Get bias stat if bias in plot options
                         relevant_zstats = [self.table_stat.currentText()]
                     func(
@@ -1893,7 +1889,6 @@ class Canvas(FigureCanvas):
                         self.plot_characteristics[plot_type],
                         plot_options,
                         zstats=relevant_zstats,
-                        statsummary=statsummary,
                     )
                 # make taylor diagram
                 elif plot_type == "taylor":

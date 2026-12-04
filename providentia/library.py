@@ -1137,9 +1137,7 @@ class Providentia:
             map_extent = copy.deepcopy(self.map_extent)
 
         # get plotting function, stopping if the engine cannot draw this plot
-        if base_plot_type == "statsummary":
-            func_name = "make_table"
-        elif base_plot_type in ["fairmode-target", "fairmode-statsummary"]:
+        if base_plot_type in ["fairmode-target", "fairmode-statsummary"]:
             func_name = "make_{}".format(base_plot_type.replace("-", "_"))
         elif base_plot_type != "legend":
             func_name = "make_{}".format(base_plot_type.split("-")[0])
@@ -1375,7 +1373,6 @@ class Providentia:
                 self.plot_characteristics[plot_type],
                 plot_options,
                 stats_to_plot,
-                statsummary=True,
                 plotting_paradigm="summary",
                 stats_df=stats_df,
             )
