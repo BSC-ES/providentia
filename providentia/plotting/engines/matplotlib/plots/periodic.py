@@ -175,18 +175,11 @@ class PeriodicMatplotlib(PeriodicPlot):
                 # get x_grid for period
                 x_grid = period_x_grid[period_ii]
 
-                # set xaxis position of each violin
-                if relevant_temporal_resolution == "hour":
-                    if self.plotting.read_instance.active_resolution == "3hourly":
-                        period_pos = period_ii * 3
-                    elif self.plotting.read_instance.active_resolution == "6hourly":
-                        period_pos = period_ii * 6
-                    else:
-                        period_pos = period_ii
-                elif relevant_temporal_resolution == "month":
-                    period_pos = period_ii + 1
-                else:
-                    period_pos = period_ii
+                # set xaxis position of each violin: the period itself (hour 0-23,
+                # day of the week 0-6, month 1-12), as the medians are drawn at, so that
+                # a period without data (e.g. a selection of one month) does not shift
+                # the violins of the periods after it
+                period_pos = periods[period_ii]
 
                 PDF_sampled = PDFs_sampled[data_label_ii, period_ii, :]
                 if not np.all(np.isnan(PDF_sampled)):
