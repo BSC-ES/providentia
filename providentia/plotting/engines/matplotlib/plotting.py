@@ -23,6 +23,7 @@ from .plots.scatter import ScatterMatplotlib
 from .plots.metadata import MetadataMatplotlib
 from .plots.boxplot import BoxplotMatplotlib
 from .plots.histogram import HistogramMatplotlib
+from .plots.periodic import PeriodicMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -54,6 +55,7 @@ class PlottingMatplotlib(Plotting):
         self.metadata = MetadataMatplotlib(self)
         self.boxplot = BoxplotMatplotlib(self)
         self.histogram = HistogramMatplotlib(self)
+        self.periodic = PeriodicMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -746,6 +748,43 @@ class PlottingMatplotlib(Plotting):
             n_bins=n_bins,
             zstat=zstat,
             station_statistic_range=station_statistic_range,
+        )
+
+    def make_periodic(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        zstat=None,
+    ):
+        """
+        Draws the periodic statistic or the periodic violin, see PeriodicMatplotlib.make_periodic.
+
+        Parameters
+        ----------
+        relevant_axis : dict
+            Axis to plot on per temporal resolution.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        zstat : str, optional
+            Statistic to plot; the periodic violin when not given.
+        """
+
+        return self.periodic.make_periodic(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            zstat=zstat,
         )
 
     def remove_axis_objects(
