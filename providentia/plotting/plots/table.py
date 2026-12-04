@@ -115,67 +115,9 @@ class TablePlot:
             else:
                 networkspecies = [networkspeci]
 
-            rows = []
-            for selected_networkspeci in networkspecies:
-                # get valid data labels for networkspeci
-                valid_data_labels = self.plotting.canvas_instance.selected_station_data_labels[
-                    selected_networkspeci
-                ]
-                # cut data_labels for those in valid data labels
-                cut_data_labels = [
-                    data_label for data_label in data_labels if data_label in valid_data_labels
-                ]
-                for dl in cut_data_labels:
-                    if bias:
-                        stat_per_data_labels = calculate_statistic(
-                                self.plotting.read_instance,
-                                self.plotting.canvas_instance,
-                                selected_networkspeci,
-                                zstats,
-                                [self.plotting.read_instance.observations_data_label],
-                                [dl],
-                            )
-                    else:
-                        stat_per_data_labels = calculate_statistic(
-                                self.plotting.read_instance,
-                                self.plotting.canvas_instance, 
-                                selected_networkspeci, 
-                                zstats, 
-                                [dl], 
-                                [])
-
-                    if len(zstats) == 1:
-                        stat_per_data_labels = {zstats[0]: stat_per_data_labels}
-
-                    # get floats instead of arrays with 1 element each and save
-                    # convert arrays([x]) -> x
-                    stat_values = {
-                        stat: (
-                            float(value[0])
-                            if isinstance(value, np.ndarray)
-                            else float(value)
-                        )
-                        for stat, value in stat_per_data_labels.items()
-                    }
-                    rows.append({
-                        "subsections": "Unique",
-                        "networkspecies": selected_networkspeci,
-                        "labels": dl,
-                        **stat_values,
-                    })
-
-            stats_df = (
-                pd.DataFrame(rows)
-                .set_index(["subsections", "networkspecies", "labels"])
+            stats_df = self.calculate_stats_df(
+                networkspecies, data_labels, zstats, bias, statsummary
             )
-            
-            # for table, set data labels as column and one row per networkspeci
-            if not statsummary:
-                stats_df = stats_df[zstats[0]].unstack("labels")
-                stats_df = stats_df.reindex(networkspecies, level="networkspecies")
-                stats_df = stats_df.reindex(
-                    columns=[dl for dl in data_labels if dl in stats_df.columns]
-                )
 
         # when we have 1 stat in the statsummary, the column name is 0
         # we need to rename it to the stat name
@@ -333,3 +275,93 @@ class TablePlot:
             col_colours,
             bias,
         )
+
+    def calculate_stats_df(self, networkspecies, data_labels, zstats, bias, statsummary):
+        """
+        Calculates the statistics per networkspeci and data label, in the form the report
+        passes them to get_data, with "Unique" as the only subsection.
+
+        Parameters
+        ----------
+        networkspecies : list
+            Networkspecies shown.
+        data_labels : list
+            Data arrays to plot.
+        zstats : list
+            Statistics.
+        bias : bool
+            Whether the statistics are calculated against the observations.
+        statsummary : bool
+            Whether it is a statsummary (several statistics) rather than a table.
+
+        Returns
+        -------
+        pandas.DataFrame
+            For a statsummary, one row per (subsections, networkspecies, labels) and one
+            column per statistic; for a table, one row per (subsections, networkspecies)
+            and one column per data label.
+        """
+
+        rows = []
+        for selected_networkspeci in networkspecies:
+            # get valid data labels for networkspeci
+            valid_data_labels = self.plotting.canvas_instance.selected_station_data_labels[
+                selected_networkspeci
+            ]
+            # cut data_labels for those in valid data labels
+            cut_data_labels = [
+                data_label for data_label in data_labels if data_label in valid_data_labels
+            ]
+            for dl in cut_data_labels:
+                if bias:
+                    stat_per_data_labels = calculate_statistic(
+                            self.plotting.read_instance,
+                            self.plotting.canvas_instance,
+                            selected_networkspeci,
+                            zstats,
+                            [self.plotting.read_instance.observations_data_label],
+                            [dl],
+                        )
+                else:
+                    stat_per_data_labels = calculate_statistic(
+                            self.plotting.read_instance,
+                            self.plotting.canvas_instance, 
+                            selected_networkspeci, 
+                            zstats, 
+                            [dl], 
+                            [])
+
+                if len(zstats) == 1:
+                    stat_per_data_labels = {zstats[0]: stat_per_data_labels}
+
+                # get floats instead of arrays with 1 element each and save
+                # convert arrays([x]) -> x
+                stat_values = {
+                    stat: (
+                        float(value[0])
+                        if isinstance(value, np.ndarray)
+                        else float(value)
+                    )
+                    for stat, value in stat_per_data_labels.items()
+                }
+                rows.append({
+                    "subsections": "Unique",
+                    "networkspecies": selected_networkspeci,
+                    "labels": dl,
+                    **stat_values,
+                })
+
+        stats_df = (
+            pd.DataFrame(rows)
+            .set_index(["subsections", "networkspecies", "labels"])
+        )
+        
+        # for table, set data labels as column and one row per networkspeci
+        if not statsummary:
+            stats_df = stats_df[zstats[0]].unstack("labels")
+            stats_df = stats_df.reindex(networkspecies, level="networkspecies")
+            stats_df = stats_df.reindex(
+                columns=[dl for dl in data_labels if dl in stats_df.columns]
+            )
+
+        return stats_df
