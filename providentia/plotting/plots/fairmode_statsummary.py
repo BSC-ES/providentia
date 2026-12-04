@@ -3,12 +3,10 @@ import numpy as np
 
 from ...calculate import ModBias
 from ...read_aux import get_valid_metadata
-from ...statistics import get_fairmode_data
-from ..plot_aux import get_fairmode_RV_exceendance
-from ..plotting import fairmode_settings
+from .fairmode import FairmodePlot
 
 
-class FairmodeStatsummaryPlot:
+class FairmodeStatsummaryPlot(FairmodePlot):
     """FAIRMODE statsummary data; the matplotlib FAIRMODE statsummary class inherits it and draws"""
 
     def __init__(self, plotting):
@@ -22,7 +20,7 @@ class FairmodeStatsummaryPlot:
             with the read and canvas instances and the plot element tracking.
         """
 
-        self.plotting = plotting
+        super().__init__(plotting)
 
     def get_data(
         self, networkspeci, data_labels, plot_characteristics
@@ -60,9 +58,7 @@ class FairmodeStatsummaryPlot:
         # resample to daily for PM10 and PM2.5 if data is hourly
         # get MDA8 for ozone if data is hourly
         # finally filter by coverage
-        data, valid_station_idxs = get_fairmode_data(
-            self.plotting.read_instance, self.plotting.canvas_instance, networkspeci, data_labels
-        )
+        data, valid_station_idxs = self.filter_data(networkspeci, data_labels)
 
         # skip if there is no valid data (the dashboard tells the user and clears the plot)
         # library and report modes are already handling this in advance
@@ -75,18 +71,7 @@ class FairmodeStatsummaryPlot:
 
         # get settings
         speci = networkspeci.split("|")[1]
-        u_95r_RV = fairmode_settings[speci].get("u_95r_RV")
-        RV = fairmode_settings[speci].get("RV")
-        alpha = fairmode_settings[speci].get("alpha")
-        beta = fairmode_settings[speci].get("beta")
-        exc_threshold = fairmode_settings[speci].get("exc_threshold")
-        percentile = fairmode_settings[speci].get("percentile")
-        units = fairmode_settings[speci].get("units")
-
-        # get RV and exceedance threshold per units
-        RV, exc_threshold = get_fairmode_RV_exceendance(
-            self.plotting.read_instance, speci, RV, exc_threshold, units
-        )
+        settings = self.get_settings(speci)
 
         # get station references
         valid_station_references = get_valid_metadata(
@@ -138,7 +123,7 @@ class FairmodeStatsummaryPlot:
         subplots = dict(plot_characteristics["auxiliar"]["subplots"])
 
         # get the variable that tells you if there are exceedances in this species
-        has_exceedances = exc_threshold is not None
+        has_exceedances = settings["exc_threshold"] is not None
 
         # if there is no threshold don't create the exceedances row, and keep
         # the separator after the observation rows by moving it to the mean row
@@ -168,12 +153,12 @@ class FairmodeStatsummaryPlot:
                 mean, exc, t_bias, t_R, t_sd, h_perc = ModBias.calculate_fairmode_stats(
                     st_observations_data,
                     st_model_data,
-                    u_95r_RV,
-                    RV,
-                    alpha,
-                    beta,
-                    exc_threshold,
-                    percentile,
+                    settings["u_95r_RV"],
+                    settings["RV"],
+                    settings["alpha"],
+                    settings["beta"],
+                    settings["exc_threshold"],
+                    settings["percentile"],
                     "summary",
                 )
 
@@ -203,4 +188,4 @@ class FairmodeStatsummaryPlot:
 
             statistics[data_label] = statistics_list
 
-        return cut_data_labels, statistics, subplots, stations, exc_threshold
+        return cut_data_labels, statistics, subplots, stations, settings["exc_threshold"]

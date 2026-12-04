@@ -5,13 +5,11 @@ import pandas as pd
 from ...calculate import ModBias
 from ...dashboard.components.legend import Legend
 from ...read_aux import get_valid_metadata
-from ...statistics import get_fairmode_data
 from ...warnings_prv import show_message
-from ..plot_aux import get_fairmode_RV_exceendance
-from ..plotting import fairmode_settings
+from .fairmode import FairmodePlot
 
 
-class FairmodeTargetPlot:
+class FairmodeTargetPlot(FairmodePlot):
     """FAIRMODE target data; the matplotlib FAIRMODE target class inherits it and draws"""
 
     def __init__(self, plotting):
@@ -25,7 +23,7 @@ class FairmodeTargetPlot:
             with the read and canvas instances and the plot element tracking.
         """
 
-        self.plotting = plotting
+        super().__init__(plotting)
 
         # annotation text of the last plot and the colour of each of its parts, set by
         # get_data and read by format_plot_options (engines/matplotlib/plot_options.py)
@@ -63,9 +61,7 @@ class FairmodeTargetPlot:
         # resample to daily for PM10 and PM2.5 if data is hourly
         # get MDA8 for ozone if data is hourly
         # finally filter by coverage
-        data, valid_station_idxs = get_fairmode_data(
-            self.plotting.read_instance, self.plotting.canvas_instance, networkspeci, data_labels
-        )
+        data, valid_station_idxs = self.filter_data(networkspeci, data_labels)
 
         # skip making plot if there is no valid data
         # library and report modes are already handling this in advance
@@ -84,19 +80,7 @@ class FairmodeTargetPlot:
 
         # get settings
         speci = networkspeci.split("|")[1]
-        u_95r_RV = fairmode_settings[speci].get("u_95r_RV")
-        RV = fairmode_settings[speci].get("RV")
-        alpha = fairmode_settings[speci].get("alpha")
-        beta = fairmode_settings[speci].get("beta")
-        coverage = fairmode_settings[speci].get("coverage")
-        exc_threshold = fairmode_settings[speci].get("exc_threshold")
-        percentile = fairmode_settings[speci].get("percentile")
-        units = fairmode_settings[speci].get("units")
-
-        # get RV and exceedance threshold per units
-        RV, exc_threshold = get_fairmode_RV_exceendance(
-            self.plotting.read_instance, speci, RV, exc_threshold, units
-        )
+        settings = self.get_settings(speci)
 
         # get metadata without nans
         classification_type = plot_characteristics["markers"]["type"].lower()
@@ -156,14 +140,14 @@ class FairmodeTargetPlot:
         self.annotate_text = []
         self.annotate_colour = []
         if "parameters" in plot_characteristics["annotate_options"]:
-            self.annotate_text.append(f"α={alpha}")
-            self.annotate_text.append(f"\nβ={beta}")
-            self.annotate_text.append(f"\nRV={RV}")
-            self.annotate_text.append(f"\nU₉₅,ᵣᴿⱽ={u_95r_RV}")
+            self.annotate_text.append(f"α={settings['alpha']}")
+            self.annotate_text.append(f"\nβ={settings['beta']}")
+            self.annotate_text.append(f"\nRV={settings['RV']}")
+            self.annotate_text.append(f"\nU₉₅,ᵣᴿⱽ={settings['u_95r_RV']}")
             self.annotate_colour.extend(["black"] * 4)
         if "covered_stations" in plot_characteristics["annotate_options"]:
             self.annotate_text.append(
-                f"\n\n{n_stations} stations with\ncoverage above {coverage}%"
+                f"\n\n{n_stations} stations with\ncoverage above {settings['coverage']}%"
             )
             self.annotate_colour.append("black")
 
@@ -202,12 +186,12 @@ class FairmodeTargetPlot:
                 x, y, mqi = ModBias.calculate_fairmode_stats(
                     st_observations_data,
                     st_model_data,
-                    u_95r_RV,
-                    RV,
-                    alpha,
-                    beta,
-                    exc_threshold,
-                    percentile,
+                    settings["u_95r_RV"],
+                    settings["RV"],
+                    settings["alpha"],
+                    settings["beta"],
+                    settings["exc_threshold"],
+                    settings["percentile"],
                     "target",
                 )
 

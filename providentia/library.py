@@ -13,7 +13,7 @@ import cartopy.crs as ccrs
 import yaml
 import warnings
 
-from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, Tee
+from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, Tee, correct_plot_type_name
 from .configuration import load_conf
 from .configuration import ProvConfiguration
 from .dashboard.fields_menus import (
@@ -46,7 +46,6 @@ from .statistics import (
     calculate_statistic,
     generate_colourbar,
     generate_colourbar_detail,
-    get_fairmode_data,
     get_gridded_statistic,
     get_selected_station_count,
     get_selected_station_data,
@@ -1027,13 +1026,16 @@ class Providentia:
                 show_message(self, msg)
                 return
 
-            # skip making plot if there is no valid data
-            data, valid_station_idxs = get_fairmode_data(
-                self, self, networkspeci, self.data_labels
-            )
-            if not any(valid_station_idxs):
-                self.logger.info(f"No data after filtering by coverage for {speci}.")
-                return
+            # skip making plot if there is no valid data; an engine without the FAIRMODE
+            # plots (plotly) has no object to filter with, and the engine check below says so
+            fairmode_plot = getattr(self.plotting, correct_plot_type_name(base_plot_type), None)
+            if fairmode_plot is not None:
+                data, valid_station_idxs = fairmode_plot.filter_data(
+                    networkspeci, self.data_labels
+                )
+                if not any(valid_station_idxs):
+                    self.logger.info(f"No data after filtering by coverage for {speci}.")
+                    return
 
         if base_plot_type == "contingencytable":
             # warning for contingency table if species aren't PM2.5, PM10, NO2, O3, or SO2

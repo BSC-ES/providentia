@@ -21,6 +21,7 @@ from providentia.auxiliar import (
     join,
     expand_plot_characteristics,
     resolve_plots_or_preset,
+    correct_plot_type_name,
 )
 from .configuration import load_conf
 from .configuration import ProvConfiguration
@@ -60,7 +61,6 @@ from .read_aux import (
 from .statistics import (
     boxplot_inner_fences,
     calculate_statistic,
-    get_fairmode_data,
     generate_colourbar,
     get_gridded_statistic,
     get_selected_station_count,
@@ -1765,9 +1765,9 @@ class Report:
                     continue
 
                 # skip making plot if there is no valid data
-                data, valid_station_idxs = get_fairmode_data(
-                    self, self, networkspeci, self.data_labels
-                )
+                data, valid_station_idxs = getattr(
+                    self.plotting, correct_plot_type_name(base_plot_type)
+                ).filter_data(networkspeci, self.data_labels)
                 if not any(valid_station_idxs):
                     self.logger.info(
                         f"No data to generate FAIRMODE plot after filtering by coverage for {speci}."
@@ -2105,9 +2105,9 @@ class Report:
                         continue
 
                     # skip making plot if there is no valid data
-                    data, valid_station_idxs = get_fairmode_data(
-                        self, self, networkspeci, self.data_labels
-                    )
+                    data, valid_station_idxs = getattr(
+                        self.plotting, correct_plot_type_name(base_plot_type)
+                    ).filter_data(networkspeci, self.data_labels)
                     if not any(valid_station_idxs):
                         self.logger.info(
                             f"No data to generate FAIRMODE plot after filtering by coverage for {speci} in {self.current_station_name}."

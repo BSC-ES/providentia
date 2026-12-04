@@ -457,52 +457,6 @@ def get_hex_code(colour):
     return hex_colour
 
 
-def get_fairmode_RV_exceendance(read_instance, speci, RV, exc_threshold, units):
-    """
-    Convert standard GHOST units of RV and exceedances to actual ones
-
-    Parameters
-    ----------
-    read_instance : object
-        Instance of class Dashboard or Report.
-    speci : str
-        Speci to plot.
-    RV : float
-        Reference value.
-    exc_threshold : float
-        Exceedance threshold.
-    units : str
-        Units of the input RV and exceedance threshold.
-
-    Returns
-    -------
-    RV : float
-        Reference value in GHOST units.
-    exc_threshold : float
-        Exceedance threshold in GHOST units.
-    """
-
-    # get input and output units
-    standard_parameter_speci = read_instance.parameter_dictionary[speci]
-    initial_units = units
-    final_units = read_instance.measurement_units[speci]
-
-    # convert units using conversion factor
-    conversion_factor = get_conversion_factor(
-        initial_units, final_units, standard_parameter_speci
-    )
-    if isinstance(conversion_factor, str):
-        read_instance.logger.error(conversion_factor)
-        sys.exit(1)
-    RV *= conversion_factor
-
-    # threshold can be None, as in the case of pm2p5
-    if exc_threshold is not None:
-        exc_threshold *= conversion_factor
-
-    return RV, exc_threshold
-
-
 def get_multispecies_conversion_factor(read_instance, speci):
     """
     Get conversion factor from original data units to multispecies units defined in configuration
