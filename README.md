@@ -5,10 +5,6 @@
 
 Providentia is an evaluation software package developed at the [Barcelona Supercomputing Center](https://www.bsc.es/) (BSC-CNS) for the in-depth analysis of in-situ surface observations and colocated model output, tailored specifically for the atmospheric science community.
 
-It covers the whole chain of an evaluation: getting the observations and the model output, colocating the model output with the observational stations, and analysing them together.
-
-![Providentia workflow: from the command line or a script, a configuration file drives three modes, Download, Interpolation and Analysis](docs/source/uploads/workflow.svg)
-
 Providentia has a variety of use modes:
 
 1. **[Download](https://providentia.readthedocs.io/en/latest/Download-mode.html)**: automatically retrieves and formats observational and model datasets.
@@ -18,7 +14,9 @@ Providentia has a variety of use modes:
    * [Report](https://providentia.readthedocs.io/en/latest/Report.html), for more exhaustive evaluations, generating PDF reports
    * [Library](https://providentia.readthedocs.io/en/latest/Library-mode.html), for use of Providentia's backend functions in personal scripts or [Jupyter notebooks](https://providentia.readthedocs.io/en/latest/Notebooks.html)
 
-![Providentia dashboard: a map of the EBAS ozone stations, with the hourly timeseries, the statistics summary, the distribution and the daily, monthly and weekly cycles of the observations and five CAMS models](docs/source/uploads/providentia.png)
+Together they cover the whole chain of an evaluation, from getting the observations and the model output to colocating and analysing them:
+
+![Providentia workflow: from the command line or a script, a configuration file drives three modes, Download, Interpolation and Analysis](docs/source/uploads/workflow.svg)
 
 ## Getting started
 
