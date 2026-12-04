@@ -2,23 +2,22 @@
 
 ## Overview
 
-Providentia is an evaluation software package developed at the Barcelona Supercomputing Center for the in-depth analysis of in-situ surface observations and colocated model output, tailored specifically for the atmospheric science community.
+Providentia is an evaluation software package developed at the [Barcelona Supercomputing Center](https://www.bsc.es/) (BSC-CNS) for the in-depth analysis of in-situ surface observations and colocated model output, tailored specifically for the atmospheric science community.
+
+It covers the whole chain of an evaluation: getting the observations and the model output, colocating the model output with the observational stations, and analysing them together.
+
+![Providentia workflow](uploads/workflow.svg)
 
 Providentia has a variety of use modes:
 
-* [Download](Download-mode), to automatically retrieve and format observational and model datasets
-* [Interpolation](Interpolation), to spatially colocate model output with observational stations
-* [Dashboard](Dashboard), for interactive quick-look visualisations 
-* [Report](Report), for more exhaustive evaluations, generating PDF reports
-* [Library](Library-mode), for use of Providentia's backend functions in personal scripts or [Jupyter notebooks](Notebooks)
+1. **[Download](Download-mode)**: automatically retrieves and formats observational and model datasets.
+2. **[Interpolation](Interpolation)**: spatially colocates model output with the observational stations.
+3. **Analysis**: three ways to look at the data:
+   * [Dashboard](Dashboard), for interactive quick-look visualisations
+   * [Report](Report), for more exhaustive evaluations, generating PDF reports
+   * [Library](Library-mode), for use of Providentia's backend functions in personal scripts or [Jupyter notebooks](Notebooks)
 
-![providentia](uploads/providentia.png)
-
-## How it works
-
-Every mode reads the same configuration file, and runs through the command line or in a script or notebook.
-
-![Providentia workflow](uploads/workflow.svg)
+![Providentia dashboard: a map of the EBAS ozone stations, with the hourly timeseries, the statistics summary, the distribution and the daily, monthly and weekly cycles of the observations and five CAMS models](uploads/providentia.png)
 
 ## Getting started
 
@@ -41,7 +40,5 @@ If you encounter a bug while using Providentia, and would like to report it to t
 If you wish to request a new feature follow the same steps, except for step 3 select 'Blank Issue', and fully detail the new feature you would like. 
 
 ## Developers
-
-Providentia is developed at the [Barcelona Supercomputing Centre](https://www.bsc.es/) (BSC-CNS).
 
 See here for more information on the developers: [Meet the team](Meet-the-team)
