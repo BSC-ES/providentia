@@ -26,7 +26,7 @@ from .plots.histogram import HistogramMatplotlib
 from .plots.periodic import PeriodicMatplotlib
 from .plots.taylor import TaylorMatplotlib
 from .plots.fairmode_target import FairmodeTargetMatplotlib
-from .plots.heatmap import HeatmapMatplotlib
+from .plots.table_heatmap import TableHeatmapMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -62,7 +62,7 @@ class PlottingMatplotlib(Plotting):
         self.periodic = PeriodicMatplotlib(self)
         self.taylor = TaylorMatplotlib(self)
         self.fairmode_target = FairmodeTargetMatplotlib(self)
-        self.heatmap = HeatmapMatplotlib(self)
+        self.heatmap = TableHeatmapMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -931,7 +931,7 @@ class PlottingMatplotlib(Plotting):
         stats_df=None,
     ):
         """
-        Draws the heatmap, see HeatmapMatplotlib.make_heatmap.
+        Draws the heatmap, see TableHeatmapMatplotlib.make_heatmap.
 
         Parameters
         ----------

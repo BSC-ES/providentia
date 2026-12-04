@@ -6,7 +6,7 @@ from packaging.version import Version
 import pandas as pd
 import seaborn as sns
 
-from ....plots.heatmap import HeatmapPlot
+from ....plots.table_heatmap import TableHeatmapPlot
 from ....plot_aux import round_decimal_places
 from .. import plot_formatting
 from .....statistics import (
@@ -17,12 +17,12 @@ from .....statistics import (
 from .....dashboard.components.legend import Legend
 
 
-class HeatmapMatplotlib(HeatmapPlot):
+class TableHeatmapMatplotlib(TableHeatmapPlot):
     """Heatmap drawn with matplotlib, held by PlottingMatplotlib as self.heatmap"""
 
     def __init__(self, plotting):
         """
-        Initialise the HeatmapMatplotlib instance.
+        Initialise the TableHeatmapMatplotlib instance.
 
         Parameters
         ----------
@@ -135,9 +135,7 @@ class HeatmapMatplotlib(HeatmapPlot):
         self.ax.set_ylabel("")
 
         # set the tick labels, and the separators and names of a multispecies heatmap
-        self.set_ticklabels(
-            stats_df, subsections, networkspecies, data_labels, plot_options, plotting_paradigm
-        )
+        self.set_ticklabels(stats_df, subsections, networkspecies, plot_options, plotting_paradigm)
 
         # fit heatmap in its dashboard position
         slot = getattr(self.plotting.canvas_instance, "heatmap_slot", None)
@@ -196,9 +194,7 @@ class HeatmapMatplotlib(HeatmapPlot):
             networkspeci.split("|")[-1],
         )
 
-    def set_ticklabels(
-        self, stats_df, subsections, networkspecies, data_labels, plot_options, plotting_paradigm
-    ):
+    def set_ticklabels(self, stats_df, subsections, networkspecies, plot_options, plotting_paradigm):
         """
         Sets the tick labels of the heatmap: the rows (networkspecies or subsections) and,
         outside the dashboard, the columns (data labels); for a multispecies report summary
@@ -212,8 +208,6 @@ class HeatmapMatplotlib(HeatmapPlot):
             Subsections in the statistics.
         networkspecies : list
             Networkspecies shown.
-        data_labels : list
-            Data arrays passed to plot.
         plot_options : list
             Options to configure plot.
         plotting_paradigm : str
@@ -275,7 +269,7 @@ class HeatmapMatplotlib(HeatmapPlot):
 
         networkspecies = list(stats_df.index.get_level_values("networkspecies")[:: (len(subsections))])
         n_rows = len(subsections) * len(networkspecies)
-        n_cols = len(data_labels)
+        n_cols = len(stats_df.columns)
 
         # format for multispecies
         if "multispecies" in plot_options:

@@ -1,4 +1,4 @@
-""" Data shared by the table plots (table, statsummary and heatmap), for both engines """
+""" Data shared by the table plots (table, statsummary and heatmap) """
 import copy
 
 import numpy as np
@@ -11,7 +11,7 @@ from ..plot_aux import get_multispecies_conversion_factor, round_decimal_places
 
 
 class TablePlot:
-    """Data shared by the table plots; TableTablePlot and TableStatsummaryPlot inherit it"""
+    """Data shared by the table plots; TableTablePlot, TableStatsummaryPlot and TableHeatmapPlot inherit it"""
 
     def __init__(self, plotting):
         """
@@ -25,6 +25,100 @@ class TablePlot:
         """
 
         self.plotting = plotting
+
+    def get_networkspecies(self, networkspeci, plot_options):
+        """
+        Gets the networkspecies shown: one, or in a multispecies plot all those passed.
+        In the dashboard it also sets the multispecies option in plot_options (in place),
+        on when more than one networkspeci is passed.
+
+        Parameters
+        ----------
+        networkspeci : str or list
+            Current networkspeci (e.g. EBAS|sconco3), or the networkspecies to show together.
+        plot_options : list
+            Options to configure plot.
+
+        Returns
+        -------
+        networkspeci : str
+            The current networkspeci (the first, when several are passed).
+        networkspecies : list
+            The networkspecies shown.
+        """
+
+        # normalise networkspeci argument - it may be a single networkspeci (str)
+        # or a list of networkspecies to show together (multispecies plots), e.g.
+        # from a plot's checkable networkspecies combobox selection
+        if isinstance(networkspeci, (list, tuple)):
+            all_networkspecies = list(networkspeci)
+            networkspeci = all_networkspecies[0]
+        else:
+            all_networkspecies = [networkspeci]
+
+        # always make multispecies plot if there is more than one networkspeci and plot can be multispecies
+        # remove first to make sure we don't use a previous appended multispecies
+        if self.plotting.read_instance.mode == "dashboard":
+            if 'multispecies' in plot_options:
+                plot_options.remove('multispecies')
+            if ((len(all_networkspecies) > 1)
+                and ('multispecies' not in plot_options)):
+                plot_options.append('multispecies')
+
+        if "multispecies" in plot_options:
+            networkspecies = all_networkspecies
+        else:
+            networkspecies = [networkspeci]
+
+        return networkspeci, networkspecies
+
+    def cut_stats_df(
+        self, stats_df, networkspeci, zstats, base_plot_type, plot_options, subsection, plotting_paradigm
+    ):
+        """
+        Cuts the statistics to the rows shown: those of the current networkspeci unless it
+        is a multispecies plot (whose statistics are then converted to the multispecies
+        units, if asked), and those of the current subsection on a report's station page.
+
+        Parameters
+        ----------
+        stats_df : pandas dataframe
+            Statistics per (subsections, networkspecies) row, or per
+            (subsections, networkspecies, labels) row for the statsummary.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        zstats : list
+            Statistics.
+        base_plot_type : str
+            Plot type ("table", "statsummary" or "heatmap"), for the unit conversion.
+        plot_options : list
+            Options to configure plot.
+        subsection : str
+            Currently active subsection.
+        plotting_paradigm : str
+            Plotting paradigm (summary or station report).
+
+        Returns
+        -------
+        pandas dataframe
+            Statistics of the rows shown.
+        """
+
+        if "multispecies" not in plot_options:
+            # if not multispecies, get data for the current / first networkspeci only
+            stats_df = stats_df.iloc[
+                stats_df.index.get_level_values("networkspecies") == networkspeci
+            ]
+        elif self.plotting.read_instance.multispecies_units is not None:
+            # convert units
+            stats_df = self.convert_multispecies_df_units(stats_df, zstats, base_plot_type)
+
+        if plotting_paradigm == "station":
+            stats_df = stats_df.iloc[
+                stats_df.index.get_level_values("subsections") == subsection
+            ]
+
+        return stats_df
 
     def prepare_stats_df(
         self,
@@ -78,14 +172,8 @@ class TablePlot:
             True if the statistics are of the bias.
         """
 
-        # normalise networkspeci argument - it may be a single networkspeci (str)
-        # or a list of networkspecies to show together (multispecies plots), e.g.
-        # from a plot's checkable networkspecies combobox selection
-        if isinstance(networkspeci, (list, tuple)):
-            all_networkspecies = list(networkspeci)
-            networkspeci = all_networkspecies[0]
-        else:
-            all_networkspecies = [networkspeci]
+        # get the networkspecies shown
+        networkspeci, networkspecies = self.get_networkspecies(networkspeci, plot_options)
 
         # bias plot?
         if "bias" in plot_options:
@@ -93,22 +181,8 @@ class TablePlot:
         else:
             bias = False
 
-        # always make multispecies plot if there is more than one networkspeci and plot can be multispecies
-        # remove first to make sure we don't use a previous appended multispecies  
-        if self.plotting.read_instance.mode == "dashboard":
-            if 'multispecies' in plot_options:
-                plot_options.remove('multispecies')
-            if ((len(all_networkspecies) > 1) 
-                and ('multispecies' not in plot_options)):
-                plot_options.append('multispecies')
-
         # in the dashboard we need to create statistical dataframe as it is not provided in function arguments
         if not isinstance(stats_df, pd.DataFrame):
-            if "multispecies" in plot_options:
-                networkspecies = all_networkspecies
-            else:
-                networkspecies = [networkspeci]
-
             stats_df = self.calculate_stats_df(
                 networkspecies, data_labels, zstats, bias, statsummary
             )
@@ -132,21 +206,16 @@ class TablePlot:
             columns[column] = new_colum_name
         stats_df = stats_df.rename(columns=columns)
 
-        # get relevant data
-        if "multispecies" not in plot_options:
-            # if not multispecies, get data for the current / first networkspeci only
-            stats_df = stats_df.iloc[
-                stats_df.index.get_level_values("networkspecies") == networkspeci
-            ]
-        elif self.plotting.read_instance.multispecies_units is not None:
-            # convert units
-            base_plot_type = "statsummary" if statsummary else "table"
-            stats_df = self.convert_multispecies_df_units(stats_df, zstats, base_plot_type)
-
-        if plotting_paradigm == "station":
-            stats_df = stats_df.iloc[
-                stats_df.index.get_level_values("subsections") == subsection
-            ]
+        # get the rows shown, in the multispecies units if asked
+        stats_df = self.cut_stats_df(
+            stats_df,
+            networkspeci,
+            zstats,
+            "statsummary" if statsummary else "table",
+            plot_options,
+            subsection,
+            plotting_paradigm,
+        )
 
         # round dataframe
         decimal_places = plot_characteristics["round_decimal_places"]["table"]
@@ -198,7 +267,9 @@ class TablePlot:
 
         return stats_df, networkspecies, subsections, bias
 
-    def calculate_stats_df(self, networkspecies, data_labels, zstats, bias, statsummary):
+    def calculate_stats_df(
+        self, networkspecies, data_labels, zstats, bias, statsummary, drop_observations=False
+    ):
         """
         Calculates the statistics per networkspeci and data label, in the form the report
         passes them to get_data, with "Unique" as the only subsection.
@@ -214,7 +285,9 @@ class TablePlot:
         bias : bool
             Whether the statistics are calculated against the observations.
         statsummary : bool
-            Whether it is a statsummary (several statistics) rather than a table.
+            Whether it is a statsummary (several statistics) rather than a table (or a heatmap).
+        drop_observations : bool, optional
+            Whether to leave out the observations, as the heatmap does for a bias statistic.
 
         Returns
         -------
@@ -234,6 +307,11 @@ class TablePlot:
             cut_data_labels = [
                 data_label for data_label in data_labels if data_label in valid_data_labels
             ]
+
+            # remove observations, for a bias statistic compared against them
+            if drop_observations and (self.plotting.read_instance.observations_data_label in cut_data_labels):
+                cut_data_labels.remove(self.plotting.read_instance.observations_data_label)
+
             for dl in cut_data_labels:
                 if bias:
                     stat_per_data_labels = calculate_statistic(
