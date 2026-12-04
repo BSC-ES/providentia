@@ -4,7 +4,7 @@ from matplotlib.offsetbox import AnchoredOffsetbox
 import matplotlib.pyplot as plt
 import mpl_toolkits.axisartist.floating_axes as fa
 
-from ...plot_formatting import (
+from .plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
     set_axis_label,

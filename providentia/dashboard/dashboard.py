@@ -47,7 +47,7 @@ from .fields_menus import (
     update_period_fields,
     update_metadata_fields,
 )
-from ..plotting.plot_formatting import format_axis
+from ..plotting.engines.matplotlib.plot_formatting import format_axis
 from .components.pop_up_window import PopUpWindow
 from ..read import DataReader
 from ..read_aux import (

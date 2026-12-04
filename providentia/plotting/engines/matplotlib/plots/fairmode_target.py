@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ....plots.fairmode_target import FairmodeTargetPlot
-from ....plot_formatting import set_axis_title
+from ..plot_formatting import set_axis_title
 from ....plotting import fairmode_settings
 
 

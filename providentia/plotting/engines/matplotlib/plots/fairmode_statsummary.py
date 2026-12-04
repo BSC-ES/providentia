@@ -1,7 +1,7 @@
 """ FAIRMODE statsummary plot drawn with matplotlib """
 import numpy as np
 
-from ....plot_formatting import set_axis_title
+from ..plot_formatting import set_axis_title
 from ....plots.fairmode_statsummary import FairmodeStatsummaryPlot
 from ....plotting import fairmode_settings
 from .....warnings_prv import show_message

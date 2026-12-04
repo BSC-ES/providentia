@@ -8,7 +8,7 @@ import seaborn as sns
 
 from ....plots.heatmap import HeatmapPlot
 from ....plot_aux import round_decimal_places
-from .... import plot_formatting
+from .. import plot_formatting
 from .....statistics import (
     generate_colourbar,
     get_z_statistic_comboboxes,

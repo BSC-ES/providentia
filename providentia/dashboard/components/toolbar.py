@@ -17,7 +17,7 @@ from ...configuration import load_conf
 from .input_dialog import InputDialog
 from .lasso_selector import LassoSelector
 from ..fields_menus import init_flags, init_qa, multispecies_conf
-from ...plotting.plot_formatting import harmonise_xy_lims_paradigm
+from ...plotting.engines.matplotlib.plot_formatting import harmonise_xy_lims_paradigm
 from ...read_aux import generate_file_trees
 from ...warnings_prv import show_message
 from ...writing import export_configuration, export_data_npz, export_netcdf

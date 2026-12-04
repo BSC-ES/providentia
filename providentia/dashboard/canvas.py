@@ -43,7 +43,7 @@ from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from ..plotting.plot_aux import (
     download_plot_data_to_csv,
 )
-from ..plotting.plot_formatting import (
+from ..plotting.engines.matplotlib.plot_formatting import (
     format_axis,
     fit_xticklabels,
     harmonise_xy_lims_paradigm,

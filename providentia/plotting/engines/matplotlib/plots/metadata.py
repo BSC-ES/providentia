@@ -1,6 +1,6 @@
 """ Metadata plot drawn with matplotlib """
 from ....plots.metadata import MetadataPlot
-from ....plot_formatting import enable_cjk_font_fallback
+from ..plot_formatting import enable_cjk_font_fallback
 
 
 class MetadataMatplotlib(MetadataPlot):

@@ -39,7 +39,7 @@ from .dashboard.fields_menus import (
 from .filter import DataFilter
 from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
 from .plotting.plot_aux import histogram_bin_target
-from .plotting.plot_formatting import (
+from .plotting.engines.matplotlib.plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
     set_axis_label,

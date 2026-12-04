@@ -6,7 +6,7 @@ import numpy as np
 
 from ....plots.boxplot import BoxplotPlot
 from ....plot_aux import get_multispecies_aliases
-from .... import plot_formatting
+from .. import plot_formatting
 from .....dashboard.components.legend import Legend
 
 
