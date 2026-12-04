@@ -1642,14 +1642,6 @@ class Canvas(FigureCanvas):
                 plot_networkspeci = self.get_plot_networkspeci(plot_type)
                 speci = plot_networkspeci.split("|")[1] if isinstance(plot_networkspeci, str) else None
                 if plot_type == "contingencytable":
-                    # if we have more than one model, skip contingency table
-                    if len(data_labels) > 2:
-                        msg = f"It is not possible to make {plot_type} plots with more than 1 model."
-                        show_message(self.read_instance, msg)
-                        self.read_instance.handle_layout_update(
-                            "None", sender=plot_type_position
-                        )
-                        return
                     # if do not have correct species or resolution, cannot make contingency table
                     if speci not in [
                         "sconco3",

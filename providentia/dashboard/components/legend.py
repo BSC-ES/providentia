@@ -318,6 +318,7 @@ class Legend:
                             "table",
                             "statsummary",
                             "boxplot",
+                            "contingencytable",
                         ]:
                             # get active (absolute / bias)
                             active = self.canvas_instance.plot_elements[plot_type]["active"]
@@ -351,7 +352,7 @@ class Legend:
 
                         # plots that are entirely remade on legend interaction
                         # (only if still on the dashboard)
-                        elif (plot_type in ["statsummary", "heatmap", "table"]) and (
+                        elif (plot_type in ["statsummary", "heatmap", "table", "contingencytable"]) and (
                             plot_type in self.canvas_instance.read_instance.dashboard_plots
                         ):
                             self.canvas_instance.update_associated_active_dashboard_plot(
@@ -940,8 +941,9 @@ class LegendLabelRename:
         self.legend.update()
 
         # a rename doesn't touch any underlying data or selection, and
-        # statsummary's table and the boxplot's category labels are the only
-        # other places a display label appears - the broader
+        # statsummary's table, the contingency table's model names and the
+        # boxplot's category labels are the only other places a display label
+        # appears - the broader
         # update_associated_dashboard_plots() re-fetches station data
         # and redraws every active plot, which felt slow. The boxplot redraw
         # also re-decides whether its labels now fit (see
@@ -950,7 +952,7 @@ class LegendLabelRename:
         # plots with the annotate option write the names in their annotation
         # box when drawn, so they are redrawn too
         for plot_type in read_instance.dashboard_plots:
-            if (plot_type in ("statsummary", "table", "boxplot", "heatmap")) or (
+            if (plot_type in ("statsummary", "table", "boxplot", "heatmap", "contingencytable")) or (
                 "annotate" in canvas_instance.current_plot_options.get(plot_type, [])
             ):
                 canvas_instance.update_associated_active_dashboard_plot(plot_type)

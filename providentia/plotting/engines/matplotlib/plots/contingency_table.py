@@ -2,6 +2,7 @@
 import numpy as np
 
 from ....plots.contingency_table import ContingencyTable
+from .....dashboard.components.legend import Legend
 
 
 class ContingencyTableMatplotlib(ContingencyTable):
@@ -75,7 +76,9 @@ class ContingencyTableMatplotlib(ContingencyTable):
                 for col in range(len(results_df.columns)):
                     # Center horizontally
                     if col == 3:
-                        text = data_label
+                        text = Legend.get_display_label(
+                            self.plotting.read_instance, data_label
+                        )
                     else:
                         text = ""
                     table.add_cell(
@@ -113,8 +116,13 @@ class ContingencyTableMatplotlib(ContingencyTable):
                     np.arange(-1, len(results_df.columns) + 1)
                 )
 
-            # track plot elements
+            # track plot elements, under the observations label as the table holds every model
+            # and the legend remakes it (as the table and statsummary)
             if self.plotting.read_instance.mode not in ["report"]:
                 self.plotting.track_plot_elements(
-                    data_label, "contingencytable", "plot", [table], bias=False
+                    self.plotting.read_instance.observations_data_label,
+                    "contingencytable",
+                    "plot",
+                    [table],
+                    bias=False,
                 )

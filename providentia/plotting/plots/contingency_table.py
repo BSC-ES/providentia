@@ -7,6 +7,7 @@ import yaml
 
 from providentia.auxiliar import PROVIDENTIA_ROOT, join, get_conversion_factor
 from ...calculate import ModBias
+from ...dashboard.components.legend import Legend
 from ...warnings_prv import show_message
 
 contingency_settings = yaml.safe_load(
@@ -248,14 +249,21 @@ class ContingencyTable:
                 if results_df is None:
                     results_df = model_results_df
                 elif not model_results_df.empty:
-                    results_df[f"Gerrity Score ({data_label})"] = model_results_df[
+                    display_label = Legend.get_display_label(
+                        self.plotting.read_instance, data_label
+                    )
+                    results_df[f"Gerrity Score ({display_label})"] = model_results_df[
                         "Gerrity Score"
                     ].values
 
         # with several models, the first score column is named after its model too
+        # (the names as shown in the legend, which the user can rename)
         if make_gerrity and (len(model_data_labels) > 1):
+            display_label = Legend.get_display_label(
+                self.plotting.read_instance, model_data_labels[0]
+            )
             results_df = results_df.rename(
-                columns={"Gerrity Score": f"Gerrity Score ({model_data_labels[0]})"}
+                columns={"Gerrity Score": f"Gerrity Score ({display_label})"}
             )
 
         return make_gerrity, model_data_labels[0], results_df
