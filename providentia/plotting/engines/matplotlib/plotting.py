@@ -22,6 +22,7 @@ from .plots.contingency_table import ContingencyTableMatplotlib
 from .plots.scatter import ScatterMatplotlib
 from .plots.metadata import MetadataMatplotlib
 from .plots.boxplot import BoxplotMatplotlib
+from .plots.histogram import HistogramMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -52,6 +53,7 @@ class PlottingMatplotlib(Plotting):
         self.scatter = ScatterMatplotlib(self)
         self.metadata = MetadataMatplotlib(self)
         self.boxplot = BoxplotMatplotlib(self)
+        self.histogram = HistogramMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -691,6 +693,59 @@ class PlottingMatplotlib(Plotting):
             data_labels,
             plot_characteristics,
             plot_options,
+        )
+
+    def make_histogram(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        data_range_min=None,
+        data_range_max=None,
+        n_bins=None,
+        zstat=None,
+        station_statistic_range=None,
+    ):
+        """
+        Draws the histogram, see HistogramMatplotlib.make_histogram.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        data_range_min : float, optional
+            Lower edge of the first bin.
+        data_range_max : float, optional
+            Upper edge of the last bin.
+        n_bins : int, optional
+            Number of bins, shared by every subsection of a report.
+        zstat : str, optional
+            Statistic parsed from a "histogram-<stat>" plot type.
+        station_statistic_range : tuple of float, optional
+            Range of the statistic's own per-station values, shared by every subsection of a report.
+        """
+
+        return self.histogram.make_histogram(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            data_range_min=data_range_min,
+            data_range_max=data_range_max,
+            n_bins=n_bins,
+            zstat=zstat,
+            station_statistic_range=station_statistic_range,
         )
 
     def remove_axis_objects(

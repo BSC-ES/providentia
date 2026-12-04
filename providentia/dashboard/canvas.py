@@ -5155,7 +5155,7 @@ class Canvas(FigureCanvas):
         )
 
         # automatic bin count, on by default - worked out from the data every
-        # time the histogram is drawn (see get_histogram_bin_edges()). The
+        # time the histogram is drawn (see HistogramPlot.get_bin_edges()). The
         # slider stays showing the count in use while automatic is on, just
         # disabled, so taking manual control starts from what is on screen
         self.histogram_auto_bins = self.histogram_menu.checkboxes["auto_bins"]
