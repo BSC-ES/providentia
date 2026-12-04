@@ -26,6 +26,7 @@ from .plots.histogram import HistogramMatplotlib
 from .plots.periodic import PeriodicMatplotlib
 from .plots.taylor import TaylorMatplotlib
 from .plots.fairmode_target import FairmodeTargetMatplotlib
+from .plots.heatmap import HeatmapMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -60,6 +61,7 @@ class PlottingMatplotlib(Plotting):
         self.periodic = PeriodicMatplotlib(self)
         self.taylor = TaylorMatplotlib(self)
         self.fairmode_target = FairmodeTargetMatplotlib(self)
+        self.heatmap = HeatmapMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -868,6 +870,55 @@ class PlottingMatplotlib(Plotting):
             data_labels,
             plot_characteristics,
             plot_options,
+        )
+
+    def make_heatmap(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        zstat=None,
+        subsection=None,
+        plotting_paradigm=None,
+        stats_df=None,
+    ):
+        """
+        Draws the heatmap, see HeatmapMatplotlib.make_heatmap.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str or list
+            Current networkspeci (e.g. EBAS|sconco3), or the networkspecies shown together.
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        zstat : str, optional
+            Statistic.
+        subsection : str, optional
+            Currently active subsection.
+        plotting_paradigm : str, optional
+            Plotting paradigm (summary or station report).
+        stats_df : pandas dataframe, optional
+            Dataframe of previously calculated statistics.
+        """
+
+        return self.heatmap.make_heatmap(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            zstat=zstat,
+            subsection=subsection,
+            plotting_paradigm=plotting_paradigm,
+            stats_df=stats_df,
         )
 
     def remove_axis_objects(
