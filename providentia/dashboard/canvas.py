@@ -4151,7 +4151,7 @@ class Canvas(FigureCanvas):
             # redo FAIRMODE's own stats/unit-conversion pass for nothing, as
             # the legend alone does not depend on any of that
             if not self.read_instance.block_MPL_canvas_updates:
-                self.plotting.refresh_fairmode_target_legend(
+                self.plotting.fairmode_target.refresh_legend(
                     self.plot_axes["fairmode-target"],
                     self.plot_characteristics["fairmode-target"],
                 )

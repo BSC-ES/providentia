@@ -625,9 +625,9 @@ def annotation(
     # add annotation text
     if base_plot_type == "fairmode-target":
         bias = False
-        if hasattr(canvas_instance.plotting, "faimode_target_annotate_text"):
-            str_to_annotate = canvas_instance.plotting.faimode_target_annotate_text
-            colours = canvas_instance.plotting.faimode_target_annotate_colour
+        if canvas_instance.plotting.fairmode_target.annotate_text is not None:
+            str_to_annotate = canvas_instance.plotting.fairmode_target.annotate_text
+            colours = canvas_instance.plotting.fairmode_target.annotate_colour
     else:
         # get stats wished to be annotated
         stats = plot_characteristics["annotate_stats"]

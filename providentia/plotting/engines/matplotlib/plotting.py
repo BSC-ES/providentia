@@ -25,6 +25,7 @@ from .plots.boxplot import BoxplotMatplotlib
 from .plots.histogram import HistogramMatplotlib
 from .plots.periodic import PeriodicMatplotlib
 from .plots.taylor import TaylorMatplotlib
+from .plots.fairmode_target import FairmodeTargetMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -58,6 +59,7 @@ class PlottingMatplotlib(Plotting):
         self.histogram = HistogramMatplotlib(self)
         self.periodic = PeriodicMatplotlib(self)
         self.taylor = TaylorMatplotlib(self)
+        self.fairmode_target = FairmodeTargetMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -833,6 +835,39 @@ class PlottingMatplotlib(Plotting):
             plot_options,
             zstat,
             stddev_max=stddev_max,
+        )
+
+    def make_fairmode_target(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+    ):
+        """
+        Draws the FAIRMODE target plot, see FairmodeTargetMatplotlib.make_fairmode_target.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        """
+
+        return self.fairmode_target.make_fairmode_target(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
         )
 
     def remove_axis_objects(
