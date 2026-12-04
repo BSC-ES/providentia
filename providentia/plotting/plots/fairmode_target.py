@@ -267,7 +267,7 @@ class FairmodeTargetPlot:
                     self.annotate_text.append(f":\n{formatted_stations}")
                     self.annotate_colour.append("black")
                 if data_label != cut_data_labels[-1]:
-                    self.annotate_text += "\n\n"
+                    self.annotate_text.append("\n\n")
                     self.annotate_colour.append("black")
 
         # strip empty characters from start
