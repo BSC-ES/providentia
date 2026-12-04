@@ -53,69 +53,68 @@ class ContingencyTableMatplotlib(ContingencyTable):
         self.ax = relevant_axis
         self.plot_characteristics = plot_characteristics
 
-        # get the table of each model (None if there is no data, a message is shown)
+        # get the table (None if it cannot be made, a message is shown)
         contingency_data = self.get_data(
             networkspeci, data_labels, plot_characteristics, plot_options
         )
         if contingency_data is None:
             return
-        make_gerrity, tables = contingency_data
+        make_gerrity, data_label, results_df = contingency_data
 
-        # draw the table of each model
-        for data_label, results_df in tables:
-            if not results_df.empty:
-                table = self.ax.table(
-                    cellText=results_df.values,
-                    colLabels=results_df.columns,
-                    rowLabels=None if make_gerrity else results_df.index,
-                    **self.plot_characteristics["plot"],
-                )
+        # draw the table (Gerrity: one score column per model; otherwise one model)
+        if not results_df.empty:
+            table = self.ax.table(
+                cellText=results_df.values,
+                colLabels=results_df.columns,
+                rowLabels=None if make_gerrity else results_df.index,
+                **self.plot_characteristics["plot"],
+            )
 
-                if not make_gerrity:
-                    # Show data label on a row above value columns
-                    for col in range(len(results_df.columns)):
-                        # Center horizontally
-                        if col == 3:
-                            text = data_label
-                        else:
-                            text = ""
-                        table.add_cell(
-                            row=-1,
-                            col=col,
-                            width=1,
-                            height=table[0, 0].get_height(),
-                            text=text,
-                            loc="center",
-                        )
-                    cells_to_merge = [
-                        (-1, col) for col in range(len(results_df.columns))
-                    ]
-                    self.plotting.table.merge_cells(table, cells_to_merge, visibility=True)
-
-                    # Show observations label above index column
+            if not make_gerrity:
+                # Show data label on a row above value columns
+                for col in range(len(results_df.columns)):
+                    # Center horizontally
+                    if col == 3:
+                        text = data_label
+                    else:
+                        text = ""
                     table.add_cell(
-                        row=0,
-                        col=-1,
-                        width=table[0, 0].get_width(),
+                        row=-1,
+                        col=col,
+                        width=1,
                         height=table[0, 0].get_height(),
-                        text=self.plotting.read_instance.observations_data_label,
+                        text=text,
                         loc="center",
                     )
+                cells_to_merge = [
+                    (-1, col) for col in range(len(results_df.columns))
+                ]
+                self.plotting.table.merge_cells(table, cells_to_merge, visibility=True)
 
-                # adjust cell height
-                if "cell_height" in self.plot_characteristics:
-                    table.scale(1, self.plot_characteristics["cell_height"])
+                # Show observations label above index column
+                table.add_cell(
+                    row=0,
+                    col=-1,
+                    width=table[0, 0].get_width(),
+                    height=table[0, 0].get_height(),
+                    text=self.plotting.read_instance.observations_data_label,
+                    loc="center",
+                )
 
-                # adjust fontsize
-                if "fontsize" in self.plot_characteristics:
-                    table.auto_set_font_size(False)
-                    table.set_fontsize(self.plot_characteristics["fontsize"])
-                    table.auto_set_column_width(
-                        np.arange(-1, len(results_df.columns) + 1)
-                    )
+            # adjust cell height
+            if "cell_height" in self.plot_characteristics:
+                table.scale(1, self.plot_characteristics["cell_height"])
 
-                # track plot elements
-                if self.plotting.read_instance.mode not in ["report"]:
-                    self.plotting.track_plot_elements(
-                        data_label, "contingencytable", "plot", [table], bias=False
-                    )
+            # adjust fontsize
+            if "fontsize" in self.plot_characteristics:
+                table.auto_set_font_size(False)
+                table.set_fontsize(self.plot_characteristics["fontsize"])
+                table.auto_set_column_width(
+                    np.arange(-1, len(results_df.columns) + 1)
+                )
+
+            # track plot elements
+            if self.plotting.read_instance.mode not in ["report"]:
+                self.plotting.track_plot_elements(
+                    data_label, "contingencytable", "plot", [table], bias=False
+                )

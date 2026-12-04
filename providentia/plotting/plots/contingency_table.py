@@ -55,16 +55,22 @@ class ContingencyTable:
         Returns
         -------
         contingency_data : tuple or None
-            None if there is no data (a message is shown), otherwise (make_gerrity, tables):
-            whether it is a Gerrity score table, and per model a (data label, table as a
-            pandas DataFrame) pair, in the order they are drawn.
+            None if the table cannot be made (no data, no model data or no limits for the
+            species; a message is shown), otherwise (make_gerrity, data_label, results_df):
+            whether it is a Gerrity score table, the first model, and the table as a pandas
+            DataFrame: for Gerrity, one row per station and one score column per model
+            ("Gerrity Score" with one model, "Gerrity Score (<model>)" with several);
+            otherwise the contingency table of the first model.
         """
 
-        # get limits
+        # get limits, a species without limits in settings/contingency.yaml cannot be made
         speci = networkspeci.split("|")[1]
-        if speci in list(contingency_settings.keys()):
-            limits = contingency_settings[speci]["limits"]
-            limits_units = contingency_settings[speci]["units"]
+        if speci not in contingency_settings:
+            msg = f"Contingency table cannot be made for {speci}, it has no limits in settings/contingency.yaml."
+            show_message(self.plotting.read_instance, msg)
+            return
+        limits = contingency_settings[speci]["limits"]
+        limits_units = contingency_settings[speci]["units"]
 
         # get input and output units
         standard_parameter_speci = self.plotting.read_instance.parameter_dictionary[speci]
@@ -117,15 +123,27 @@ class ContingencyTable:
             msg = "Contingency table will be replaced by Gerrity score table because there is data for more than one station."
             show_message(self.plotting.read_instance, msg)
 
-        # iterate through data labels
-        tables = []
-        results = []
-        for data_label in cut_data_labels:
-            # continue for observations data label
-            if data_label == self.plotting.read_instance.observations_data_label:
-                continue
+        # models to compare with the observations; the contingency table of one station
+        # shows one model, the first
+        model_data_labels = [
+            data_label
+            for data_label in cut_data_labels
+            if data_label != self.plotting.read_instance.observations_data_label
+        ]
+        if not model_data_labels:
+            msg = "Contingency table cannot be calculated without model data."
+            show_message(self.plotting.read_instance, msg)
+            return
+        if (not make_gerrity) and (len(model_data_labels) > 1):
+            msg = f"Contingency table shows {model_data_labels[0]} only, as it shows one model at a time."
+            show_message(self.plotting.read_instance, msg)
+            model_data_labels = model_data_labels[:1]
 
-            # get model data (flattened)# If gerrity score is in plot options or we are in dashboard and we select more than one station
+        # iterate through models
+        results_df = None
+        for data_label in model_data_labels:
+            # get model data (flattened)
+            results = []
             model_data = self.plotting.canvas_instance.selected_station_data[networkspeci][
                 "per_station"
             ][valid_data_labels.index(data_label), :, :]
@@ -224,9 +242,20 @@ class ContingencyTable:
                         contingency_table.table.values, index=levels, columns=levels
                     )
 
-            # table of this model, as the drawing method shows it
+            # Gerrity: one table, the stations of the first model and one score column per model
             if make_gerrity:
-                results_df = pd.DataFrame(results)
-            tables.append((data_label, results_df))
+                model_results_df = pd.DataFrame(results)
+                if results_df is None:
+                    results_df = model_results_df
+                elif not model_results_df.empty:
+                    results_df[f"Gerrity Score ({data_label})"] = model_results_df[
+                        "Gerrity Score"
+                    ].values
 
-        return make_gerrity, tables
+        # with several models, the first score column is named after its model too
+        if make_gerrity and (len(model_data_labels) > 1):
+            results_df = results_df.rename(
+                columns={"Gerrity Score": f"Gerrity Score ({model_data_labels[0]})"}
+            )
+
+        return make_gerrity, model_data_labels[0], results_df
