@@ -1,17 +1,17 @@
-""" Data of the table and statsummary plots, shared by both engines """
+""" Data shared by the table plots (table, statsummary and heatmap), for both engines """
 import copy
 
 import numpy as np
 from packaging.version import Version
 import pandas as pd
 
-from ...dashboard.components.legend import Legend
-from ...statistics import calculate_statistic
-from ..plot_aux import convert_multispecies_df_units, round_decimal_places
+from ...statistics import calculate_statistic, get_z_statistic_type
+from ...warnings_prv import show_message
+from ..plot_aux import get_multispecies_conversion_factor, round_decimal_places
 
 
 class TablePlot:
-    """Table data; each engine's table class inherits it and draws"""
+    """Data shared by the table plots; TableTablePlot and TableStatsummaryPlot inherit it"""
 
     def __init__(self, plotting):
         """
@@ -26,22 +26,23 @@ class TablePlot:
 
         self.plotting = plotting
 
-    def get_data(
+    def prepare_stats_df(
         self,
         networkspeci,
         data_labels,
         plot_characteristics,
         plot_options,
-        zstats=None,
-        statsummary=False,
-        subsection=None,
-        plotting_paradigm=None,
-        stats_df=None,
+        zstats,
+        statsummary,
+        subsection,
+        plotting_paradigm,
+        stats_df,
     ):
         """
-        Gets the data of the table and statsummary plots: the cell text, the column
-        labels, the rows to merge and the colours of the cells or columns.
-        The drawing is done by make_table in each engine's table class (TableMatplotlib, TablePlotly).
+        Gets the statistics of a table or statsummary, ready to show: calculated unless a
+        report passes them, cut to the rows shown, converted to the multispecies units if
+        asked, rounded, with the networkspecies and subsections columns kept only when shown.
+        In the dashboard it also sets the multispecies option in plot_options (in place).
 
         Parameters
         ----------
@@ -52,34 +53,27 @@ class TablePlot:
         plot_characteristics : dict
             Plot characteristics.
         plot_options : list
-            Options to configure plot. In the dashboard, "multispecies" is added to or
-            removed from this same list.
-        zstats : list, optional
+            Options to configure plot.
+        zstats : list
             Statistics.
-        statsummary : boolean, optional
-            To indicate if making alternative statistical summary table plot.
-        subsection : str, optional
+        statsummary : boolean
+            True for the statsummary (one row per data label), False for the table.
+        subsection : str
             Currently active subsection.
-        plotting_paradigm : str, optional
+        plotting_paradigm : str
             Plotting paradigm (summary or station report).
-        stats_df : pandas dataframe, optional
+        stats_df : pandas dataframe or None
             Dataframe of previously calculated statistics.
 
         Returns
         -------
         stats_df : pandas dataframe
             Rounded statistics, with the networkspecies and subsections columns
-            kept only when shown, and display labels.
-        col_labels : list
-            Column labels.
+            kept only when shown.
         networkspecies : list
             Networkspeci of each row, to merge consecutive duplicate cells.
         subsections : list
             Subsection of each row, to merge consecutive duplicate cells.
-        cell_colours : numpy array or None
-            Colour of each cell (statsummary), or None if not coloured.
-        col_colours : list or None
-            Colour of each column label (table), or None if not coloured.
         bias : boolean
             True if the statistics are of the bias.
         """
@@ -138,9 +132,6 @@ class TablePlot:
             columns[column] = new_colum_name
         stats_df = stats_df.rename(columns=columns)
 
-        # get column labels
-        col_labels = stats_df.columns.tolist()
-
         # get relevant data
         if "multispecies" not in plot_options:
             # if not multispecies, get data for the current / first networkspeci only
@@ -150,9 +141,7 @@ class TablePlot:
         elif self.plotting.read_instance.multispecies_units is not None:
             # convert units
             base_plot_type = "statsummary" if statsummary else "table"
-            stats_df = convert_multispecies_df_units(
-                self.plotting.read_instance, stats_df, zstats, base_plot_type
-            )
+            stats_df = self.convert_multispecies_df_units(stats_df, zstats, base_plot_type)
 
         if plotting_paradigm == "station":
             stats_df = stats_df.iloc[
@@ -206,75 +195,8 @@ class TablePlot:
                 networkspeci_label.split("|")[1]
                 for networkspeci_label in networkspecies
             ]
-        
-        # get number of "empty" cells (without stats) and
-        # column labels (hide networkspecies, subsections and data labels)
-        if statsummary:
-            empty_cells = len(stats_df.columns) - len(zstats)
-            col_labels = [""] * empty_cells + zstats
-        else:
-            empty_cells = len(stats_df.columns) - len(data_labels)
-            col_labels = [""] * empty_cells + data_labels
 
-        # set cell colors
-        cell_colours = None
-        col_colours = None
-        if statsummary:
-            if "cell_colours" in plot_characteristics:
-                if plot_characteristics["cell_colours"]:
-                    # colour rows
-                    label_col = empty_cells - 1
-                    cell_colours = []
-                    for data_label in stats_df.iloc[:, label_col]:
-                        # observations in white background
-                        if data_label == self.plotting.read_instance.observations_data_label:
-                            colour = "white"
-                        # models in legend colour background
-                        else:
-                            colour = self.plotting.read_instance.plotting_params[data_label]["colour"]
-                        row_colours = ["white"] * stats_df.shape[1]
-                        row_colours[label_col] = colour
-                        cell_colours.append(row_colours)
-                    cell_colours = np.array(cell_colours, dtype=object)
-        else:
-            if "col_colours" in plot_characteristics:
-                if plot_characteristics["col_colours"]:
-                    col_colours = []
-                    for data_label in data_labels:
-                        # observations in white
-                        if data_label == self.plotting.read_instance.observations_data_label:
-                            colour = "white"
-                        # models in legend colors
-                        else:
-                            colour = self.plotting.read_instance.plotting_params[data_label][
-                                "colour"
-                            ]
-                        col_colours.extend([colour])
-                    col_colours = ["white"] * empty_cells + col_colours
-
-        # show any renamed display text, after the colour lookups above,
-        # which need the real identifiers
-        # statsummary has data labels as rows, table has them as columns
-        if statsummary:
-            stats_df["labels"] = [
-                Legend.get_display_label(self.plotting.read_instance, data_label)
-                for data_label in stats_df["labels"]
-            ]
-        else:
-            col_labels = [""] * empty_cells + [
-                Legend.get_display_label(self.plotting.read_instance, data_label)
-                for data_label in data_labels
-            ]
-        
-        return (
-            stats_df,
-            col_labels,
-            networkspecies,
-            subsections,
-            cell_colours,
-            col_colours,
-            bias,
-        )
+        return stats_df, networkspecies, subsections, bias
 
     def calculate_stats_df(self, networkspecies, data_labels, zstats, bias, statsummary):
         """
@@ -363,5 +285,76 @@ class TablePlot:
             stats_df = stats_df.reindex(
                 columns=[dl for dl in data_labels if dl in stats_df.columns]
             )
+
+        return stats_df
+
+    def convert_multispecies_df_units(self, stats_df, zstats, base_plot_type):
+        """
+        Convert units in multispecies dataframe
+
+        Parameters
+        ----------
+        stats_df : pandas.Dataframe
+            Multispecies statistics dataframe
+        zstats : list or str
+            Statistics in the dataframe.
+        base_plot_type : str
+            Plot type ("statsummary", "table" or "heatmap").
+
+        Returns
+        -------
+        pandas.Dataframe
+            Multispecies statistics dataframe with converted units
+        """
+
+        for networkspeci in self.plotting.read_instance.networkspecies:
+            speci = networkspeci.split("|")[1]
+            conversion_factor = get_multispecies_conversion_factor(self.plotting.read_instance, speci)
+            if conversion_factor is not None:
+                mask = stats_df.index.get_level_values("networkspecies") == networkspeci
+
+                if base_plot_type in ["statsummary"]:
+                    # get stats that are in measurement units
+                    stat_cols = []
+                    stat_names = []
+                    for col in zstats:
+                        # get units
+                        base_zstat = col.split("_bias")[0].split("-")[0]
+                        z_statistic_type = get_z_statistic_type(base_zstat)
+                        if z_statistic_type == "basic":
+                            units = self.plotting.read_instance.basic_stats[base_zstat]["units"]
+                        else:
+                            units = self.plotting.read_instance.modbias_stats[base_zstat]["units"]
+
+                        # get stat position in dataframe and collect stats that are in measurement units
+                        col_position = stats_df.columns.get_loc(col)
+                        if units == "[measurement_units]":
+                            stat_cols.append(col_position)
+                            stat_names.append(col)
+
+                    # convert stats that are in measurement units
+                    if len(stat_cols) > 0:
+                        msg = f"Converting units of {stat_names} for {networkspeci} to {self.plotting.read_instance.multispecies_units}."
+                        show_message(self.plotting.read_instance, msg)
+                        stats_df.iloc[mask, stat_cols] *= conversion_factor
+
+                elif base_plot_type in ["heatmap", "table"]:
+                    # get units
+                    if isinstance(zstats, list):
+                        zstat = zstats[0]
+                    else:
+                        zstat = zstats
+                    base_zstat = zstat.split("_bias")[0].split("-")[0]
+                    z_statistic_type = get_z_statistic_type(zstat)
+                    if z_statistic_type == "basic":
+                        units = self.plotting.read_instance.basic_stats[base_zstat]["units"]
+                    else:
+                        units = self.plotting.read_instance.modbias_stats[base_zstat]["units"]
+
+                    # check if stat is in measurement units and convert stat if it is
+                    if units == "[measurement_units]":
+                        msg = f"Converting units of {zstat} for {networkspeci} to {self.plotting.read_instance.multispecies_units}."
+                        show_message(self.plotting.read_instance, msg)
+                        stats_df.iloc[mask, :] *= conversion_factor
 
         return stats_df

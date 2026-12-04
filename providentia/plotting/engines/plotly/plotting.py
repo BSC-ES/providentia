@@ -5,7 +5,8 @@ from ...plotting import Plotting
 from .plots.timeseries import TimeseriesPlotly
 from .plots.map import MapPlotly
 from .plots.distribution import DistributionPlotly
-from .plots.table import TablePlotly
+from .plots.table_statsummary import TableStatsummaryPlotly
+from .plots.table_table import TableTablePlotly
 
 
 
@@ -32,7 +33,8 @@ class PlottingPlotly(Plotting):
         self.timeseries = TimeseriesPlotly(self)
         self.map = MapPlotly(self)
         self.distribution = DistributionPlotly(self)
-        self.table = TablePlotly(self)
+        self.table = TableTablePlotly(self)
+        self.statsummary = TableStatsummaryPlotly(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -352,14 +354,15 @@ class PlottingPlotly(Plotting):
         stats_df=None,
     ):
         """
-        Draws the table or the statsummary, see TablePlotly.make_table.
+        Draws the table, see TableTablePlotly.make_table, or with statsummary the statsummary,
+        see make_statsummary.
 
         Parameters
         ----------
         fig : plotly.graph_objects.Figure
             Figure to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
+        networkspeci : str or list
+            Current networkspeci (e.g. EBAS|sconco3), or the networkspecies to show together.
         data_labels : list
             Data arrays to plot.
         plot_characteristics : dict
@@ -369,7 +372,7 @@ class PlottingPlotly(Plotting):
         zstats : list, optional
             Statistics.
         statsummary : boolean, optional
-            To indicate if making alternative statistical summary table plot.
+            To make the statsummary instead of the table.
         subsection : str, optional
             Currently active subsection.
         plotting_paradigm : str, optional
@@ -378,6 +381,19 @@ class PlottingPlotly(Plotting):
             Dataframe of previously calculated statistics.
         """
 
+        if statsummary:
+            return self.make_statsummary(
+                fig,
+                networkspeci,
+                data_labels,
+                plot_characteristics,
+                plot_options,
+                zstats=zstats,
+                subsection=subsection,
+                plotting_paradigm=plotting_paradigm,
+                stats_df=stats_df,
+            )
+
         return self.table.make_table(
             fig,
             networkspeci,
@@ -385,7 +401,55 @@ class PlottingPlotly(Plotting):
             plot_characteristics,
             plot_options,
             zstats=zstats,
-            statsummary=statsummary,
+            subsection=subsection,
+            plotting_paradigm=plotting_paradigm,
+            stats_df=stats_df,
+        )
+
+    def make_statsummary(
+        self,
+        fig,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        zstats=None,
+        subsection=None,
+        plotting_paradigm=None,
+        stats_df=None,
+    ):
+        """
+        Draws the statsummary, see TableStatsummaryPlotly.make_statsummary.
+
+        Parameters
+        ----------
+        fig : plotly.graph_objects.Figure
+            Figure to plot on.
+        networkspeci : str or list
+            Current networkspeci (e.g. EBAS|sconco3), or the networkspecies to show together.
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        zstats : list, optional
+            Statistics.
+        subsection : str, optional
+            Currently active subsection.
+        plotting_paradigm : str, optional
+            Plotting paradigm (summary or station report).
+        stats_df : pandas dataframe, optional
+            Dataframe of previously calculated statistics.
+        """
+
+        return self.statsummary.make_statsummary(
+            fig,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            zstats=zstats,
             subsection=subsection,
             plotting_paradigm=plotting_paradigm,
             stats_df=stats_df,

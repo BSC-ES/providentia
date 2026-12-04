@@ -24,7 +24,6 @@ from ..read_aux import remove_forecast_suffix
 from ..statistics import (
     boxplot_inner_fences,
     get_z_statistic_info,
-    get_z_statistic_type,
 )
 from ..warnings_prv import show_message
 
@@ -500,76 +499,6 @@ def get_multispecies_conversion_factor(read_instance, speci):
         return None
 
     return conversion_factor
-
-
-def convert_multispecies_df_units(read_instance, stats_df, zstats, base_plot_type):
-    """
-    Convert units in multispecies dataframe
-
-    Parameters
-    ----------
-    read_instance : object
-        Instance of class Dashboard or Report.
-    stats_df : pandas.Dataframe
-        Multispecies statistics dataframe
-
-    Returns
-    -------
-    pandas.Dataframe
-        Multispecies statistics dataframe with converted units
-    """
-
-    for networkspeci in read_instance.networkspecies:
-        speci = networkspeci.split("|")[1]
-        conversion_factor = get_multispecies_conversion_factor(read_instance, speci)
-        if conversion_factor is not None:
-            mask = stats_df.index.get_level_values("networkspecies") == networkspeci
-
-            if base_plot_type in ["statsummary"]:
-                # get stats that are in measurement units
-                stat_cols = []
-                stat_names = []
-                for col in zstats:
-                    # get units
-                    base_zstat = col.split("_bias")[0].split("-")[0]
-                    z_statistic_type = get_z_statistic_type(base_zstat)
-                    if z_statistic_type == "basic":
-                        units = read_instance.basic_stats[base_zstat]["units"]
-                    else:
-                        units = read_instance.modbias_stats[base_zstat]["units"]
-
-                    # get stat position in dataframe and collect stats that are in measurement units
-                    col_position = stats_df.columns.get_loc(col)
-                    if units == "[measurement_units]":
-                        stat_cols.append(col_position)
-                        stat_names.append(col)
-
-                # convert stats that are in measurement units
-                if len(stat_cols) > 0:
-                    msg = f"Converting units of {stat_names} for {networkspeci} to {read_instance.multispecies_units}."
-                    show_message(read_instance, msg)
-                    stats_df.iloc[mask, stat_cols] *= conversion_factor
-
-            elif base_plot_type in ["heatmap", "table"]:
-                # get units
-                if isinstance(zstats, list):
-                    zstat = zstats[0]
-                else:
-                    zstat = zstats
-                base_zstat = zstat.split("_bias")[0].split("-")[0]
-                z_statistic_type = get_z_statistic_type(zstat)
-                if z_statistic_type == "basic":
-                    units = read_instance.basic_stats[base_zstat]["units"]
-                else:
-                    units = read_instance.modbias_stats[base_zstat]["units"]
-
-                # check if stat is in measurement units and convert stat if it is
-                if units == "[measurement_units]":
-                    msg = f"Converting units of {zstat} for {networkspeci} to {read_instance.multispecies_units}."
-                    show_message(read_instance, msg)
-                    stats_df.iloc[mask, :] *= conversion_factor
-
-    return stats_df
 
 
 def handle_test_or_save_df(

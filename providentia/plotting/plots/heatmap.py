@@ -3,7 +3,6 @@ import numpy as np
 import pandas as pd
 
 from ...statistics import calculate_statistic, get_z_statistic_type
-from ..plot_aux import convert_multispecies_df_units
 
 
 class HeatmapPlot:
@@ -119,8 +118,8 @@ class HeatmapPlot:
         else:
             # convert units
             if self.plotting.read_instance.multispecies_units is not None:
-                stats_df = convert_multispecies_df_units(
-                    self.plotting.read_instance, stats_df, [zstat], "heatmap"
+                stats_df = self.plotting.table.convert_multispecies_df_units(
+                    stats_df, [zstat], "heatmap"
                 )
 
         # replace subsection name by networkspecies if there is only one

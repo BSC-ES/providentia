@@ -1,4 +1,4 @@
-""" Table and statsummary plots drawn with matplotlib """
+""" Table plots (table and statsummary) drawn with matplotlib """
 from itertools import groupby
 
 from matplotlib import transforms
@@ -8,7 +8,8 @@ from ....plots.table import TablePlot
 
 
 class TableMatplotlib(TablePlot):
-    """Table and statsummary drawn with matplotlib, held by PlottingMatplotlib as self.table"""
+    """Drawing shared by the table plots with matplotlib; TableTableMatplotlib and
+    TableStatsummaryMatplotlib inherit it"""
 
     def __init__(self, plotting):
         """
@@ -27,72 +28,33 @@ class TableMatplotlib(TablePlot):
         self.ax = None
         self.plot_characteristics = None
 
-    def make_table(
-        self,
-        relevant_axis,
-        networkspeci,
-        data_labels,
-        plot_characteristics,
-        plot_options,
-        zstats=None,
-        statsummary=False,
-        subsection=None,
-        plotting_paradigm=None,
-        stats_df=None,
+    def draw_table(
+        self, stats_df, col_labels, networkspecies, subsections, cell_colours=None, col_colours=None
     ):
         """
-        Constructs a formatted table of statistical metrics, featuring merged cells and dynamic colour-coding.
+        Draws a table of statistics on self.ax, with the networkspecies and subsections
+        cells merged where they repeat.
 
         Parameters
         ----------
-        relevant_axis : object
-            Axis to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
-        data_labels : list
-            Data arrays to plot.
-        plot_characteristics : dict
-            Plot characteristics.
-        plot_options : list
-            Options to configure plot.
-        zstats : list, optional
-            Statistics.
-        statsummary : boolean, optional
-            To indicate if making alternative statistical summary table plot.
-        subsection : str, optional
-            Currently active subsection.
-        plotting_paradigm : str, optional
-            Plotting paradigm (summary or station report).
-        stats_df : pandas dataframe, optional
-            Dataframe of previously calculated statistics.
+        stats_df : pandas dataframe
+            Statistics to show, as get_data returns them.
+        col_labels : list
+            Column labels.
+        networkspecies : list
+            Networkspeci of each row, to merge consecutive duplicate cells.
+        subsections : list
+            Subsection of each row, to merge consecutive duplicate cells.
+        cell_colours : numpy array, optional
+            Colour of each cell.
+        col_colours : list, optional
+            Colour of each column label.
+
+        Returns
+        -------
+        matplotlib.table.Table
+            The table drawn.
         """
-
-        # keep the axis drawn on and its characteristics for the methods called on this plot afterwards
-        self.ax = relevant_axis
-        self.plot_characteristics = plot_characteristics
-
-        # turn off axis to make table
-        self.ax.axis("off")
-
-        (
-            stats_df,
-            col_labels,
-            networkspecies,
-            subsections,
-            cell_colours,
-            col_colours,
-            bias,
-        ) = self.get_data(
-            networkspeci,
-            data_labels,
-            self.plot_characteristics,
-            plot_options,
-            zstats=zstats,
-            statsummary=statsummary,
-            subsection=subsection,
-            plotting_paradigm=plotting_paradigm,
-            stats_df=stats_df,
-        )
 
         # add the cell or column colours, if any, to the table arguments
         if cell_colours is not None:
@@ -136,24 +98,7 @@ class TableMatplotlib(TablePlot):
             table.set_fontsize(self.plot_characteristics["fontsize"])
             table.auto_set_column_width(np.arange(-1, len(col_labels) + 1))
 
-        # track plot elements
-        if self.plotting.read_instance.mode not in ["report"]:
-            if statsummary:
-                self.plotting.track_plot_elements(
-                    self.plotting.read_instance.observations_data_label,
-                    "statsummary",
-                    "plot",
-                    [table],
-                    bias=bias,
-                )
-            else:
-                self.plotting.track_plot_elements(
-                    self.plotting.read_instance.observations_data_label,
-                    "table",
-                    "plot",
-                    [table],
-                    bias=bias,
-                )
+        return table
 
     def merge_cells(self, table, cells, visibility=False):
         """

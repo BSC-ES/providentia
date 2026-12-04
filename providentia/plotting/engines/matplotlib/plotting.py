@@ -15,7 +15,8 @@ from ...plotting import Plotting
 from .plots.timeseries import TimeseriesMatplotlib
 from .plots.map import MapMatplotlib
 from .plots.distribution import DistributionMatplotlib
-from .plots.table import TableMatplotlib
+from .plots.table_statsummary import TableStatsummaryMatplotlib
+from .plots.table_table import TableTableMatplotlib
 from .plots.fairmode_statsummary import FairmodeStatsummaryMatplotlib
 from .plots.contingency_table import ContingencyTableMatplotlib
 from .plots.scatter import ScatterMatplotlib
@@ -50,7 +51,8 @@ class PlottingMatplotlib(Plotting):
         self.timeseries = TimeseriesMatplotlib(self)
         self.map = MapMatplotlib(self)
         self.distribution = DistributionMatplotlib(self)
-        self.table = TableMatplotlib(self)
+        self.table = TableTableMatplotlib(self)
+        self.statsummary = TableStatsummaryMatplotlib(self)
         self.fairmode_statsummary = FairmodeStatsummaryMatplotlib(self)
         self.contingencytable = ContingencyTableMatplotlib(self)
         self.scatter = ScatterMatplotlib(self)
@@ -498,14 +500,15 @@ class PlottingMatplotlib(Plotting):
         stats_df=None,
     ):
         """
-        Draws the table or the statsummary, see TableMatplotlib.make_table.
+        Draws the table, see TableTableMatplotlib.make_table, or with statsummary the statsummary,
+        see make_statsummary.
 
         Parameters
         ----------
         relevant_axis : object
             Axis to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
+        networkspeci : str or list
+            Current networkspeci (e.g. EBAS|sconco3), or the networkspecies to show together.
         data_labels : list
             Data arrays to plot.
         plot_characteristics : dict
@@ -515,7 +518,7 @@ class PlottingMatplotlib(Plotting):
         zstats : list, optional
             Statistics.
         statsummary : boolean, optional
-            To indicate if making alternative statistical summary table plot.
+            To make the statsummary instead of the table.
         subsection : str, optional
             Currently active subsection.
         plotting_paradigm : str, optional
@@ -524,6 +527,19 @@ class PlottingMatplotlib(Plotting):
             Dataframe of previously calculated statistics.
         """
 
+        if statsummary:
+            return self.make_statsummary(
+                relevant_axis,
+                networkspeci,
+                data_labels,
+                plot_characteristics,
+                plot_options,
+                zstats=zstats,
+                subsection=subsection,
+                plotting_paradigm=plotting_paradigm,
+                stats_df=stats_df,
+            )
+
         return self.table.make_table(
             relevant_axis,
             networkspeci,
@@ -531,7 +547,55 @@ class PlottingMatplotlib(Plotting):
             plot_characteristics,
             plot_options,
             zstats=zstats,
-            statsummary=statsummary,
+            subsection=subsection,
+            plotting_paradigm=plotting_paradigm,
+            stats_df=stats_df,
+        )
+
+    def make_statsummary(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        zstats=None,
+        subsection=None,
+        plotting_paradigm=None,
+        stats_df=None,
+    ):
+        """
+        Draws the statsummary, see TableStatsummaryMatplotlib.make_statsummary.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str or list
+            Current networkspeci (e.g. EBAS|sconco3), or the networkspecies to show together.
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        zstats : list, optional
+            Statistics.
+        subsection : str, optional
+            Currently active subsection.
+        plotting_paradigm : str, optional
+            Plotting paradigm (summary or station report).
+        stats_df : pandas dataframe, optional
+            Dataframe of previously calculated statistics.
+        """
+
+        return self.statsummary.make_statsummary(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            zstats=zstats,
             subsection=subsection,
             plotting_paradigm=plotting_paradigm,
             stats_df=stats_df,

@@ -1,4 +1,4 @@
-""" Table and statsummary plots drawn with plotly """
+""" Table plots (table and statsummary) drawn with plotly """
 from matplotlib.colors import to_hex
 import plotly.graph_objects as go
 
@@ -6,7 +6,8 @@ from ....plots.table import TablePlot
 
 
 class TablePlotly(TablePlot):
-    """Table and statsummary drawn with plotly, held by PlottingPlotly as self.table"""
+    """Drawing shared by the table plots with plotly; TableTablePlotly and
+    TableStatsummaryPlotly inherit it"""
 
     def __init__(self, plotting):
         """
@@ -25,70 +26,28 @@ class TablePlotly(TablePlot):
         self.fig = None
         self.plot_characteristics = None
 
-    def make_table(
-        self,
-        fig,
-        networkspeci,
-        data_labels,
-        plot_characteristics,
-        plot_options,
-        zstats=None,
-        statsummary=False,
-        subsection=None,
-        plotting_paradigm=None,
-        stats_df=None,
+    def draw_table(
+        self, stats_df, col_labels, networkspecies, subsections, cell_colours=None, col_colours=None
     ):
         """
-        Renders a table of statistical metrics as a plotly table, with the
-        cells or column labels coloured as the data labels.
+        Draws a table of statistics on self.fig as a plotly table, with the networkspecies
+        and subsections left blank where they repeat (plotly cannot merge cells).
 
         Parameters
         ----------
-        fig : plotly.graph_objects.Figure
-            Figure to plot on.
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3).
-        data_labels : list
-            Data arrays to plot.
-        plot_characteristics : dict
-            Plot characteristics.
-        plot_options : list
-            Options to configure plot.
-        zstats : list, optional
-            Statistics.
-        statsummary : boolean, optional
-            To indicate if making alternative statistical summary table plot.
-        subsection : str, optional
-            Currently active subsection.
-        plotting_paradigm : str, optional
-            Plotting paradigm (summary or station report).
-        stats_df : pandas dataframe, optional
-            Dataframe of previously calculated statistics.
+        stats_df : pandas dataframe
+            Statistics to show, as get_data returns them.
+        col_labels : list
+            Column labels.
+        networkspecies : list
+            Networkspeci of each row.
+        subsections : list
+            Subsection of each row.
+        cell_colours : numpy array, optional
+            Colour of each cell.
+        col_colours : list, optional
+            Colour of each column label.
         """
-
-        # keep the figure drawn on and its characteristics for the methods called on this plot afterwards
-        self.fig = fig
-        self.plot_characteristics = plot_characteristics
-
-        (
-            stats_df,
-            col_labels,
-            networkspecies,
-            subsections,
-            cell_colours,
-            col_colours,
-            bias,
-        ) = self.get_data(
-            networkspeci,
-            data_labels,
-            self.plot_characteristics,
-            plot_options,
-            zstats=zstats,
-            statsummary=statsummary,
-            subsection=subsection,
-            plotting_paradigm=plotting_paradigm,
-            stats_df=stats_df,
-        )
 
         # plotly tables are filled column by column, and show values as matplotlib does
         # when written as text
