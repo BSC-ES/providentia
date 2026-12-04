@@ -2462,7 +2462,7 @@ class Dashboard(QtWidgets.QWidget):
 
                 # make plot
                 self.mpl_canvas.update_associated_active_dashboard_plot(
-                    changed_plot_type
+                    changed_plot_type, switch_networkspeci=True
                 )
 
                 # update qt elements geometry for changed plot type

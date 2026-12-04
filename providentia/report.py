@@ -2681,7 +2681,10 @@ class Report:
         # determine if have some data to plot
         plot_validity = False
         if (
-            (base_plot_type in ["scatter", "fairmode-target", "fairmode-statsummary"])
+            (
+                base_plot_type
+                in ["scatter", "taylor", "fairmode-target", "fairmode-statsummary", "contingencytable"]
+            )
             or ("bias" in plot_options)
             or (z_statistic_sign == "bias")
         ):

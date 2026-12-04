@@ -663,7 +663,9 @@ class Providentia:
             figsize in the plotly block of plot_characteristics.yaml, 450),
             defaults to None.
         networkspeci : str, optional
-            Selected networkspeci for non-multispecies plots
+            Selected networkspeci for non-multispecies plots. If not passed, the first one is taken;
+            for plots that compare models with observations (scatter, taylor, FAIRMODE, contingency
+            table), the first one with model data in the selected stations.
         save_data : str, optional
             Indicates if you want to save data to CSV
         save_data_path : str, optional
@@ -767,11 +769,32 @@ class Providentia:
         # get networkspeci to plot (for non-multispecies plots), taking first one preferentially
         if len(self.networkspecies) > 0:
             if networkspeci is None:
-                if "multispecies" not in plot_options and len(self.networkspecies) > 1:
-                    msg = f"There are multiple species and this is not a multispecies plot, first one {self.networkspecies[0]} is selected. "
-                    msg += f"If you want to select a specific one pass 'networkspeci' to the plotting function 'plot' with one of these options: {self.networkspecies}."
-                    show_message(self, msg)
                 networkspeci = self.networkspecies[0]
+                # a plot that compares models with the observations takes the first networkspeci
+                # with model data in the selected stations, as it would draw nothing otherwise
+                if (
+                    base_plot_type
+                    in ["scatter", "taylor", "fairmode-target", "fairmode-statsummary", "contingencytable"]
+                ) and ("multispecies" not in plot_options):
+                    networkspecies_with_model_data = [
+                        ns
+                        for ns in self.networkspecies
+                        if any(
+                            data_label in self.selected_station_data_labels[ns]
+                            for data_label in self.data_labels
+                            if data_label != self.observations_data_label
+                        )
+                    ]
+                    if networkspecies_with_model_data and (
+                        networkspeci not in networkspecies_with_model_data
+                    ):
+                        networkspeci = networkspecies_with_model_data[0]
+                if "multispecies" not in plot_options and len(self.networkspecies) > 1:
+                    msg = f"There are multiple species and this is not a multispecies plot, {networkspeci} is selected"
+                    if networkspeci != self.networkspecies[0]:
+                        msg += ", the first one with model data in the selected stations"
+                    msg += f". If you want to select a specific one pass 'networkspeci' to the plotting function 'plot' with one of these options: {self.networkspecies}."
+                    show_message(self, msg)
             else:
                 if networkspeci not in self.networkspecies:
                     msg = f"Networkspeci is not valid, choose from: {self.networkspecies}."
@@ -1066,6 +1089,22 @@ class Providentia:
                     invalid_data_labels
                 )
                 show_message(self, msg)
+
+        # models can be loaded but have no data for this networkspeci (e.g. no files for this
+        # species), then the plot would only have observations and draw nothing
+        if (
+            base_plot_type
+            in ["scatter", "taylor", "fairmode-target", "fairmode-statsummary", "contingencytable"]
+        ) and ("multispecies" not in plot_options):
+            valid_data_labels = self.selected_station_data_labels[networkspeci]
+            if valid_data_labels and not any(
+                data_label in valid_data_labels
+                for data_label in data_labels
+                if data_label != self.observations_data_label
+            ):
+                msg = f"Cannot make {plot_type} plots as there is no model data for {networkspeci} in the selected stations."
+                show_message(self, msg)
+                return
 
         # set plot characteristics
         self.plot_characteristics = dict()

@@ -173,6 +173,10 @@ class Canvas(FigureCanvas):
         )
         self.plot_characteristics = {}
 
+        # species each plot that needs a model shows, so that picking a species without model
+        # data in its menu can put the shown one back
+        self.plot_networkspeci_shown = {}
+
         # add general plot characteristics to self (if not passed via command line)
         for k, val in self.plot_characteristics_templates["general"].items():
             if k not in self.read_instance.commandline_arguments:
@@ -1518,7 +1522,7 @@ class Canvas(FigureCanvas):
         # mid-handler and the button's clicked signal never fired
         self.figure.canvas.repaint()
 
-    def update_associated_active_dashboard_plot(self, plot_type):
+    def update_associated_active_dashboard_plot(self, plot_type, switch_networkspeci=False):
         """
         Function that updates a plot associated with selected stations on map
 
@@ -1526,6 +1530,11 @@ class Canvas(FigureCanvas):
         ----------
         plot_type : str
             Plot type
+        switch_networkspeci : bool, optional
+            If True, a plot that needs a model and has no model data for the species of its menu
+            switches its menu to the first species with model data. True when the plot is placed
+            or the stations change, False when the user picks a species in the plot's menu, so
+            that choice is kept. Defaults to False.
         """
 
         if hasattr(self, "relative_selected_station_inds"):
@@ -1572,7 +1581,66 @@ class Canvas(FigureCanvas):
                         )
                         return
 
-                speci = self.read_instance.networkspeci.split("|")[1]
+                    # models can be loaded but have no data for the species of this plot (e.g. no
+                    # files for this species), then the plot would only have observations and draw nothing
+                    plot_networkspeci = self.get_plot_networkspeci(plot_type)
+                    model_data_labels = [
+                        data_label
+                        for data_label in data_labels
+                        if data_label != self.read_instance.observations_data_label
+                    ]
+                    networkspecies_with_model_data = [
+                        networkspeci
+                        for networkspeci in sorted(self.read_instance.networkspecies)
+                        if any(
+                            data_label in self.selected_station_data_labels[networkspeci]
+                            for data_label in model_data_labels
+                        )
+                    ]
+                    if (
+                        self.selected_station_data_labels[plot_networkspeci]
+                        and plot_networkspeci not in networkspecies_with_model_data
+                    ):
+                        # show the first species with model data (in the order of the menu), unless
+                        # the user picked this species in the plot's menu, then keep that choice
+                        combobox = getattr(
+                            self, f"{correct_plot_type_name(plot_type)}_networkspecies"
+                        )
+                        # placed or stations changed: show the first species with model data
+                        if switch_networkspeci and networkspecies_with_model_data:
+                            combobox.blockSignals(True)
+                            combobox.setCurrentText(networkspecies_with_model_data[0])
+                            combobox.blockSignals(False)
+                            msg = f"There is no model data for {plot_networkspeci} in the selected stations, {plot_type} shows {networkspecies_with_model_data[0]}."
+                            show_message(self.read_instance, msg)
+                        # picked in the plot's menu: keep the plot as it is, and put back in the
+                        # menu the species it shows
+                        elif networkspecies_with_model_data:
+                            shown_networkspeci = self.plot_networkspeci_shown.get(
+                                plot_type, networkspecies_with_model_data[0]
+                            )
+                            combobox.blockSignals(True)
+                            combobox.setCurrentText(shown_networkspeci)
+                            combobox.blockSignals(False)
+                            msg = f"There is no model data for {plot_networkspeci} in the selected stations, {plot_type} keeps showing {shown_networkspeci}."
+                            show_message(self.read_instance, msg)
+                            return
+                        # no species has model data
+                        else:
+                            msg = f"It is not possible to make {plot_type} plots as no species has model data in the selected stations."
+                            show_message(self.read_instance, msg)
+                            self.read_instance.handle_layout_update(
+                                "None", sender=plot_type_position
+                            )
+                            return
+
+                    # remember the species shown, for when a species without model data is picked
+                    self.plot_networkspeci_shown[plot_type] = self.get_plot_networkspeci(plot_type)
+
+                # species of this plot, from its own menu; multispecies plots get a list, and the
+                # checks below that use speci are only for single-species plots
+                plot_networkspeci = self.get_plot_networkspeci(plot_type)
+                speci = plot_networkspeci.split("|")[1] if isinstance(plot_networkspeci, str) else None
                 if plot_type == "contingencytable":
                     # if we have more than one model, skip contingency table
                     if len(data_labels) > 2:
@@ -1965,7 +2033,9 @@ class Canvas(FigureCanvas):
                 for plot_type in active_plots:
                     # update plot
                     if plot_type != "None":
-                        self.update_associated_active_dashboard_plot(plot_type)
+                        self.update_associated_active_dashboard_plot(
+                            plot_type, switch_networkspeci=True
+                        )
 
                 # un-hide plotting axes
                 self.top_right_canvas_cover.hide()
