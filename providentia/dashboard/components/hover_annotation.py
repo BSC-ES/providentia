@@ -7,6 +7,7 @@ import numpy as np
 from PyQt5 import QtCore
 from PyQt5.QtWidgets import QToolTip, QWidget
 
+from providentia.auxiliar import correct_plot_type_name
 from ..formatting import set_formatting
 from ...plotting.plot_aux import get_hex_code
 from .legend import Legend
@@ -211,7 +212,7 @@ class HoverAnnotation(object):
             elif plot_type == "periodic-violin":
                 search_plot = "violin_plot"
             else:
-                search_plot = "{}_plot".format(plot_type.replace("-", "_"))
+                search_plot = "{}_plot".format(correct_plot_type_name(plot_type))
 
             # get plot element name
             if plot_type == "periodic":
@@ -314,7 +315,7 @@ class HoverAnnotation(object):
 
                     # update annotation and show vline
                     func = getattr(
-                        self, "update_{}_annotation".format(plot_type.replace("-", "_"))
+                        self, "update_{}_annotation".format(correct_plot_type_name(plot_type))
                     )
                     if plot_type in ["periodic", "periodic-violin"]:
                         func(annotation_index, resolution)

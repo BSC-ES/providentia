@@ -311,7 +311,7 @@ class Canvas(FigureCanvas):
                 "fairmode-target",
                 "fairmode-statsummary",
             ]:
-                combo_plot_type = combo_plot_type.replace("-", "_")
+                combo_plot_type = correct_plot_type_name(combo_plot_type)
             combo = getattr(self, "{}_options".format(combo_plot_type), None)
             if combo is None:
                 continue
@@ -1722,7 +1722,7 @@ class Canvas(FigureCanvas):
                 # get plotting function for specific plot
                 if plot_type in ["fairmode-target", "fairmode-statsummary"]:
                     func = getattr(
-                        self.plotting, "make_{}".format(plot_type.replace("-", "_"))
+                        self.plotting, "make_{}".format(correct_plot_type_name(plot_type))
                     )
                 else:
                     func = getattr(

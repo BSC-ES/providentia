@@ -701,7 +701,7 @@ def update_plot_option(canvas_instance, event_source):
                             ]:
                                 func = getattr(
                                     canvas_instance.plotting,
-                                    "make_{}".format(plot_type.replace("-", "_")),
+                                    "make_{}".format(correct_plot_type_name(plot_type)),
                                 )
                             else:
                                 func = getattr(
@@ -842,7 +842,7 @@ def update_plot_option(canvas_instance, event_source):
                             ]:
                                 func = getattr(
                                     canvas_instance.plotting,
-                                    "make_{}".format(plot_type.replace("-", "_")),
+                                    "make_{}".format(correct_plot_type_name(plot_type)),
                                 )
                             else:
                                 func = getattr(

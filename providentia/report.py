@@ -3094,7 +3094,7 @@ class Report:
                 if base_plot_type in ["fairmode-target", "fairmode-statsummary"]:
                     func = getattr(
                         self.plotting,
-                        "make_{}".format(base_plot_type.replace("-", "_")),
+                        "make_{}".format(correct_plot_type_name(base_plot_type)),
                     )
                 else:
                     func = getattr(

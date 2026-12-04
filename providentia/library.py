@@ -1138,7 +1138,7 @@ class Providentia:
 
         # get plotting function, stopping if the engine cannot draw this plot
         if base_plot_type in ["fairmode-target", "fairmode-statsummary"]:
-            func_name = "make_{}".format(base_plot_type.replace("-", "_"))
+            func_name = "make_{}".format(correct_plot_type_name(base_plot_type))
         elif base_plot_type != "legend":
             func_name = "make_{}".format(base_plot_type.split("-")[0])
         
