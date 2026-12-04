@@ -24,6 +24,7 @@ from .plots.metadata import MetadataMatplotlib
 from .plots.boxplot import BoxplotMatplotlib
 from .plots.histogram import HistogramMatplotlib
 from .plots.periodic import PeriodicMatplotlib
+from .plots.taylor import TaylorMatplotlib
 from ....warnings_prv import show_message
 
 
@@ -56,6 +57,7 @@ class PlottingMatplotlib(Plotting):
         self.boxplot = BoxplotMatplotlib(self)
         self.histogram = HistogramMatplotlib(self)
         self.periodic = PeriodicMatplotlib(self)
+        self.taylor = TaylorMatplotlib(self)
 
     def create_figure(
         self, plot_type, base_plot_type, networkspeci, width=None, height=None, legend=True
@@ -785,6 +787,52 @@ class PlottingMatplotlib(Plotting):
             plot_characteristics,
             plot_options,
             zstat=zstat,
+        )
+
+    def make_taylor(
+        self,
+        relevant_axis,
+        networkspeci,
+        data_labels,
+        plot_characteristics,
+        plot_options,
+        zstat,
+        stddev_max=None,
+    ):
+        """
+        Draws the Taylor diagram, see TaylorMatplotlib.make_taylor.
+
+        Parameters
+        ----------
+        relevant_axis : object
+            Axis to plot on.
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        data_labels : list
+            Data arrays to plot.
+        plot_characteristics : dict
+            Plot characteristics.
+        plot_options : list
+            Options to configure plot.
+        zstat : str
+            Statistic.
+        stddev_max : float, optional
+            Maximum standard deviation.
+
+        Returns
+        -------
+        bool
+            Returns True upon successful completion of the plot.
+        """
+
+        return self.taylor.make_taylor(
+            relevant_axis,
+            networkspeci,
+            data_labels,
+            plot_characteristics,
+            plot_options,
+            zstat,
+            stddev_max=stddev_max,
         )
 
     def remove_axis_objects(
