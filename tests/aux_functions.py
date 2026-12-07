@@ -62,7 +62,7 @@ def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=Tr
     shutil.rmtree(generated_path, ignore_errors=True)
     os.makedirs(generated_path)
 
-    # make_plot and assert that data in reference path is equal to data made during test
+    # make_plot
     fig = inst.plot(
         plot_type,
         plot_options=plot_options,
