@@ -247,35 +247,38 @@ class DataFilter:
         Wherever the filter-species data satisfy a given rule OR are NaN, the corresponding
         elements in *all* read species are overwritten with that rule's fill value.
 
-        Filtering is only performed if:
-        - filter_species is set
-        - spatial_colocation is active
+        Filtering is only performed if spatial_colocation is active.
+
+        Example, from configurations/filter_species.conf, which keeps only the AOD of
+        dust (low Angstrom exponent):
+
+            species = od550aero
+            filter_species = nasa-aeronet/directsun_v3-lev15:ae440-870aero (>0.75, <=1.2, nan),
+                             nasa-aeronet/directsun_v3-lev15:ae440-870aero (>1.2, :, 0)
+
+        ae440-870aero is the filter species, with two rules (lower bound, upper bound,
+        fill value), applied in order to od550aero at the same station and time:
+
+            ae440-870aero    0.4    0.75   1.0    1.2    1.5    nan
+            od550aero in     0.30   0.25   0.20   0.15   0.10   0.05
+            od550aero out    0.30   0.25   nan    nan    0      0
         """
 
-        # ------------------------------------------------------------------
-        # Only run if filter species are configured AND spatial colocation is active
-        # ------------------------------------------------------------------
+        # only run if filter species are set and spatial colocation is active
         if not (
             self.read_instance.filter_species and self.read_instance.spatial_colocation
         ):
             return
 
-        # Local bindings to reduce repeated deep attribute lookups
-        ri = self.read_instance
-        networkspecies = ri.networkspecies
+        # local bindings to reduce repeated deep attribute lookups
+        read_instance = self.read_instance
+        networkspecies = read_instance.networkspecies
         obs_index = self.obs_index
-        data_in_memory_filtered = ri.data_in_memory_filtered
-        filter_data_in_memory = ri.filter_data_in_memory
+        data_in_memory_filtered = read_instance.data_in_memory_filtered
+        filter_data_in_memory = read_instance.filter_data_in_memory
 
-        # ------------------------------------------------------------------
-        # Helper to parse a bound string such as:
-        #   '>10', '>=10', '<5', '<=5', ':'
-        #
-        # Returns:
-        #   is_open      : bool   True if bound is ':' (i.e. no bound)
-        #   inclusive    : bool   True if '=' is present
-        #   value        : float or None
-        # ------------------------------------------------------------------
+        # parse a bound string ('>10', '>=10', '<5', '<=5' or ':'), returning whether it is
+        # open (':', no bound), whether it is inclusive ('=' in it), and its value (None if open)
         def _parse_bound(bound_str):
             is_open = ":" in bound_str
             if is_open:
@@ -285,54 +288,47 @@ class DataFilter:
             value = float(bound_str.replace(">", "").replace("<", "").replace("=", ""))
             return False, inclusive, value
 
-        # ------------------------------------------------------------------
-        # Iterate over each filter species
-        # ------------------------------------------------------------------
-        for filter_networkspeci, speci_all_limits in ri.filter_species.items():
-            # Data for the current filter species
-            # Shape is expected to match the "station x time" layout used below
+        # iterate over each filter species
+        for filter_networkspeci, speci_all_limits in read_instance.filter_species.items():
+            # data of the current filter species, with the same stations x time layout
+            # as the read species
             data = filter_data_in_memory[filter_networkspeci]
 
-            # Cache NaN mask once per filter species (used for every limit)
+            # get NaN mask once per filter species, as it is used for every rule
             nan_mask = np.isnan(data)
 
-            # ------------------------------------------------------------------
-            # Apply each limit independently
-            # ------------------------------------------------------------------
+            # apply each rule independently
             for speci_limit in speci_all_limits:
                 lower_limit = speci_limit[0]
                 upper_limit = speci_limit[1]
                 filter_species_fill_value = speci_limit[2]
 
-                # Parse bounds
+                # parse bounds
                 lower_open, lower_inclusive, lower_value = _parse_bound(lower_limit)
                 upper_open, upper_inclusive, upper_value = _parse_bound(upper_limit)
 
-                # --------------------------------------------------------------
-                # If BOTH bounds are open (':' and ':'), return immediately
-                # --------------------------------------------------------------
+                # a rule with both bounds open (':' and ':') filters nothing, so skip it
+                # and keep applying the rules after it
                 if lower_open and upper_open:
-                    return
+                    continue
 
-                # --------------------------------------------------------------
-                # Build validity mask for current filter species and current bound rule
-                # --------------------------------------------------------------
+                # build mask of the filter species values inside the bounds of this rule
                 if upper_open:
-                    # Only lower bound is active
+                    # only lower bound is active
                     if lower_inclusive:
                         valid_inds_per_species = data >= lower_value
                     else:
                         valid_inds_per_species = data > lower_value
 
                 elif lower_open:
-                    # Only upper bound is active
+                    # only upper bound is active
                     if upper_inclusive:
                         valid_inds_per_species = data <= upper_value
                     else:
                         valid_inds_per_species = data < upper_value
 
                 else:
-                    # Both lower and upper bounds are active
+                    # both lower and upper bounds are active
                     if lower_inclusive:
                         lower_mask = data >= lower_value
                     else:
@@ -343,18 +339,14 @@ class DataFilter:
                     else:
                         upper_mask = data < upper_value
 
-                    # Equivalent to np.logical_and.reduce((lower_mask, upper_mask))
+                    # equivalent to np.logical_and.reduce((lower_mask, upper_mask)),
                     # but faster and simpler for just two conditions
                     valid_inds_per_species = lower_mask & upper_mask
 
-                # --------------------------------------------------------------
-                # NaNs in the filter species are always treated as valid-to-filter
-                # --------------------------------------------------------------
+                # NaNs in the filter species are always filtered
                 valid_inds_per_species |= nan_mask
 
-                # --------------------------------------------------------------
-                # Apply THIS RULE'S fill value immediately to all read species
-                # --------------------------------------------------------------
+                # set this rule's fill value in all read species
                 for networkspeci in networkspecies:
                     data_in_memory_filtered[networkspeci][
                         obs_index, valid_inds_per_species
