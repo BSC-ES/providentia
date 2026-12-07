@@ -364,7 +364,7 @@ if $website; then
 fi
 
 # activate or create the conda environment for local and operational machines
-ENV_NAME="providentia-env_v4.0.0-test"
+ENV_NAME="providentia-env_v4.0.0"
 setup_providentia_env_locally() {
     active_env=false
     eval "$(conda shell.bash hook)"
