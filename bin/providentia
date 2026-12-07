@@ -364,7 +364,7 @@ if $website; then
 fi
 
 # activate or create the conda environment for local and operational machines
-ENV_NAME="providentia-env_v4.0.0"
+ENV_NAME="providentia-env_v4.0.0-test"
 setup_providentia_env_locally() {
     active_env=false
     eval "$(conda shell.bash hook)"
@@ -376,31 +376,20 @@ setup_providentia_env_locally() {
         export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH"
         active_env=true
     else
-        # create it if it doesn't exist
+        # create it if it doesn't exist, from environment.yaml (conda packages, then
+        # requirements.txt with pip)
         echo "INFO: Environment $ENV_NAME does not exist."
-        echo "INFO: Creating environment..."
+        echo "INFO: Creating environment from environment.yaml..."
 
-        # ensure conda-forge is in channels
-        if ! conda config --show channels 2>/dev/null | grep -q 'conda-forge'; then
-            echo "INFO: Adding conda-forge channel..."
-            conda config --append channels conda-forge
+        # remove the environment if it cannot be completed, so that it is created again
+        # on the next run; PIP_USER=false does what --no-user did
+        if ! PIP_USER=false conda env create -n "$ENV_NAME" -f "$script_dir/environment.yaml" -y; then
+            echo "ERROR: Could not create $ENV_NAME, see the error above."
+            conda env remove -n "$ENV_NAME" -y
+            exit 1
         fi
-
-        # create environment
-        conda create -n "$ENV_NAME" python=3.11.5 -c conda-forge --override-channels -y
         conda activate "$ENV_NAME"
         export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH"
-        conda install -c conda-forge cartopy==0.25.0 jupyterlab==4.5.3 ghostscript==10.06.0 dask==2026.1.2 nco==5.3.6 pyproj==3.7.2 proj==9.7.1 openssh==10.5p1 numpy==2.3.5 scipy==1.17.1 --override-channels -y
-        if [ -f requirements.txt ]; then
-            # remove the environment if it cannot be completed, so that it is created again
-            # on the next run
-            if ! pip install --no-user -r requirements.txt; then
-                echo "ERROR: Could not install the Python packages of $ENV_NAME, see the pip error above."
-                conda deactivate
-                conda env remove -n "$ENV_NAME" -y
-                exit 1
-            fi
-        fi
         active_env=true
     fi
 }
