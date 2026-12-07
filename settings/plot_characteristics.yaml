@@ -2500,7 +2500,7 @@
               "linestyle": "None",
               "color": "grey",
             },
-          "legend": { "loc": "best", "fontsize": 8 },
+          "legend": { "loc": "upper right", "fontsize": 8 },
           "legend_active": true,
         },
       "xticks": { "ticks": [-2, -1, 0, 1, 2], "labels": [2, 1, 0, 1, 2] },
@@ -2652,6 +2652,7 @@
             {
               "orientation": "portrait",
               "figure": { "ncols": 1, "nrows": 2 },
+              "subplots_adjust": { "left": 0.093, "right": 0.593 },
               "page_title":
                 {
                   "t": "Fairmode target",

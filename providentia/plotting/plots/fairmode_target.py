@@ -4,7 +4,6 @@ import pandas as pd
 
 from ...calculate import ModBias
 from ...dashboard.components.legend import Legend
-from ...read_aux import get_valid_metadata
 from ...warnings_prv import show_message
 from .fairmode import FairmodePlot
 
@@ -26,17 +25,18 @@ class FairmodeTargetPlot(FairmodePlot):
         super().__init__(plotting)
 
         # annotation text of the last plot and the colour of each of its parts, set by
-        # get_data and read by format_plot_options (engines/matplotlib/plot_options.py)
+        # make_fairmode_target (FairmodeTargetMatplotlib) from get_annotation and read by
+        # format_plot_options (engines/matplotlib/plot_options.py)
         self.annotate_text = None
         self.annotate_colour = None
 
     def get_data(self, networkspeci, data_labels, plot_characteristics):
         """
         Gets the data of the FAIRMODE target plot: per model, the position of each station
-        on the target, with the station classifications that set its marker, and the
-        annotation text (self.annotate_text and self.annotate_colour). It also sets
-        canvas_instance.fairmode_target_stations, for the hover and the legend. The drawing
-        is done by make_fairmode_target in FairmodeTargetMatplotlib.
+        on the target and its MQI, with the station classifications that set its marker.
+        It also sets canvas_instance.fairmode_target_stations, for the hover, the legend and
+        the annotation (get_annotation). The drawing is done by make_fairmode_target in
+        FairmodeTargetMatplotlib.
 
         Parameters
         ----------
@@ -53,7 +53,8 @@ class FairmodeTargetPlot(FairmodePlot):
             None when there is no valid data after filtering by coverage (dashboard).
             Otherwise (classification_type, classifications, models, complete): the
             classification that sets the markers, its value per station, per model
-            {"x", "y"} (the position of each station) in the order to draw them, and
+            {"x", "y", "mqi"} (the position and the MQI of each station) in the order to
+            draw them, and
             whether every model could be calculated (False when one has no valid value
             at any station; the models from that one on are left out).
         """
@@ -61,7 +62,7 @@ class FairmodeTargetPlot(FairmodePlot):
         # resample to daily for PM10 and PM2.5 if data is hourly
         # get MDA8 for ozone if data is hourly
         # finally filter by coverage
-        data, valid_station_idxs = self.filter_data(networkspeci, data_labels)
+        data, valid_station_idxs = self.filter_data(networkspeci)
 
         # skip making plot if there is no valid data
         # library and report modes are already handling this in advance
@@ -83,35 +84,12 @@ class FairmodeTargetPlot(FairmodePlot):
         settings = self.get_settings(speci)
 
         # get metadata without nans
-        classification_type = plot_characteristics["markers"]["type"].lower()
-        valid_station_references = get_valid_metadata(
-            self.plotting, "station_reference", valid_station_idxs, networkspeci
-        )
-        valid_station_names = get_valid_metadata(
-            self.plotting, "station_name", valid_station_idxs, networkspeci
-        )
-
-        # both classifications are fetched, not just whichever one drives the
-        # marker shapes below - the hover annotation shows both regardless
-        # ("Area:"/"Type:", the same wording the legend title would use)
-        valid_area_classifications = None
-        valid_station_type_classifications = None
-        for other_type in ("area", "station"):
-            try:
-                fetched = get_valid_metadata(
-                    self.plotting,
-                    f"{other_type}_classification",
-                    valid_station_idxs,
-                    networkspeci,
-                )
-            except:
-                fetched = np.full(
-                    len(valid_station_references), np.nan, dtype=np.float32
-                )
-            if other_type == "area":
-                valid_area_classifications = fetched
-            else:
-                valid_station_type_classifications = fetched
+        (
+            valid_station_names,
+            valid_station_references,
+            valid_area_classifications,
+            valid_station_type_classifications,
+        ) = self.get_station_metadata(networkspeci, valid_station_idxs)
 
         # each model plots one marker per station, in this same order (see
         # the per-station loop below) - kept here so the hover annotation
@@ -123,6 +101,8 @@ class FairmodeTargetPlot(FairmodePlot):
             valid_station_type_classifications,
         )
 
+        # get valid station classification depending on what the user wants to show
+        classification_type = plot_characteristics["markers"]["type"].lower()
         valid_station_classifications = (
             valid_area_classifications
             if classification_type == "area"
@@ -132,24 +112,6 @@ class FairmodeTargetPlot(FairmodePlot):
             self.plotting.read_instance.logger.info(
                 f"Data for {classification_type}_classification is not available and will not be shown in the legend"
             )
-
-        # get number of stations
-        n_stations = len(valid_station_references)
-
-        # initialise annotation text
-        self.annotate_text = []
-        self.annotate_colour = []
-        if "parameters" in plot_characteristics["annotate_options"]:
-            self.annotate_text.append(f"α={settings['alpha']}")
-            self.annotate_text.append(f"\nβ={settings['beta']}")
-            self.annotate_text.append(f"\nRV={settings['RV']}")
-            self.annotate_text.append(f"\nU₉₅,ᵣᴿⱽ={settings['u_95r_RV']}")
-            self.annotate_colour.extend(["black"] * 4)
-        if "covered_stations" in plot_characteristics["annotate_options"]:
-            self.annotate_text.append(
-                f"\n\n{n_stations} stations with\ncoverage above {settings['coverage']}%"
-            )
-            self.annotate_colour.append("black")
 
         # get valid data labels for networkspeci
         valid_data_labels = self.plotting.canvas_instance.selected_station_data_labels[
@@ -174,12 +136,11 @@ class FairmodeTargetPlot(FairmodePlot):
             # calculate MQI for the current station
             x_points = []
             y_points = []
-            bad_stations = []
 
             # get FAIRMODE statistics per station
-            mqi_array = np.full(n_stations, np.nan)
+            mqi_array = np.full(len(valid_station_references), np.nan)
 
-            for station_idx, station in enumerate(valid_station_references):
+            for station_idx in range(len(valid_station_references)):
                 st_observations_data = observations_data[station_idx, :]
                 st_model_data = model_data[station_idx, :]
 
@@ -198,27 +159,84 @@ class FairmodeTargetPlot(FairmodePlot):
                 x_points.append(x)
                 y_points.append(y)
                 mqi_array[station_idx] = mqi
-                if mqi > 1:
-                    bad_stations.append(station)
 
             # show warning when data is not available; the models before this one are
-            # still drawn, but not the legend or the title, and the annotation text is
-            # left as it is
+            # still drawn, but not the legend or the title, and the annotation shows
+            # only those
             if np.all(np.isnan(x_points)) or np.all(np.isnan(y_points)):
                 msg = "CRMSE / β·RMSᵤ or MB / β·RMSᵤ is nan for all stations."
                 show_message(self.plotting.read_instance, msg)
                 return classification_type, valid_station_classifications, models, False
 
-            models[data_label] = {"x": x_points, "y": y_points}
+            models[data_label] = {"x": x_points, "y": y_points, "mqi": mqi_array}
+
+        return classification_type, valid_station_classifications, models, True
+
+    def get_annotation(self, networkspeci, models, plot_characteristics):
+        """
+        Gets the annotation of the FAIRMODE target plot: the settings, the number of
+        stations and, per model drawn, MQI90 and the stations with MQI > 1.
+
+        Parameters
+        ----------
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        models : dict
+            The models get_data returned, {"x", "y", "mqi"} per model, only those drawn.
+        plot_characteristics : dict
+            Plot characteristics.
+
+        Returns
+        -------
+        annotate_text : list
+            The parts of the annotation text.
+        annotate_colour : list
+            The colour of each part.
+        """
+
+        speci = networkspeci.split("|")[1]
+        settings = self.get_settings(speci)
+        annotate_options = plot_characteristics["annotate_options"]
+
+        # the stations of get_data, in the order of each model's MQI
+        valid_station_references = self.plotting.canvas_instance.fairmode_target_stations[1]
+        n_stations = len(valid_station_references)
+
+        # initialise annotation text
+        annotate_text = []
+        annotate_colour = []
+        if "parameters" in annotate_options:
+            annotate_text.append(f"α={settings['alpha']}")
+            annotate_text.append(f"\nβ={settings['beta']}")
+            # RV can be converted to the units of the data, so it is rounded as MQI90
+            rv_rounded = round(
+                settings["RV"],
+                plot_characteristics["annotate_text"]["round_decimal_places"],
+            )
+            annotate_text.append(f"\nRV={rv_rounded}")
+            annotate_text.append(f"\nU₉₅,ᵣᴿⱽ={settings['u_95r_RV']}")
+            annotate_colour.extend(["black"] * 4)
+        if "covered_stations" in annotate_options:
+            stations_name = "station" if n_stations == 1 else "stations"
+            annotate_text.append(
+                f"\n\n{n_stations} {stations_name} with\ncoverage above {settings['coverage']}%"
+            )
+            annotate_colour.append("black")
+
+        for model_idx, (data_label, model) in enumerate(models.items()):
+            mqi_array = model["mqi"]
+            bad_stations = [
+                station
+                for station, mqi in zip(valid_station_references, mqi_array)
+                if mqi > 1
+            ]
 
             # add MQI90
-            self.annotate_text.append(
+            annotate_text.append(
                 "\n\n" + Legend.get_display_label(self.plotting.read_instance, data_label)
             )
-            self.annotate_colour.append("black")
-            if "MQI90" in plot_characteristics["annotate_options"] and not np.all(
-                np.isnan(mqi_array)
-            ):
+            annotate_colour.append("black")
+            if "MQI90" in annotate_options and not np.all(np.isnan(mqi_array)):
                 # calculate MQI90
                 mqi_sorted = sorted(mqi_array[~np.isnan(mqi_array)])
                 i_90 = int(0.9 * len(mqi_sorted)) - 1
@@ -226,35 +244,35 @@ class FairmodeTargetPlot(FairmodePlot):
                 MQI90_formatted = "{0:.{1}f}".format(
                     MQI90, plot_characteristics["annotate_text"]["round_decimal_places"]
                 )
-                self.annotate_text.append(f"\nMQI₉₀ = {MQI90_formatted}")
+                annotate_text.append(f"\nMQI₉₀ = {MQI90_formatted}")
                 if MQI90 > 1:
                     mqi_color = "red"
                 else:
                     mqi_color = "green"
-                self.annotate_colour.append(mqi_color)
+                annotate_colour.append(mqi_color)
 
             # add bad stations
-            if "N_bad_stations" in plot_characteristics["annotate_options"]:
+            if "N_bad_stations" in annotate_options:
                 if len(bad_stations) == 1:
                     stations_name = "station"
                 else:
                     stations_name = "stations"
-                self.annotate_text.append(
-                    f"\n{len(bad_stations)} {stations_name} with MQI > 1"
-                )
-                self.annotate_colour.append("black")
-            if "bad_stations" in plot_characteristics["annotate_options"]:
+                annotate_text.append(f"\n{len(bad_stations)} {stations_name} with MQI > 1")
+                annotate_colour.append("black")
+            if "bad_stations" in annotate_options:
                 if len(bad_stations) > 0:
                     formatted_stations = "\n".join(
                         station.replace("_", "") for station in bad_stations
                     )
-                    self.annotate_text.append(f":\n{formatted_stations}")
-                    self.annotate_colour.append("black")
-                if data_label != cut_data_labels[-1]:
-                    self.annotate_text.append("\n\n")
-                    self.annotate_colour.append("black")
+                    annotate_text.append(f":\n{formatted_stations}")
+                    annotate_colour.append("black")
+                # blank line before the next model drawn
+                if model_idx < len(models) - 1:
+                    annotate_text.append("\n\n")
+                    annotate_colour.append("black")
 
         # strip empty characters from start
-        self.annotate_text[0] = self.annotate_text[0].strip()
+        if annotate_text:
+            annotate_text[0] = annotate_text[0].strip()
 
-        return classification_type, valid_station_classifications, models, True
+        return annotate_text, annotate_colour

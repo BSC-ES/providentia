@@ -62,6 +62,9 @@ class FairmodeTargetMatplotlib(FairmodeTargetPlot):
         if target_data is None:
             return
         classification_type, classifications, models, complete = target_data
+        self.annotate_text, self.annotate_colour = self.get_annotation(
+            networkspeci, models, self.plot_characteristics
+        )
 
         # draw the target: circles, side texts and diagonals
         self.draw_target()
