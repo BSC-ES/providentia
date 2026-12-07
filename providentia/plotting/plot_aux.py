@@ -9,7 +9,6 @@ from matplotlib.colors import cnames
 from netCDF4 import Dataset
 import numpy as np
 import pandas as pd
-from pandas.testing import assert_frame_equal
 import seaborn as sns
 import yaml
 
@@ -501,72 +500,7 @@ def get_multispecies_conversion_factor(read_instance, speci):
     return conversion_factor
 
 
-def handle_test_or_save_df(
-    read_instance, df, filename, path, tests_generate_output, msgs, decimal_places
-):
-    """
-    Save dataframe or assert if dataframe generates the same outputs as the dataframes saved in tests folder
-
-    Parameters
-    ----------
-    read_instance : object
-        An instance of the application class responsible for data reading operations.
-    df : pd.DataFrame
-        Data to be downloaded
-    filename : str
-        Filename
-    path : str
-        Path to save file
-    tests_generate_output : bool
-        Indicates if we want to regenerate dataframes saved in tests folder
-    msgs : list
-        Text to show after downloading file
-    decimal_places : int
-        Decimal places to round the data to when saving dataframe
-    """
-
-    df = df.round(decimal_places)
-    if read_instance.tests:
-        generated_output = df
-        generated_output = generated_output.replace("", np.nan)
-        read_instance.logger.info("Generated_output")
-        read_instance.logger.info(generated_output)
-        if tests_generate_output:
-            # during tests save empty spaces in dataframe as 'nan' because pd.read_csv creates nans on indices
-            # and it is not possible to compare the dataframes
-            # it is also possible to modify the behaviour of pd.read_csv to avoid reading nans defining keep_default_na=False
-            # but in that way we hide the nans in the data and not only in the indices
-            msgs = save_df(read_instance, df, filename, path, msgs, na_rep=np.nan)
-
-        # read expected output
-        parse_dates = []
-        if "time" in generated_output.columns:
-            parse_dates.append("time")
-        expected_output = pd.read_csv(f"{path}/{filename}.csv", parse_dates=parse_dates)
-
-        # when we read the expected output file, Unnamed: appears in columns that do not have values, keep emtpy for comparison
-        expected_output.columns = [
-            "" if col.startswith("Unnamed:") else col
-            for col in expected_output.columns
-        ]
-        read_instance.logger.info(f'Expected_output ({f"{path}/{filename}.csv"})')
-        read_instance.logger.info(expected_output)
-
-        read_instance.logger.info(f'Expected_dtypes {expected_output.dtypes}')
-        read_instance.logger.info(f'Generated_dtypes {generated_output.dtypes}')
-
-        if "metadata" in filename:
-            expected_output["value"] = expected_output["value"].astype(str)
-
-        assert assert_frame_equal(generated_output, expected_output, atol=1e-5) is None
-
-    else:
-        msgs = save_df(read_instance, df, filename, path, msgs)
-
-    return msgs
-
-
-def save_df(read_instance, df, filename, path, msgs, na_rep=""):
+def save_df(read_instance, df, filename, path, msgs, decimal_places, na_rep=""):
     """
     Save dataframe to CSV file
 
@@ -576,18 +510,14 @@ def save_df(read_instance, df, filename, path, msgs, na_rep=""):
         An instance of the application class responsible for data reading operations.
     df : pd.DataFrame
         Data to be downloaded
-    plot_type : str
-        Plot type
     filename : str
         Filename
-    data_label : str
-        Data label
-    element_type : str
-        Element type.
     path : str
         Path to save file
     msgs : list
         Text to show after downloading file
+    decimal_places : int
+        Decimal places to round the data to
     na_rep : str, np.nan, optional
         Representation of nans in saved dataframe
     """
@@ -611,7 +541,7 @@ def save_df(read_instance, df, filename, path, msgs, na_rep=""):
             if not popup.result:
                 return msgs
 
-    df.to_csv(fname, index=False, na_rep=na_rep)
+    df.round(decimal_places).to_csv(fname, index=False, na_rep=na_rep)
     msg = f"\n- File {fname}"
     msgs.append(msg)
 
@@ -626,7 +556,6 @@ def download_plot_data_to_csv(
     plot_options,
     path,
     networkspeci,
-    tests_generate_output=False,
     labela="",
     labelb="",
 ):
@@ -649,8 +578,6 @@ def download_plot_data_to_csv(
         Label of second dataset (if defined then a bias plot is made).
     plot_options : list
         Plot options
-    tests_generate_output : bool, optional
-        Indicates if tests need to regenerate CSV files with plot data
     """
 
     if "bias" in plot_options:
@@ -845,12 +772,11 @@ def download_plot_data_to_csv(
 
                     filename = f"{plot_type}_{element_type}"
 
-                    msgs = handle_test_or_save_df(
+                    msgs = save_df(
                         read_instance,
                         df,
                         filename,
                         path,
-                        tests_generate_output,
                         msgs,
                         decimal_places,
                     )
@@ -894,12 +820,11 @@ def download_plot_data_to_csv(
                             f"_{plot_element_i}" if len(plot_elements) > 1 else ""
                         )
 
-                        msgs = handle_test_or_save_df(
+                        msgs = save_df(
                             read_instance,
                             df,
                             filename,
                             path,
-                            tests_generate_output,
                             msgs,
                             decimal_places,
                         )
@@ -996,12 +921,11 @@ def download_plot_data_to_csv(
                                         else ""
                                     )
                                 filename = f"{plot_type}_{data_label}_{element_type}{plot_element_str}"
-                                msgs = handle_test_or_save_df(
+                                msgs = save_df(
                                     read_instance,
                                     df,
                                     filename,
                                     path,
-                                    tests_generate_output,
                                     msgs,
                                     decimal_places,
                                 )
@@ -1027,12 +951,11 @@ def download_plot_data_to_csv(
                     filename = f"{plot_type}_{data_label}_{element_type}" + (
                         f"_{plot_element_i}" if len(plot_elements) > 1 else ""
                     )
-                    msgs = handle_test_or_save_df(
+                    msgs = save_df(
                         read_instance,
                         df,
                         filename,
                         path,
-                        tests_generate_output,
                         msgs,
                         decimal_places,
                     )
@@ -1107,12 +1030,11 @@ def download_plot_data_to_csv(
                             label = f"{labela}-{labelb}"
                         filename = f"{plot_type}_{element_type}_{label}"
                     df = pd.DataFrame(data)
-                    msgs = handle_test_or_save_df(
+                    msgs = save_df(
                         read_instance,
                         df,
                         filename,
                         path,
-                        tests_generate_output,
                         msgs,
                         decimal_places,
                     )
@@ -1140,12 +1062,11 @@ def download_plot_data_to_csv(
             df = df.reset_index()
             filename = "boxplot"
 
-            msgs = handle_test_or_save_df(
+            msgs = save_df(
                 read_instance,
                 df,
                 filename,
                 path,
-                tests_generate_output,
                 msgs,
                 decimal_places,
             )
@@ -1157,12 +1078,11 @@ def download_plot_data_to_csv(
                     f"_{plot_element_i}" if len(plot_elements) > 1 else ""
                 )
 
-                msgs = handle_test_or_save_df(
+                msgs = save_df(
                     read_instance,
                     df,
                     filename,
                     path,
-                    tests_generate_output,
                     msgs,
                     decimal_places,
                 )

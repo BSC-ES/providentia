@@ -587,7 +587,6 @@ class Providentia:
         networkspeci=None,
         save_data=False,
         save_data_path="saved_data",
-        tests_generate_output=False,
         projection=None,
     ):
         """
@@ -669,8 +668,6 @@ class Providentia:
             Indicates if you want to save data to CSV
         save_data_path : str, optional
             Path to save data, defaults to folder saved_data
-        tests_generate_output : bool, optional
-            Indicates if tests need to regenerate CSV files with plot data
         projection : str, optional
             Projection of the map (name of a cartopy.crs projection, e.g. Mollweide), defaults
             to None, which keeps the current one. It is kept for the maps made afterwards.
@@ -1761,7 +1758,6 @@ class Providentia:
                 plot_options,
                 save_data_path,
                 networkspeci,
-                tests_generate_output,
                 labela,
                 labelb,
             )
@@ -2251,7 +2247,7 @@ class Providentia:
         Parameters
         ----------
         fname : str, optional
-            File name, defaults to ''.
+            File name, defaults to ''. Its folder is created if it does not exist.
         format : str, optional
             File format, defaults to 'nc'.
         """
@@ -2267,6 +2263,11 @@ class Providentia:
         # remove extension if provided in fname
         if "." in fname:
             fname = fname.split(".")[0]
+
+        # create the folder of the file if it does not exist
+        folder = os.path.dirname(fname)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
 
         if format in ["conf", "config", ".conf"]:
             fname = "{}.conf".format(fname)
