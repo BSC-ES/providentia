@@ -6368,7 +6368,6 @@ class Canvas(FigureCanvas):
         plot_type = correct_plot_type_name(plot_type)
         plot_options = copy.deepcopy(self.current_plot_options[plot_type])
 
-        tests_generate_output = False
         if plot_type == "map":
             labela = self.map_z1.currentText()
             labelb = self.map_z2.currentText()
@@ -6389,7 +6388,6 @@ class Canvas(FigureCanvas):
                 plot_options,
                 path,
                 self.get_plot_networkspeci(plot_type),
-                tests_generate_output,
                 labela,
                 labelb,
             )

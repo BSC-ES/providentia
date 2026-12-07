@@ -277,6 +277,8 @@ The filename of the saved data can be set by passing the following argument:
 fname='/mypath/myfilename'
 ```
 
+If the folder in `fname` does not exist, it is created.
+
 If `fname` is not provided then one is generated automatically, and saved in the directory `saved_data`.
 
 More details can be found in the [Saved file formats section](Saved-file-formats).
