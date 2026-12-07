@@ -2,7 +2,6 @@
 import numpy as np
 
 from ...calculate import ModBias
-from ...read_aux import get_valid_metadata
 from .fairmode import FairmodePlot
 
 
@@ -58,7 +57,7 @@ class FairmodeStatsummaryPlot(FairmodePlot):
         # resample to daily for PM10 and PM2.5 if data is hourly
         # get MDA8 for ozone if data is hourly
         # finally filter by coverage
-        data, valid_station_idxs = self.filter_data(networkspeci, data_labels)
+        data, valid_station_idxs = self.filter_data(networkspeci)
 
         # skip if there is no valid data (the dashboard tells the user and clears the plot)
         # library and report modes are already handling this in advance
@@ -73,32 +72,13 @@ class FairmodeStatsummaryPlot(FairmodePlot):
         speci = networkspeci.split("|")[1]
         settings = self.get_settings(speci)
 
-        # get station references
-        valid_station_references = get_valid_metadata(
-            self.plotting, "station_reference", valid_station_idxs, networkspeci
-        )
-        valid_station_names = get_valid_metadata(
-            self.plotting, "station_name", valid_station_idxs, networkspeci
-        )
-        # same area/station classifications the target plot's legend shows
-        valid_area_classifications = None
-        valid_station_type_classifications = None
-        for other_type in ("area", "station"):
-            try:
-                fetched = get_valid_metadata(
-                    self.plotting,
-                    f"{other_type}_classification",
-                    valid_station_idxs,
-                    networkspeci,
-                )
-            except:
-                fetched = np.full(
-                    len(valid_station_references), np.nan, dtype=np.float32
-                )
-            if other_type == "area":
-                valid_area_classifications = fetched
-            else:
-                valid_station_type_classifications = fetched
+        # get station metadata without nans
+        (
+            valid_station_names,
+            valid_station_references,
+            valid_area_classifications,
+            valid_station_type_classifications,
+        ) = self.get_station_metadata(networkspeci, valid_station_idxs)
 
         # every row is built from arrays in this same station order -
         # kept so the hover annotation can name a hovered station

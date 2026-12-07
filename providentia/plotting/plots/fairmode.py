@@ -6,6 +6,7 @@ import pandas as pd
 
 from ...auxiliar import get_conversion_factor
 from ...calculate import Stats
+from ...read_aux import get_valid_metadata
 from ...statistics import calculate_statistic
 from ..plotting import fairmode_settings
 
@@ -59,13 +60,13 @@ class FairmodePlot:
         }
 
         # get RV and exceedance threshold per units
-        settings["RV"], settings["exc_threshold"] = self.get_RV_exceedance(
+        settings["RV"], settings["exc_threshold"] = self.convert_units(
             speci, settings["RV"], settings["exc_threshold"], settings["units"]
         )
 
         return settings
 
-    def get_RV_exceedance(self, speci, RV, exc_threshold, units):
+    def convert_units(self, speci, RV, exc_threshold, units):
         """
         Convert standard GHOST units of RV and exceedances to actual ones
 
@@ -108,7 +109,7 @@ class FairmodePlot:
 
         return RV, exc_threshold
 
-    def filter_data(self, networkspeci, data_labels):
+    def filter_data(self, networkspeci):
         """
         Prepares and filters dataset for FAIRMODE benchmarking by applying specific data quality criteria.
 
@@ -116,8 +117,6 @@ class FairmodePlot:
         ----------
         networkspeci : str
             The combined network and species identifier.
-        data_labels : list
-            The list of labels for the data being processed.
 
         Returns
         -------
@@ -226,3 +225,60 @@ class FairmodePlot:
         data_array = data_array[:, valid_station_idxs, :]
 
         return data_array, valid_station_idxs
+
+    def get_station_metadata(self, networkspeci, valid_station_idxs):
+        """
+        Gets the metadata of the stations with enough data, the first value
+        that is not NaN of each.
+
+        Parameters
+        ----------
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3).
+        valid_station_idxs : numpy.ndarray
+            Mask of the stations that met the FAIRMODE coverage threshold (filter_data).
+
+        Returns
+        -------
+        tuple
+            (station names, station references, area classifications, station type
+            classifications), one value per station in the same order; a
+            classification the data does not have is NaN for every station.
+        """
+
+        valid_station_references = get_valid_metadata(
+            self.plotting, "station_reference", valid_station_idxs, networkspeci
+        )
+        valid_station_names = get_valid_metadata(
+            self.plotting, "station_name", valid_station_idxs, networkspeci
+        )
+
+        # both classifications are fetched, not just whichever one drives the
+        # target's marker shapes: the target's hover shows both ("Area:"/"Type:",
+        # the same wording its legend title would use), and the statsummary
+        # uses the ones the target's legend shows
+        valid_area_classifications = None
+        valid_station_type_classifications = None
+        for other_type in ("area", "station"):
+            try:
+                fetched = get_valid_metadata(
+                    self.plotting,
+                    f"{other_type}_classification",
+                    valid_station_idxs,
+                    networkspeci,
+                )
+            except:
+                fetched = np.full(
+                    len(valid_station_references), np.nan, dtype=np.float32
+                )
+            if other_type == "area":
+                valid_area_classifications = fetched
+            else:
+                valid_station_type_classifications = fetched
+
+        return (
+            valid_station_names,
+            valid_station_references,
+            valid_area_classifications,
+            valid_station_type_classifications,
+        )

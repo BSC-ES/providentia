@@ -1767,7 +1767,7 @@ class Report:
                 # skip making plot if there is no valid data
                 data, valid_station_idxs = getattr(
                     self.plotting, correct_plot_type_name(base_plot_type)
-                ).filter_data(networkspeci, self.data_labels)
+                ).filter_data(networkspeci)
                 if not any(valid_station_idxs):
                     self.logger.info(
                         f"No data to generate FAIRMODE plot after filtering by coverage for {speci}."
@@ -2107,7 +2107,7 @@ class Report:
                     # skip making plot if there is no valid data
                     data, valid_station_idxs = getattr(
                         self.plotting, correct_plot_type_name(base_plot_type)
-                    ).filter_data(networkspeci, self.data_labels)
+                    ).filter_data(networkspeci)
                     if not any(valid_station_idxs):
                         self.logger.info(
                             f"No data to generate FAIRMODE plot after filtering by coverage for {speci} in {self.current_station_name}."

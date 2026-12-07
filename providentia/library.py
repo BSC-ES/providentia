@@ -1030,9 +1030,7 @@ class Providentia:
             # plots (plotly) has no object to filter with, and the engine check below says so
             fairmode_plot = getattr(self.plotting, correct_plot_type_name(base_plot_type), None)
             if fairmode_plot is not None:
-                data, valid_station_idxs = fairmode_plot.filter_data(
-                    networkspeci, self.data_labels
-                )
+                data, valid_station_idxs = fairmode_plot.filter_data(networkspeci)
                 if not any(valid_station_idxs):
                     self.logger.info(f"No data after filtering by coverage for {speci}.")
                     return

@@ -53,7 +53,7 @@ def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=Tr
 
     path = f"tests/reference/{network_type}/{statistic_mode}/{base_plot_type}"
 
-    # make_plot
+    # make_plot and assert that data in reference path is equal to data made during test
     fig = inst.plot(
         plot_type,
         plot_options=plot_options,
