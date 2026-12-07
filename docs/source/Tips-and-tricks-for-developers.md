@@ -389,7 +389,7 @@ If you add a new package to Providentia and import it at the top of a module use
 
 ### Create local environment
 
-If for some reason you want to create the environment from scratch, you can use:
+`bin/providentia` creates the environment from `environment.yaml` the first time it runs, if `providentia-env_v4.0.0` does not exist. If for some reason you want to create the environment from scratch yourself, you can use:
 
 ```
 conda env create -f environment.yaml
@@ -410,14 +410,7 @@ conda install -n base conda=24.4.0 conda-build=24.3.0
 
 Check what the latest versions of [conda](https://github.com/conda/conda/releases) and [conda-build](https://github.com/conda/conda-build/releases) are.
 
-What the first command does is creating an environment called `providentia-env_v4.0.0` with the Python version 3.11.5, and installing `cartopy`, `jupyterlab`, `ghostscript`, `dask`, `nco`, `pyproj`, `proj`, `numpy` and `scipy` with conda, and the Python packages from `requirements.txt` using pip. The equivalent would be:
-
-```bash
-conda create -n providentia-env_v4.0.0 python=3.11.5 -c conda-forge --override-channels
-conda activate providentia-env_v4.0.0
-conda install -c conda-forge cartopy==0.25.0 jupyterlab==4.5.3 ghostscript==10.06.0 dask==2026.1.2 nco==5.3.6 pyproj==3.7.2 proj==9.7.1 openssh==10.5p1 numpy==2.3.5 scipy==1.17.1 --override-channels
-pip install --no-user -r requirements.txt
-```
+What the first command does is creating an environment called `providentia-env_v4.0.0` with the Python version 3.11.5, and installing `cartopy`, `jupyterlab`, `ghostscript`, `dask`, `nco`, `pyproj`, `proj`, `numpy` and `scipy` with conda, and the Python packages from `requirements.txt` using pip. `environment.yaml` lists the channels `conda-forge` and `nodefaults`, so only `conda-forge` is used, not the channels of your `.condarc` (as `--override-channels` would do). The pip step is run with the environment's own Python (`<environment>/bin/python -m pip`).
 
 `requirements.txt` has the packages of the website (ines-providentia, on BSC's GitLab, public, https://gitlab.earth.bsc.es), which runs in this environment from its checkout; ines-providentia lists no dependencies of its own. The website mode is not available to users yet: `./bin/providentia --website` only says so, and developers run it with `WEBSITE_PATH=<path to ines-providentia> ./bin/providentia --website`, which runs their checkout from its folder, without installing it.
 
@@ -425,13 +418,10 @@ pip install --no-user -r requirements.txt
 
 ```bash
 ENV=/gpfs/projects/bsc32/repository/apps/conda_envs/providentia-env_v4.0.0
-conda create -p $ENV -y python=3.11.5 -c conda-forge --override-channels
-conda activate $ENV
-conda install -c conda-forge cartopy==0.25.0 jupyterlab==4.5.3 ghostscript==10.06.0 dask==2026.1.2 nco==5.3.6 pyproj==3.7.2 proj==9.7.1 openssh==10.5p1 numpy==2.3.5 scipy==1.17.1 --override-channels
-$ENV/bin/python -m pip install --no-user -r requirements.txt
+PIP_USER=false conda env create -p $ENV -f environment.yaml
 ```
 
-pip is run with the environment's Python by its full path. If a module with its own Python is loaded, such as `anaconda`, its folder can come before the environment's in `PATH` even after `conda activate`, and a plain `pip` then installs into the module and fails with `Permission denied: '/apps/GPP/ANACONDA/...'`. Using `--user` is not the fix. `which python` shows which Python the shell uses.
+Run it from the root of Providentia. `PIP_USER=false` keeps pip from installing into your home (`~/.local`), as `--no-user` does. conda runs pip with the environment's Python by its full path. This matters: if a module with its own Python is loaded, such as `anaconda`, its folder can come before the environment's in `PATH` even after `conda activate`, and a plain `pip` then installs into the module and fails with `Permission denied: '/apps/GPP/ANACONDA/...'`. Using `--user` is not the fix. `which python` shows which Python the shell uses.
 
 ### Create providentia-env_v4.0.0-nord4 in Nord4
 
@@ -439,13 +429,10 @@ pip is run with the environment's Python by its full path. If a module with its 
 module unload intel
 module load GCC/10.2.0
 ENV=/gpfs/projects/bsc32/repository/apps/conda_envs/providentia-env_v4.0.0-nord4
-conda create -p $ENV -y python=3.11.5 -c conda-forge --override-channels
-conda activate $ENV
-conda install -c conda-forge cartopy==0.25.0 jupyterlab==4.5.3 ghostscript==10.06.0 dask==2026.1.2 nco==5.3.6 pyproj==3.7.2 proj==9.7.1 openssh==10.5p1 numpy==2.3.5 scipy==1.17.1 --override-channels
-$ENV/bin/python -m pip install --no-user -r requirements.txt
+PIP_USER=false conda env create -p $ENV -f environment.yaml
 ```
 
-pip is run with the environment's Python by its full path, as in MN5 above.
+Run it from the root of Providentia, as in MN5 above.
 
 ## Memory Profiling Code
 
