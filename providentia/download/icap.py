@@ -26,6 +26,8 @@ class ICAP(object):
 
     def __init__(self, download_instance):
         """
+        Initialise the ICAP-MME downloader, reading its settings and model definitions.
+
         Parameters
         ----------
         download_instance : providentia.Download
@@ -313,7 +315,7 @@ class ICAP(object):
         domain : str
             Geographic domain for the model data.
         resolutions_list : list of str
-            List of spatial resolutions to process.
+            List of temporal resolutions to process.
         species_list : list of str
             List of species to process.
 
@@ -534,7 +536,8 @@ class ICAP(object):
         self, model, initial_check, files_to_download=None
     ):
         """
-        Download non-interpolated model data from a remote machine via SFTP.
+        Download ICAP-MME model data from the U.S. Naval Research Laboratory over HTTP,
+        and format each file for Providentia.
 
         Parameters
         ----------
@@ -543,13 +546,16 @@ class ICAP(object):
         initial_check : bool
             If True, only performs a check of available files without downloading.
             If False, downloads files and displays progress.
-        files_to_download : list of str, optional
-            Specific file paths to download. Only files in this list are considered.
+        files_to_download : dict, optional
+            Files to download, keyed by local directory, as build_nc_file_paths_in_range
+            returns them after select_files_to_download.
 
         Returns
         -------
-        initial_check_nc_files : list of str
-            A list of file paths intended for download.
+        initial_check_nc_files : dict or None
+            In the initial check, the files to download as build_nc_file_paths_in_range
+            returns them; None if the model, domain, resolutions, species or dates are
+            not valid, and after downloading.
         """
 
         # get model id and the domain
