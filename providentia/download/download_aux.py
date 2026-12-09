@@ -52,6 +52,7 @@ def find_model(download_instance, mod_id, domain, initial_check):
         Remote `<path>/<mod_id>/<domain>` directory; not a valid directory when
         model_exists is False.
     """
+
     # initialise warning message and model exists boolean
     msg = ""
     model_exists = False
@@ -123,9 +124,7 @@ def find_model(download_instance, mod_id, domain, initial_check):
     return model_exists, remote_dir
 
 
-def find_available_resolutions(
-    download_instance, remote_dir, mod_id, domain, initial_check
-):
+def find_available_resolutions(download_instance, remote_dir):
     """
     Keep the model resolutions of the download that exist in the remote directory.
     For the first one missing, ask the user to pick one of the available resolutions
@@ -138,18 +137,13 @@ def find_available_resolutions(
         Download instance, connected to the remote machine.
     remote_dir : str
         Remote directory of the model and domain, as find_model returns it.
-    mod_id : str
-        Model ID (not used).
-    domain : str
-        Model domain (not used).
-    initial_check : bool
-        Initial check flag (not used).
 
     Returns
     -------
     valid_resolutions : list of str
         Resolutions to download.
     """
+
     resolution_not_found = False
     valid_resolutions = []
 
@@ -184,7 +178,7 @@ def find_available_resolutions(
                         f"Otherwise enter 'n' if you do not want to download this model at another resolution. "
                     ).lower()
 
-                        if (user_resolution in possible_resolutions or user_resolution in ["", "n"]):
+                        if (user_resolution in sorted_resolutions or user_resolution in ["", "n"]):
                             if user_resolution == "":
                                 valid_resolutions.append(sorted_resolutions[0])
                             elif user_resolution != "n":
@@ -240,13 +234,14 @@ def find_available_species(
         One [remote species directory, mod_id, domain, resolution, species, ensemble]
         for each species found.
     """
+
     valid_resolutions_species_dir = []
 
     for resolution in valid_resolutions:
-        species_exists = False
 
         # iterate through the species
         for original_species in download_instance.species:
+            species_exists = False
             species_to_process = [original_species]
 
             # iterate through the original species and if not found through the mapped species
@@ -294,14 +289,15 @@ def find_available_species(
                 except FileNotFoundError:
                     pass
 
-        # if no species were found, then show the message
-        if species_exists is False:
-            msg = (
-                f"There is no data available in {download_instance.remote_machine} for the {mod_id} model with the "
-                f"{domain} domain for {species} species at {resolution} resolution."
-            )
-            show_message(download_instance, msg, deactivate=initial_check)
-            continue
+            # if neither the species nor its mapped species were found, show the message
+            if species_exists is False:
+                mapped_species = species_to_process[1:]
+                mapped_text = f" (or its mapped species {', '.join(mapped_species)})" if mapped_species else ""
+                msg = (
+                    f"There is no data available in {download_instance.remote_machine} for the {mod_id} model with the "
+                    f"{domain} domain for {original_species} species{mapped_text} at {resolution} resolution."
+                )
+                show_message(download_instance, msg, deactivate=initial_check)
 
     return valid_resolutions_species_dir
 
@@ -330,6 +326,7 @@ def find_available_nc_files(
         Dictionary keyed by local directory. Each entry contains `nc_files`
         (file names), `remote_dir`, `mod_id`, `species` and `resolution`.
     """
+
     # initialise list with all the nc files to be downloaded
     path_files_dict = {}
 
@@ -456,6 +453,7 @@ def build_nc_file_paths_in_range(download_instance, path_files_dict, initial_che
         Dictionary keyed by local directory. Each entry contains `remote_dir`
         and `nc_files` (file names in the date range).
     """
+
     initial_check_nc_files = {}
 
     for dir, model_dict in path_files_dict.items():
@@ -499,12 +497,13 @@ def download_non_interpolated_sftp(download_instance, files_to_download_info):
         Files to download by local directory, as build_nc_file_paths_in_range
         returns them after select_files_to_download.
     """
+
     for local_dir, files_to_download_dict in files_to_download_info.items():
         remote_dir = files_to_download_dict["remote_dir"]
 
         # print source and destination
         download_instance.logger.info(
-            f"\n  - {remote_dir}, source: {local_dir} ({download_instance.remote_machine})"
+            f"\n  - {local_dir}, source: {remote_dir} ({download_instance.remote_machine})"
         )
 
         # create directories if they don't exist

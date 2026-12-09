@@ -1628,6 +1628,7 @@ class Actris:
         datetime.datetime
             Date
         """
+
         for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S UTC"):
             try:
                 return datetime.datetime.strptime(date, fmt)

@@ -253,6 +253,7 @@ class Zenodo:
             filenames in the format of `species/species_YYYYMMM.nc` and tar_path
             with the absolute path of the `.tar.xz` archive inside the ZIP file.
         """
+
         self.download_instance.logger.info("\n    Extracting TAR files to:")
 
         # iterate through each file

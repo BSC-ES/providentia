@@ -1503,9 +1503,7 @@ class Download(object):
             if not model_exists:
                 return
 
-            valid_resolutions = find_available_resolutions(
-                self, remote_dir, mod_id, domain, initial_check
-            )
+            valid_resolutions = find_available_resolutions(self, remote_dir)
 
             valid_resolutions_species_dir = find_available_species(
                 self,

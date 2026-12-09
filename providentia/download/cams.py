@@ -99,6 +99,7 @@ class Cams(object):
         prefix : str
             Dataset prefix, e.g. 'cams_forecast'.
         """
+
         # count underscores to determine format
         u_count = config_modid.count("_")
 
@@ -123,6 +124,7 @@ class Cams(object):
         is_valid : bool
             True if the domain is available for the dataset.
         """
+
         # check if the domain is the correct one for the dataset
         if domain not in cams_options[prefix]:
             possible_domains = "', '".join(cams_options[prefix])
@@ -154,6 +156,7 @@ class Cams(object):
             [cams_species, ghost_species] pairs; cams_species is None for a species
             calculated from others (e.g. dir10 from the wind components).
         """
+
         final_species_list = []
              
         # iterate through the species
@@ -210,6 +213,7 @@ class Cams(object):
         level_list : list of str
             'multi' or 'single' for each species, in the order of species_list.
         """
+
         level_list = []
 
         for cams_species, ghost_species in species_list:
@@ -244,6 +248,7 @@ class Cams(object):
         final_specie_resolution_dict : dict
             {ghost_species: [resolution]}, without the species the user chose not to download.
         """
+
         # get model resolution
         resolution_list = (
             self.download_instance.model_resolution
@@ -326,6 +331,7 @@ class Cams(object):
             level, and the requests to send ('requests', by request string, each with
             its request dictionary, dates and files).
         """
+
         # temporal directory for the zip file
         temp_root_dir = join(
             self.download_instance.mod_to_interp_root, ".temp"
@@ -495,6 +501,7 @@ class Cams(object):
         cdsapirc_path : str
             Absolute path of the `.cdsapirc` file.
         """
+
         client = cdsapi.Client(retry_max=1, quiet=True)
 
         try:
@@ -747,6 +754,7 @@ class Cams(object):
         cdsapirc_path : str
             Absolute path of the `.cdsapirc` file in the home directory.
         """
+
         # create cdsapirc file in case it was not created
         cdsapirc_path = join(os.getenv("HOME"), ".cdsapirc")
 
@@ -1244,6 +1252,7 @@ class Cams(object):
         dir10_data : np.array
             Direction the wind comes from, in degrees from 0 to 360.
         """
+
         # create empty array to store the operation result
         dir10_data = np.empty_like(u10_data, dtype="float32")
 
@@ -1276,6 +1285,7 @@ class Cams(object):
         spd10_data : np.array
             Wind speed, in the units of the components.
         """
+
         # create empty array to store the operation result
         spd10_data = np.empty_like(u10_data, dtype="float32")
 
@@ -1303,6 +1313,7 @@ class Cams(object):
         radiation_result_data : np.array
             Ratio of the two radiations, element by element.
         """
+
         # create empty array to store the operation result
         radiation_result_data = np.empty_like(radiation1_data, dtype="float32")
 
