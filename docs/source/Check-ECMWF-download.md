@@ -27,6 +27,9 @@ In the **Your Requests** page, you will see a list of your recent data requests.
 
 - If the request is still being processed, its status will appear as **Running**.
 - Completed requests will show a **Successful** status.
+- A request that has not started yet shows as **Queued** (`accepted` in the log). It can stay there for hours, older dates especially, and Providentia prints nothing more until it finishes.
+
+Providentia prints each request's ID when it sends it, e.g. `Request d1be5172-8b82-4530-8206-eb291e73b470 submitted (accepted)`, so that you can find it in this list.
 
 If a download is stopped (e.g. with Ctrl+C), Providentia cancels its request on the data store, so that it does not keep running.
 

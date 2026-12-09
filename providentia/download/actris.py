@@ -253,7 +253,8 @@ class Actris:
 
     def datetime_to_fractional_minutes_from_reference(self, date):
         """
-        Get datetime in fractional minutes (e.g. 10 minutes 45 seconds beacomes 10.45)
+        Get the minutes from 0001-01-01 00:00 to a datetime, with seconds as the
+        fraction of a minute (e.g. 2020-01-01 00:10:45 becomes 1061890570.75).
 
         Parameters
         ----------
@@ -262,8 +263,8 @@ class Actris:
 
         Returns
         -------
-        int
-            Datetime in fractional minutes
+        float
+            Minutes from 0001-01-01 00:00 to the datetime
         """
 
         past_date = datetime.datetime(1, 1, 1, 0, 0)
@@ -301,10 +302,10 @@ class Actris:
         -------
         numpy.array
             All measurement periods that overlap with the window (fully inside or overlapping edges)
-        int
-            Overlap time from the standard start date of the window
-        int
-            Overlap time from the standard end date of the window
+        float
+            Minutes of the measurement crossing the window's end that fall inside the window (0 if none)
+        float
+            Minutes of the measurement crossing the window's start that fall inside the window (0 if none)
         """
 
         window_start_minute = self.datetime_to_fractional_minutes_from_reference(
@@ -748,10 +749,8 @@ class Actris:
 
         Returns
         -------
-        list
-            List of possible variable names
-        str
-            Actual variable name found in dataset
+        str or None
+            First name of possible_vars found in the dataset, None if none is
         """
 
         da_var_exists = False
@@ -912,8 +911,8 @@ class Actris:
 
         Returns
         -------
-        str
-            Selected URL
+        str or list of str
+            Selected URL, or all the station's URLs when none could be selected
         str
             Station code
         str
@@ -1561,10 +1560,9 @@ class Actris:
         """
         Build the expected NetCDF file paths for a given date range.
 
-        For each combination of resolution and species, this method creates
-        the corresponding local output directory and temporary directory.
-        It also generates the expected NetCDF filenames for every day in
-        the requested date range.
+        For each combination of resolution and species, this method builds
+        the local output directory and the expected NetCDF filenames, one
+        for every month in the requested date range. No directory is created.
 
         Parameters
         ----------
@@ -1573,7 +1571,7 @@ class Actris:
         end_date : datetime.datetime
             End date of the requested period.
         resolutions_list : list of str
-            List of spatial resolutions to process.
+            List of temporal resolutions to process.
         species_list : list of str
             List of species to process.
 
@@ -1582,9 +1580,11 @@ class Actris:
         dict
             Dictionary keyed by the local directory path. Each entry contains:
             - nc_files : list of str
-                NetCDF filenames, one for each day in the date range.
-            - temp_dir : str
-                Directory where temporary NetCDF files are stored.
+                NetCDF filenames (`<species>_YYYYMM.nc`), one for each month in the date range.
+            - species : str
+                Species of the directory.
+            - resolution : str
+                Temporal resolution of the directory.
         """
             
         # create list with all the MONTHS in the date range
@@ -1777,13 +1777,15 @@ class Actris:
         initial_check : bool
             If True, only performs a check of available files without downloading.
             If False, downloads files and displays progress.
-        files_to_download : list of str, optional
-            Specific file paths to download. Only files in this list are considered.
+        files_to_download : dict, optional
+            Files to download, keyed by local directory, as build_nc_file_paths_in_range
+            returns them after select_files_to_download has removed those already downloaded.
 
         Returns
         -------
-        initial_check_nc_files : list of str
-            A list of file paths intended for download.
+        initial_check_nc_files : dict or None
+            In the initial check, the files to download as build_nc_file_paths_in_range
+            returns them; None if no species or resolution is valid, and after downloading.
         """
 
         end_date = datetime.datetime.strptime(self.download_instance.end_date, "%Y%m%d") - datetime.timedelta(days=1)
