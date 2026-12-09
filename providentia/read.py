@@ -3544,7 +3544,8 @@ class DataReader:
             datetime64 start of each day of the day dimension
         np.array
             Lead day of the lead dimension (1 = first 24 hours after the model
-            initialisation), 0 for files that are not forecast runs
+            initialisation), 0 for files that are not forecast runs: the lead days
+            that can be read, so a slice is empty (count 0) when no file has its lead day
         np.array
             Gridded model latitude
         np.array
@@ -3621,10 +3622,27 @@ class DataReader:
         first_day = start.floor("D")
         day_length = pd.Timedelta(days=1).value
 
-        # first pass: read only times of each file, to know the day and lead day of
-        # all timesteps before reading any data, so the sums and counts per day and
-        # lead day can be allocated once and filled while reading
-        file_blocks, day_blocks, lead_blocks, files = [], [], [], []
+        # get start of each day covered by the period (end is exclusive)
+        n_days = int(np.ceil((end - first_day) / pd.Timedelta(days=1)))
+        days = first_day.to_datetime64() + np.arange(n_days) * np.timedelta64(1, "D")
+
+        # get lead days that can be read, known from the file names before opening any
+        # file, so the sums and counts per day and lead day can be allocated once and
+        # filled while reading: forecast runs keep only timesteps of the wanted lead days
+        # (see get_forecast_run_mask), and files that are not forecast runs have lead day 0.
+        # A wanted lead day that no file has keeps an empty slice (count 0), which adds
+        # nothing to the statistics and is reported below as missing data
+        is_forecast_run_file = [len(timestep) == 10 for timestep in timesteps_to_read_intersect]
+        leads = set(lead_days) if any(is_forecast_run_file) else set()
+        if not all(is_forecast_run_file):
+            leads.add(0)
+        leads = np.array(sorted(leads))
+
+        # read each file once: its times first, to get the day and lead day of each
+        # timestep, then its data, added to the sums and counts of that day and lead day
+        grid_sum, grid_count = None, None
+        lat, lon = None, None
+        files = []
         for timestep in sorted(timesteps_to_read_intersect):
             # skip files not found, the days they cover are reported as days without data
             filepath = file_root.format(date=timestep)
@@ -3663,29 +3681,6 @@ class DataReader:
                 else:
                     file_lead_days = np.zeros(selected_timestamps.shape, dtype=np.int64)
 
-                file_blocks.append((filepath, time_indices))
-                day_blocks.append((selected_timestamps - first_day.value) // day_length)
-                lead_blocks.append(file_lead_days)
-                files.append((filepath, time_indices, selected_timestamps, file_lead_days))
-
-        if not file_blocks:
-            return None
-
-        # get start of each day covered by the period (end is exclusive)
-        n_days = int(np.ceil((end - first_day) / pd.Timedelta(days=1)))
-        days = first_day.to_datetime64() + np.arange(n_days) * np.timedelta64(1, "D")
-
-        # get lead days read (0 for files that are not forecast runs)
-        leads = np.unique(np.concatenate(lead_blocks))
-
-        # second pass: read data of each file, adding it to the sums and counts
-        # of the day and lead day of each timestep
-        grid_sum, grid_count = None, None
-        lat, lon = None, None
-        for (filepath, time_indices), day_indices, file_lead_days in zip(
-            file_blocks, day_blocks, lead_blocks
-        ):
-            with Dataset(filepath) as ds:
                 timestep_data, file_lat, file_lon = self.read_model_dataset(
                     ds,
                     speci,
@@ -3710,7 +3705,8 @@ class DataReader:
                 grid_sum = np.zeros(shape, dtype=timestep_data.dtype)
                 grid_count = np.zeros(shape, dtype=np.uint8)
 
-            # get position of lead day of each timestep in leads
+            # get day and position of lead day in leads of each timestep
+            day_indices = (selected_timestamps - first_day.value) // day_length
             lead_indices = np.searchsorted(leads, file_lead_days)
 
             # add the timesteps of each (day, lead day) cell to its sum and count.
@@ -3721,19 +3717,23 @@ class DataReader:
                 grid_sum[day_index, lead_index] += np.nansum(cell_data, axis=0)
                 grid_count[day_index, lead_index] += np.sum(~np.isnan(cell_data), axis=0, dtype=np.uint8)
 
+            files.append((filepath, time_indices, selected_timestamps, file_lead_days))
+
             # free data of this file before reading the next one, so the data of
             # two files is never in memory at the same time
             del timestep_data, cell_data
 
+        # nothing read if no file found has timesteps to use
+        if grid_sum is None:
+            return None
+
         # warn if some days of the period have no valid gridded data (e.g. forecast runs
         # not found), as they are not drawn on the grid. Forecast runs are checked per
-        # lead day read, and files that are not forecast runs (lead 0) as a whole
+        # wanted lead day (a lead day no file has is an empty slice), and files that are
+        # not forecast runs (lead 0) as a whole
         has_data = grid_count.reshape(n_days, len(leads), -1).any(axis=2)
         checked_lead_days = [0] if leads.tolist() == [0] else lead_days
-        some_data_missing = any(
-            (lead_day not in leads) or (not has_data[:, np.searchsorted(leads, lead_day)].all())
-            for lead_day in checked_lead_days
-        )
+        some_data_missing = not has_data[:, np.isin(leads, checked_lead_days)].all()
         if some_data_missing:
             msg = (
                 f"Some gridded data of {model_id} ({speci}) is missing in the selected period, "

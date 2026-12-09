@@ -4,12 +4,16 @@ cams_analysis:
     latitude: latitude
     level: level
     time: time
+    time_bounds:
+    nv:
 cams_forecast:
   regional:
     longitude: longitude
     latitude: latitude
     level: level
     time: time
+    time_bounds:
+    nv:
   global:
     longitude: longitude
     latitude: latitude
