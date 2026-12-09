@@ -17,7 +17,7 @@ Log in using the account you previously created (see: [Start downloading ECMWF d
 
 ## 3. Open Your Requests
 
-Once logged in, click on **Your Requests** in the top menu.
+Once logged in, click on **Your Requests** in the top menu. When a download starts, Providentia also prints the direct link to this page, e.g. `https://ads.atmosphere.copernicus.eu/requests?tab=all` for CAMS or `https://cds.climate.copernicus.eu/requests?tab=all` for ERA5.
 
 ![Your Requests button](uploads/your_requests_button.png)
 
@@ -27,6 +27,8 @@ In the **Your Requests** page, you will see a list of your recent data requests.
 
 - If the request is still being processed, its status will appear as **Running**.
 - Completed requests will show a **Successful** status.
+
+If a download is stopped (e.g. with Ctrl+C), Providentia cancels its request on the data store, so that it does not keep running.
 
 ![Request list and status](uploads/request_list.png)
 

@@ -80,7 +80,25 @@ class Cams(object):
 
         self.download_instance = download_instance
 
+        # job sent to the data store while its download waits, so that sighandler can cancel it
+        self.current_remote = None
+
     def get_model_info(self, config_modid):
+        """
+        Get the number of underscores and the dataset prefix of a model name.
+
+        Parameters
+        ----------
+        config_modid : str
+            Model identifier as specified in the configuration file, e.g. 'cams_forecast_ensemble'.
+
+        Returns
+        -------
+        u_count : int
+            Number of underscores in the model identifier.
+        prefix : str
+            Dataset prefix, e.g. 'cams_forecast'.
+        """
         # count underscores to determine format
         u_count = config_modid.count("_")
 
@@ -90,6 +108,21 @@ class Cams(object):
         return u_count, prefix
 
     def control_domain(self, domain, prefix):
+        """
+        Check that the domain is available for the CAMS dataset, showing a warning if not.
+
+        Parameters
+        ----------
+        domain : str
+            Domain from the configuration file, 'regional' or 'global'.
+        prefix : str
+            Dataset prefix, e.g. 'cams_forecast'.
+
+        Returns
+        -------
+        is_valid : bool
+            True if the domain is available for the dataset.
+        """
         # check if the domain is the correct one for the dataset
         if domain not in cams_options[prefix]:
             possible_domains = "', '".join(cams_options[prefix])
@@ -103,7 +136,24 @@ class Cams(object):
 
         return True
 
-    def control_species(self, cams_dict, dataset): 
+    def control_species(self, cams_dict, dataset):
+        """
+        Map the configured species to CAMS variables and keep those available
+        in the dataset, showing a warning for each one that is not.
+
+        Parameters
+        ----------
+        cams_dict : dict
+            CAMS dataset configuration dictionary.
+        dataset : str
+            Name of the dataset, used in the warnings.
+
+        Returns
+        -------
+        final_species_list : list of list
+            [cams_species, ghost_species] pairs; cams_species is None for a species
+            calculated from others (e.g. dir10 from the wind components).
+        """
         final_species_list = []
              
         # iterate through the species
@@ -145,6 +195,21 @@ class Cams(object):
         return final_species_list
 
     def get_level(self, species_list, url):
+        """
+        Get the level type of each species in the CAMS dataset.
+
+        Parameters
+        ----------
+        species_list : list of list
+            [cams_species, ghost_species] pairs, as control_species returns them.
+        url : str
+            CAMS dataset URL, the key in cams_variables_level.yaml.
+
+        Returns
+        -------
+        level_list : list of str
+            'multi' or 'single' for each species, in the order of species_list.
+        """
         level_list = []
 
         for cams_species, ghost_species in species_list:
@@ -159,6 +224,26 @@ class Cams(object):
         return level_list
 
     def control_resolution(self, cams_dict, species_list, level_list):
+        """
+        Get the resolution to download for each species. The dataset offers one
+        resolution per species, which can depend on its level: if it is one of the
+        configured resolutions it is taken and each other one is skipped with a warning;
+        if none is, the user is asked whether to download the dataset's resolution instead.
+
+        Parameters
+        ----------
+        cams_dict : dict
+            CAMS dataset configuration dictionary.
+        species_list : list of list
+            [cams_species, ghost_species] pairs, as control_species returns them.
+        level_list : list of str
+            Level type of each species, 'single' or 'multi', as get_level returns them.
+
+        Returns
+        -------
+        final_specie_resolution_dict : dict
+            {ghost_species: [resolution]}, without the species the user chose not to download.
+        """
         # get model resolution
         resolution_list = (
             self.download_instance.model_resolution
@@ -170,97 +255,77 @@ class Cams(object):
 
         for (cams_species, ghost_species), level in zip(species_list, level_list):
 
-            resolution_not_found = False
+            # get the resolution for the cams dataset, which can depend on the level
+            correct_resolution = (
+                cams_dict["resolution"][level]
+                if type(cams_dict["resolution"]) is dict
+                else cams_dict["resolution"]
+            )
 
-            # iterate through the resolutions
-            for resolution in resolution_list:
-                if not resolution_not_found:
+            # the dataset has one of the requested resolutions: take it and skip the others
+            if correct_resolution in resolution_list:
+                final_specie_resolution_dict[ghost_species] = [correct_resolution]
+                for resolution in resolution_list:
+                    if resolution != correct_resolution:
+                        msg = (f"No non-interpolated model data is available for {resolution} resolution "
+                               f"and {ghost_species} species, it will not be downloaded.")
+                        show_message(self.download_instance, msg)
+                continue
 
-                    # get the resolution for the cams dataset
-                    correct_resolution = (
-                        cams_dict["resolution"][level]
-                        if type(cams_dict["resolution"]) is dict
-                        else cams_dict["resolution"]
-                    )
+            # none of the requested resolutions is available: offer the dataset's resolution instead
+            while True:
+                user_resolution = input(
+                f"\nNo non-interpolated model data is available for {', '.join(resolution_list)} resolution and {ghost_species} species. "
+                f"Available temporal resolution for this model: {correct_resolution}. "
+                f"Please specify the desired resolution or press Enter to automatically select "
+                f"'{correct_resolution}'. "
+                f"Otherwise enter 'n' if you do not want to download this model at another resolution. "
+                ).lower()
 
-                    final_specie_resolution_dict[ghost_species] = []
+                if user_resolution in [correct_resolution, "", "n"]:
+                    break
 
-                    # check if the resolution is the correct one for the dataset
-                    if resolution == correct_resolution:
-                        final_specie_resolution_dict[ghost_species].append(resolution)
-                    else:
-                        while True:
-                            user_resolution = input(
-                            f"\nNo non-interpolated model data is available for {resolution} resolution and {ghost_species} species. "
-                            f"Available temporal resolution for this model: {correct_resolution}. "
-                            f"Please specify the desired resolution or press Enter to automatically select "
-                            f"'{correct_resolution}'. "
-                            f"Otherwise enter 'n' if you do not want to download this model at another resolution. "
-                            ).lower()
-
-                            if (user_resolution == correct_resolution or user_resolution in ["", "n"]):
-                                if user_resolution == "":
-                                    final_specie_resolution_dict[ghost_species].append(correct_resolution)
-                                elif user_resolution != "n":
-                                    final_specie_resolution_dict[ghost_species].append(user_resolution)
-
-                                # block input from the user happening again
-                                resolution_not_found = True
-
-                                break     
-
-                    # remove in case there is no resolution for the species
-                    if not final_specie_resolution_dict[ghost_species]:
-                        del final_specie_resolution_dict[ghost_species]
+            if user_resolution != "n":
+                final_specie_resolution_dict[ghost_species] = [correct_resolution]
 
         return final_specie_resolution_dict
-
-    # DEPRECATED not sure if its necessary anymore, check if a bug appears
-    def control_file_dates(self):
-        # check if any of the files to download is in the current date range
-        
-        date_in_range = False
-
-        for file in files_to_download:
-            # get date from the file path
-            date_str = (
-                os.path.basename(file)
-                .split("_")[1]
-                .split(".")[0]
-            )
-            date = datetime.strptime(date_str, date_format)
-
-            # normalize date to UTC
-            date = (
-                date.astimezone(timezone.utc)
-                if date.tzinfo
-                else date.replace(tzinfo=timezone.utc)
-            )
-
-            # break if any file is in the date range
-            if cams_dict["forecast"]:
-                in_range = (
-                    current_cams_date <= date <= next_cams_date
-                )
-            else:
-                in_range = (
-                    date.year == current_cams_date.year
-                    and date.month == current_cams_date.month
-                )
-
-            if in_range:
-                date_in_range = True
-                break
-
-        # continue if there is no file in the date range
-        if not date_in_range:
-            current_cams_date = next_cams_date + timedelta(
-                days=1
-            )
-            pass
-            # continue
             
-    def build_nc_file_paths_in_range(self, config_modid, domain, mod_id, stream, resolutions_list, species_list, level_list, cams_dict, cams_start_date, cams_end_date):
+    def build_nc_file_paths_in_range(self, config_modid, domain, mod_id, stream, resolutions_per_species, species_list, level_list, cams_dict, cams_start_date, cams_end_date):
+        """
+        Build, for each species and resolution, the NetCDF files that cover the
+        download period and the requests that retrieve them.
+
+        Parameters
+        ----------
+        config_modid : str
+            Model identifier as specified in the configuration file.
+        domain : str
+            Spatial domain, 'global' or 'regional'.
+        mod_id : str or None
+            Model identifier for multi-model datasets.
+        stream : str or None
+            CAMS data stream, 'validated' or 'interim'.
+        resolutions_per_species : dict
+            {ghost_species: [resolution]}, as control_resolution returns it.
+        species_list : list of list
+            [cams_species, ghost_species] pairs, as control_species returns them.
+        level_list : list of str
+            Level type of each species, 'single' or 'multi'.
+        cams_dict : dict
+            CAMS dataset configuration dictionary.
+        cams_start_date : datetime.datetime
+            Start date of the download period.
+        cams_end_date : datetime.datetime
+            End date of the download period.
+
+        Returns
+        -------
+        initial_check_nc_files : dict
+            By final directory of each species and resolution: the expected file
+            names ('nc_files'), the temporary directory, the species, resolution and
+            level, and the requests to send ('requests', by request string, each with
+            its request dictionary, dates and files).
+        """
         # temporal directory for the zip file
         temp_root_dir = join(
             self.download_instance.mod_to_interp_root, ".temp"
@@ -268,8 +333,12 @@ class Cams(object):
 
         initial_check_nc_files = {}
 
-        for resolution in resolutions_list:
-            for (cams_species, ghost_species), level in zip(species_list, level_list):
+        for (cams_species, ghost_species), level in zip(species_list, level_list):
+            # control_resolution leaves out a species with no resolution (the user answered 'n')
+            if ghost_species not in resolutions_per_species:
+                continue
+
+            for resolution in resolutions_per_species[ghost_species]:
 
                 # get directory structure
                 dir_tail = join(config_modid, domain, resolution, ghost_species)
@@ -308,9 +377,6 @@ class Cams(object):
                 if cams_dict["forecast"] is True:
                     initial_check_nc_files[final_dir]["dated_file_format"] = cams_dict["dated_file_format"]
                 
-                if "dated_file_format" in cams_dict and len(all_dates) != 1:
-                    initial_check_nc_files[final_dir]["zip_files"] = []
-
                 while current_cams_date <= cams_end_date:
                     # add one month
                     next_cams_date = (
@@ -371,6 +437,11 @@ class Cams(object):
 
                     initial_check_nc_files[final_dir]["requests"][request_str]["all_dates"] = all_dates
 
+                    # a request of more than one day comes as one dated file per day (forecasts),
+                    # a request of one day as the single file in its zip
+                    if "dated_file_format" in cams_dict and len(all_dates) != 1:
+                        initial_check_nc_files[final_dir]["requests"][request_str]["zip_files"] = []
+
                     # iterate through all dates to format each of the day files
                     for date in all_dates:
                         if (
@@ -378,7 +449,7 @@ class Cams(object):
                             not in ["dir10", "spd10", "cldaf", "clddf", "photi"] ## ?
                         ):
                             # get the file format
-                            if  "zip_files" in initial_check_nc_files[final_dir]:
+                            if "zip_files" in initial_check_nc_files[final_dir]["requests"][request_str]:
                                 zip_file_name = (
                                     cams_dict["dated_file_format"]
                                     .replace("yyyy", f"{date.year:04d}")
@@ -386,7 +457,7 @@ class Cams(object):
                                     .replace("dd", f"{date.day:02d}")
                                 )
 
-                                initial_check_nc_files[final_dir]["zip_files"].append(zip_file_name)
+                                initial_check_nc_files[final_dir]["requests"][request_str]["zip_files"].append(zip_file_name)
 
                         # format the file name
                         file_name = f"{ghost_species}_{date.strftime(date_format)}.nc"
@@ -407,10 +478,30 @@ class Cams(object):
         return initial_check_nc_files
 
     def retrieve_request(self, temp_path, dataset, request, cdsapirc_path):
+        """
+        Send one request to the Atmosphere/Climate Data Store and save the result,
+        logging the HTTP error if it fails; invalid credentials (401) remove the
+        `.cdsapirc` file so that it is created again in the next run. The job is kept
+        in current_remote while it waits, so that a stopped download cancels it.
+
+        Parameters
+        ----------
+        temp_path : str
+            Path where the downloaded file is saved.
+        dataset : str
+            Name of the dataset to request.
+        request : dict
+            Request dictionary, as create_request returns it.
+        cdsapirc_path : str
+            Absolute path of the `.cdsapirc` file.
+        """
         client = cdsapi.Client(retry_max=1, quiet=True)
 
         try:
-            client.retrieve(dataset, request, target=temp_path)
+            # submit through the data store client, which returns the job, instead of
+            # retrieve, which submits, waits and downloads without giving it back
+            self.current_remote = client.client.submit(collection_id=dataset, request=request)
+            self.current_remote.download(temp_path)
         except requests.exceptions.HTTPError as err:
             # invalid credential on .cdsapirc
             if err.response.status_code == 401:
@@ -450,11 +541,32 @@ class Cams(object):
                 self.download_instance.logger.info(
                     f"Details: {err}"
                 )
+        finally:
+            # the job is finished or failed, nothing left to cancel
+            self.current_remote = None
 
     def extract_zip(self, temp_dir, temp_path):
+        """
+        Extract a downloaded zip file into the temporary directory.
+
+        Parameters
+        ----------
+        temp_dir : str
+            Directory where the files are extracted.
+        temp_path : str
+            Path of the zip file.
+
+        Returns
+        -------
+        zip_file_name : str
+            Name of the first file in the zip, the one used when it holds a single file.
+        """
+        
         with zipfile.ZipFile(temp_path, "r") as zip_ref:
             zip_file_name = zip_ref.namelist()[0]
             zip_ref.extractall(temp_dir)
+
+        return zip_file_name
 
     def get_request_str(self, dataset, request):
         """
@@ -466,6 +578,7 @@ class Cams(object):
             Name of the dataset for which the request is made.
         request : dict
             Dictionary containing request parameters.
+
         Returns
         -------
         request_str : str
@@ -617,6 +730,20 @@ class Cams(object):
         return cams_start_date, cams_end_date
 
     def manage_cdsapirc(self, model):
+        """
+        Point the `.cdsapirc` file at the data store of the model, creating the file
+        if it does not exist.
+
+        Parameters
+        ----------
+        model : str
+            CAMS model specification string from the configuration file.
+
+        Returns
+        -------
+        cdsapirc_path : str
+            Absolute path of the `.cdsapirc` file in the home directory.
+        """
         # create cdsapirc file in case it was not created
         cdsapirc_path = join(os.getenv("HOME"), ".cdsapirc")
 
@@ -667,7 +794,7 @@ class Cams(object):
 
         Returns
         -------
-        dict : request
+        request : dict
             Request dictionary.
         is_valid : bool
             Indicator of a valid request.
@@ -794,12 +921,12 @@ class Cams(object):
 
     def change_cdsapirc(self, cdsapirc_path):
         """
-        Change the `.cdsapirc` configuration file required for the CAMS API.
+        Set the url of the existing `.cdsapirc` file to the data store of the current model.
 
         Parameters
         ----------
         cdsapirc_path : str
-            Absolute path where the `.cdsapirc` file will be created.
+            Absolute path of the existing `.cdsapirc` file.
         """
 
         # get .cdsapirc file contents
@@ -935,7 +1062,7 @@ class Cams(object):
         input_file : netCDF4.Dataset or similar
             NetCDF dataset object representing the original CAMS file.
         prefix : str
-            Model type prefix, e.g. 'cams_analysis', 'cams_forecast' or 'cams_reanalysis'.
+            Model type prefix: 'cams_analysis', 'cams_forecast', 'cams_reanalysis' or 'era5_reanalysis'.
         domain : str
             Domain of the model, either 'regional' or 'global'.
 
@@ -1108,6 +1235,11 @@ class Cams(object):
             Array that stores the u component of wind.
         v10_data : np.array
             Array that stores the v component of wind.
+
+        Returns
+        -------
+        dir10_data : np.array
+            Direction the wind comes from, in degrees from 0 to 360.
         """
         # create empty array to store the operation result
         dir10_data = np.empty_like(u10_data, dtype="float32")
@@ -1116,7 +1248,11 @@ class Cams(object):
         for i in range(u10_data.shape[0]):
             u = u10_data[i]
             v = v10_data[i]
-            dir10_data[i] = np.sqrt(u * u + v * v)
+            degrees = np.degrees(np.arctan2(-u, -v))
+
+            # transform negative degrees to positive
+            degrees[degrees < 0] += 360
+            dir10_data[i] = degrees
 
         return dir10_data
 
@@ -1131,21 +1267,22 @@ class Cams(object):
             Array that stores the u component of wind.
         v10_data : np.array
             Array that stores the v component of wind.
+
+        Returns
+        -------
+        spd10_data : np.array
+            Wind speed, in the units of the components.
         """
         # create empty array to store the operation result
-        dir10_data = np.empty_like(u10_data, dtype="float32")
+        spd10_data = np.empty_like(u10_data, dtype="float32")
 
         # calculate speed in chunks to not run out of memory
         for i in range(u10_data.shape[0]):
             u = u10_data[i]
             v = v10_data[i]
-            degrees = np.degrees(np.arctan2(-u, -v))
+            spd10_data[i] = np.sqrt(u * u + v * v)
 
-            # transform negative degrees to positive
-            degrees[degrees < 0] += 360
-            dir10_data[i] = degrees
-
-        return dir10_data
+        return spd10_data
 
     def calculate_radiation(self, radiation1_data, radiation2_data):
         """
@@ -1157,11 +1294,16 @@ class Cams(object):
             Array that stores the dividend of the radiation.
         radiation2_data : np.array
             Array that stores the divisor of the radiation.
+
+        Returns
+        -------
+        radiation_result_data : np.array
+            Ratio of the two radiations, element by element.
         """
         # create empty array to store the operation result
         radiation_result_data = np.empty_like(radiation1_data, dtype="float32")
 
-        # calculate speed in chunks to not run out of memory
+        # calculate the ratio in chunks to not run out of memory
         for i in range(radiation1_data.shape[0]):
             radiation1 = radiation1_data[i]
             radiation2 = radiation2_data[i]
@@ -1171,9 +1313,10 @@ class Cams(object):
 
     def format_product(self, output_filepath, species, ghost_cams_variables):
         """
-        Combine u and v components of wind to create
-        a standardized Providentia-compatible NetCDF
-        for wind direction and speed.
+        Combine two downloaded variables into a standardized
+        Providentia-compatible NetCDF: wind direction and speed
+        from the u and v components, and cldaf, clddf and photi
+        as the ratio of two radiations.
 
         Parameters
         ----------
@@ -1181,6 +1324,9 @@ class Cams(object):
             Path where the formatted NetCDF file will be written.
         species : str
             Providentia species name.
+        ghost_cams_variables : dict
+            Mapping of Providentia species to CAMS variables; for this species,
+            the two Providentia species it is calculated from.
         """
 
         self.download_instance.logger.info(f"Formatting {output_filepath}")
@@ -1265,7 +1411,8 @@ class Cams(object):
         all_dates : list of datetime.datetime
             List of dates corresponding to forecast slices.
         dated_file_format : str
-            String with the NCfile date format.
+            Name pattern of the daily files, with yyyy, mm and dd placeholders
+            (e.g. 'ENS_FORECAST_yyyy-mm-dd.nc').
         temp_dir : str
             Temporary directory containing the input file and output slices.
         prefix : str
@@ -1370,16 +1517,21 @@ class Cams(object):
         initial_check : bool
             If True, perform validation and file discovery without downloading
             or formatting data.
-        files_to_download : list of str, optional
-            Subset of files to download, used to restrict downloads to specific
-            dates or files.
+        files_to_download : dict, optional
+            Files to download by final directory, as the initial check returns
+            them, with only the files not yet on disk ('select_files_to_download').
 
         Returns
         -------
-        initial_check_nc_files : list of str or None
-            List of expected output file paths when 'initial_check' is True.
-            Returns None otherwise.
+        initial_check_nc_files : dict or None
+            When 'initial_check' is True, the expected files and the requests
+            that retrieve them, by final directory. Returns None otherwise.
         """
+
+        # get model id, the domain and the dataset prefix, which both the check of the
+        # files to download and the download itself need
+        config_modid, domain, ensemble_options = model.split("-")
+        u_count, prefix = self.get_model_info(config_modid)
 
         if initial_check:
             # print current model
@@ -1387,11 +1539,6 @@ class Cams(object):
             self.download_instance.logger.info(
                 f"\nDownloading {model} model data from the Atmosphere/Climate Data Store..."
             )
-
-            # get model id and the domain
-            config_modid, domain, ensemble_options = model.split("-")
-
-            u_count, prefix = self.get_model_info(config_modid)
 
             correct_domain = self.control_domain(domain, prefix)
 
@@ -1426,12 +1573,12 @@ class Cams(object):
             # get level depending on the species
             level_list = self.get_level(species_list, cams_dict["url"])
 
-            resolutions_list = self.control_resolution(cams_dict, species_list, level_list)
+            resolutions_per_species = self.control_resolution(cams_dict, species_list, level_list)
 
-            if not resolutions_list:
+            if not resolutions_per_species:
                 return
 
-            initial_check_nc_files = self.build_nc_file_paths_in_range(config_modid, domain, mod_id, stream, resolutions_list, species_list, level_list, cams_dict, cams_start_date, cams_end_date)
+            initial_check_nc_files = self.build_nc_file_paths_in_range(config_modid, domain, mod_id, stream, resolutions_per_species, species_list, level_list, cams_dict, cams_start_date, cams_end_date)
 
             return initial_check_nc_files
 
@@ -1443,6 +1590,10 @@ class Cams(object):
 
                 # create / change the cdsapirc
                 cdsapirc_path = self.manage_cdsapirc(model)
+
+                # the data store lists the requests and their status on this page
+                requests_page = self.cdsapirc_url.replace("/api", "/requests?tab=all")
+                self.download_instance.logger.info(f"Follow the status of the requests at {requests_page}")
 
                 for local_dir, files_to_download_dict in files_to_download.items():
     
@@ -1479,11 +1630,11 @@ class Cams(object):
                                                     "photi",
                                                 ]:
                                 # split the forecast file
-                                if request_dict["split"] is True:
+                                if files_to_download_dict["split"] is True:
                                     self.split_nc_file(
                                         zip_file_name,
                                         request_dict["all_dates"],
-                                        request_dict["dated_file_format"],
+                                        files_to_download_dict["dated_file_format"],
                                         files_to_download_dict["temp_dir"],
                                         prefix,
                                         domain,
@@ -1494,7 +1645,6 @@ class Cams(object):
 
                                 # obtain middle and final path
                                 final_path = join(local_dir, nc_file)
-                                input_filepath = join(files_to_download_dict["temp_dir"], nc_file)
 
                                 # format the ncfiles
                                 if files_to_download_dict["ghost_species"] in [
@@ -1508,6 +1658,17 @@ class Cams(object):
                                         final_path, files_to_download_dict["ghost_species"], ghost_cams_variables
                                     )
                                 else:
+                                    # the file to format: a request of several days comes as one dated
+                                    # file per day (zip_files, in the order of the request's nc_files),
+                                    # any other as the single file in its zip
+                                    if "zip_files" in request_dict:
+                                        input_file_name = request_dict["zip_files"][
+                                            request_dict["nc_files"].index(nc_file)
+                                        ]
+                                    else:
+                                        input_file_name = zip_file_name
+                                    input_filepath = join(files_to_download_dict["temp_dir"], input_file_name)
+
                                     self.format_data(
                                         input_filepath,
                                         final_path,

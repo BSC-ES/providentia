@@ -2055,6 +2055,16 @@ class Download(object):
         #         self.logger.info(f"\nDeleting {temp_dir}")
         #         shutil.rmtree(temp_dir)
 
+        # cancel the job a CAMS or ERA5 download is waiting on, so that it does not keep running;
+        # further Ctrl+C are ignored, as one would start the cancel again while the data store answers
+        if hasattr(self, "cams") and self.cams.current_remote is not None:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            self.logger.info("\nCancelling the request on the data store, this can take a few seconds...")
+            try:
+                self.cams.current_remote.delete()
+            except Exception as error:
+                self.logger.info(f"Could not cancel the request, cancel it on the data store's requests page: {error}")
+
         self.logger.info("\nExiting...")
         sys.exit()
 
