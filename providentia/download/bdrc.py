@@ -411,7 +411,13 @@ class BDRC(object):
         -------
         temp_path : str or None
             Path to the downloaded BDRC NetCDF file; None if the server has no file
-            for that day (404).
+            for that day (404) or returns any other HTTP error but 401 and 403, which
+            is logged and the day skipped.
+
+        Raises
+        ------
+        requests.exceptions.HTTPError
+            For HTTP 401 and 403 (credentials refused), after logging it.
         """
 
         # build the BDRC filename using the date and product name
@@ -435,10 +441,25 @@ class BDRC(object):
                         timeout=300,
                     )
             response.raise_for_status()
-        except requests.exceptions.HTTPError as exc:
+        except requests.exceptions.HTTPError:
+            # no file for this day
             if response.status_code == 404:
                 self.download_instance.logger.warning("No data available for day %s", date)
                 return None
+            # credentials refused: every day would fail, so stop the download
+            if response.status_code in (401, 403):
+                self.download_instance.logger.error(
+                    "Could not download day %s from %s (HTTP %s %s). Check the BDRC username "
+                    "and password in settings/internal/bdrc/bdrc_password.yaml.",
+                    date, url, response.status_code, response.reason,
+                )
+                raise
+            # other errors are usually short server problems: skip the day
+            self.download_instance.logger.error(
+                "Could not download day %s from %s (HTTP %s %s). Skipping this day.",
+                date, url, response.status_code, response.reason,
+            )
+            return None
 
         # write the downloaded content to the temporary file in chunks
         with open(temp_path, "wb") as f:
