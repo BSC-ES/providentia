@@ -56,7 +56,7 @@ class Download(object):
 
     def __init__(self, **kwargs):
         """
-        Initialize Providentia download mode.
+        Initialise Providentia download mode.
 
         Parameters
         ----------
@@ -2079,7 +2079,7 @@ class Download(object):
 
 def main(**kwargs):
     """
-    Initialize the download environment and launch the download workflow.
+    Initialise the download environment and launch the download workflow.
 
     Parameters
     ----------

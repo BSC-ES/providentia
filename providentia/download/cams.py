@@ -1104,7 +1104,7 @@ class Cams(object):
         url,
     ):
         """
-        Reformat a raw CAMS NetCDF file into a standardized
+        Reformat a raw CAMS NetCDF file into a standardised
         Providentia-compatible NetCDF.
 
         Parameters
@@ -1316,7 +1316,7 @@ class Cams(object):
 
     def format_product(self, output_filepath, species, ghost_cams_variables):
         """
-        Combine two downloaded variables into a standardized
+        Combine two downloaded variables into a standardised
         Providentia-compatible NetCDF: wind direction and speed
         from the u and v components, and cldaf, clddf and photi
         as the ratio of two radiations.

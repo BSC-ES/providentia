@@ -36,6 +36,8 @@ class Tropopause(object):
 
     def __init__(self, download_instance):
         """
+        Initialise the tropopause downloader.
+
         Parameters
         ----------
         download_instance : providentia.Download
@@ -46,27 +48,17 @@ class Tropopause(object):
 
     def format_data(self, input_filepath, output_filepath, species):
         """
-        Reformat a raw CAMS NetCDF file into a standardized
+        Reformat a raw ERA5 tropopause NetCDF file (Jülich) into a standardised
         Providentia-compatible NetCDF.
 
         Parameters
         ----------
         input_filepath : str
-            Path to the input CAMS NetCDF file.
+            Path to the input ERA5 tropopause NetCDF file.
         output_filepath : str
             Path where the formatted NetCDF file will be written.
         species : str
             Providentia species name.
-        prefix : str
-            CAMS dataset prefix (e.g. 'cams_forecast', 'cams_reanalysis').
-        domain : str
-            Spatial domain, 'global' or 'regional'.
-        resolution : str
-            Temporal resolution of the data.
-        cams_species : str
-            CAMS variable name corresponding to the Providentia species.
-        url : str
-            CAMS dataset URL
         """
 
         # open original netcdf file
@@ -150,9 +142,9 @@ class Tropopause(object):
     def download_tropopause_model(self, model, initial_check, files_to_download=None):
         """
         Download and process tropopause model data. Validates the
-        requested model configuration, checks date availability
-        downloads CAMS NetCDF files and reformats them into
-        Providentia-compatible NetCDF outputs.
+        requested model configuration, checks date availability,
+        downloads the ERA5 tropopause NetCDF files from Jülich over HTTP
+        and reformats them into Providentia-compatible NetCDF outputs.
 
         Parameters
         ----------
@@ -169,8 +161,8 @@ class Tropopause(object):
         Returns
         -------
         initial_check_nc_files : list of str or None
-            List of expected output file paths when 'initial_check' is True.
-            Returns None otherwise.
+            Expected output file paths in the initial check (empty after
+            downloading); None if the dates are outside 2000-01-01 to 2020-10-31.
         """
 
         if not initial_check:

@@ -27,7 +27,7 @@ class Zenodo:
 
     def __init__(self, download_instance):
         """
-        Initialize the Zenodo download helper with a download instance.
+        Initialise the Zenodo download helper with a download instance.
 
         Parameters
         ----------

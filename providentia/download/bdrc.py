@@ -198,7 +198,7 @@ class BDRC(object):
 
     def control_species(self):
         """
-        Validate and normalize the requested species for BDRC.
+        Validate and normalise the requested species for BDRC.
 
         Some model species may be mapped using ``mapping_species`` 
         and are converted to yaml file BDRC species name.
@@ -449,7 +449,7 @@ class BDRC(object):
 
     def format_data(self, input_filepath, output_dir, nc_file, species):
         """
-        Reformat a raw BDRC NetCDF file into a standardized
+        Reformat a raw BDRC NetCDF file into a standardised
         Providentia-compatible NetCDF.
 
         Parameters

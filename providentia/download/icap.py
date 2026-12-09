@@ -208,7 +208,7 @@ class ICAP(object):
 
     def control_species(self):
         """
-        Validate and normalize the requested species for ICAP-MME.
+        Validate and normalise the requested species for ICAP-MME.
 
         Some model species may be mapped using ``mapping_species`` 
         and are converted to yaml file ICAP species name.
@@ -440,7 +440,7 @@ class ICAP(object):
 
     def format_data(self, input_filepath, output_dir, nc_file, species):
         """
-        Reformat a raw ICAP NetCDF file into a standardized
+        Reformat a raw ICAP NetCDF file into a standardised
         Providentia-compatible NetCDF.
 
         Parameters
