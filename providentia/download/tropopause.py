@@ -1,3 +1,5 @@
+""" Class for downloading and formatting ERA5 tropopause data """
+
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
 import requests

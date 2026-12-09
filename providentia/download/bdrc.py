@@ -1,8 +1,12 @@
+""" Class for downloading and formatting BDRC data """
+
 from datetime import date, datetime, timedelta, time
+from getpass import getpass
 import requests
 import os
 from tqdm import tqdm
 import yaml
+from dotenv import dotenv_values
 from netCDF4 import Dataset
 import numpy as np
 import pandas as pd
@@ -19,9 +23,9 @@ mapping_species = yaml.safe_load(
 
 class BDRC(object):
     """
-    Class that manages the interaction with Juelich
-    to retrieve ERA5 datasets and convert downloaded
-    NetCDF files into the Providentia-compatible format.
+    Class that manages the interaction with the Barcelona Dust Regional Center
+    to retrieve its model data and convert downloaded NetCDF files into the
+    Providentia-compatible format.
     """
 
     def __init__(self, download_instance):
@@ -40,9 +44,10 @@ class BDRC(object):
                                     open(join(PROVIDENTIA_ROOT, "settings", "internal",  "bdrc", "bdrc.yaml"))
                                     )
 
-        self.bdrc_password = yaml.safe_load(    
-                                    open(join(PROVIDENTIA_ROOT, "settings", "internal",  "bdrc", "bdrc_password.yaml"))
-                                    )
+        # get the BDRC credentials saved in the .env file, if any
+        env = dotenv_values(join(PROVIDENTIA_ROOT, ".env"))
+        self.bdrc_user = env.get("BDRC_USER")
+        self.bdrc_password = env.get("BDRC_PWD")
 
         self.bdrc_model = yaml.safe_load(
                                     open(join(PROVIDENTIA_ROOT, "settings", "internal",  "bdrc", "bdrc_model.yaml"))
@@ -384,15 +389,37 @@ class BDRC(object):
 
     def get_session(self):
         """
-        Create and configure an authenticated HTTP session
-        using the BDRC username and password.
+        Create and configure an authenticated HTTP session using the BDRC username
+        and password saved in the .env file. Ask for any that is missing, and offer
+        to save what was asked in the .env file.
         """
 
-        USERNAME = self.bdrc_password["USERNAME"]
-        PASSWORD = self.bdrc_password["PASSWORD"]
+        # ask for the user and password if they are not in .env
+        new_user = self.bdrc_user is None
+        while not self.bdrc_user:
+            self.bdrc_user = input("\nInsert BDRC username: ")
+        new_password = self.bdrc_password is None
+        while not self.bdrc_password:
+            self.bdrc_password = getpass("Insert BDRC password: ")
+
+        # if any was asked, ask whether to save it in .env
+        if new_user or new_password:
+            while True:
+                remind_txt = input("\nRemember BDRC credentials ([y]/n)? ").lower()
+                if remind_txt in ["y", "n", ""]:
+                    break
+            if remind_txt in ["y", ""]:
+                with open(join(PROVIDENTIA_ROOT, ".env"), "a") as f:
+                    if new_user:
+                        f.write(f"BDRC_USER={self.bdrc_user}\n")
+                    if new_password:
+                        f.write(f"BDRC_PWD={self.bdrc_password}\n")
+                self.download_instance.logger.info(
+                    f"\nBDRC credentials saved on {join(PROVIDENTIA_ROOT, '.env')}"
+                )
 
         self.session = requests.Session()
-        self.session.auth = (USERNAME, PASSWORD)
+        self.session.auth = (self.bdrc_user, self.bdrc_password)
         
     def download(self, temp_dir, date, mod_id):
         """
@@ -449,9 +476,9 @@ class BDRC(object):
             # credentials refused: every day would fail, so stop the download
             if response.status_code in (401, 403):
                 self.download_instance.logger.error(
-                    "Could not download day %s from %s (HTTP %s %s). Check the BDRC username "
-                    "and password in settings/internal/bdrc/bdrc_password.yaml.",
-                    date, url, response.status_code, response.reason,
+                    "Could not download day %s from %s (HTTP %s %s). Check BDRC_USER and BDRC_PWD "
+                    "in %s, or delete those rows to be asked again.",
+                    date, url, response.status_code, response.reason, join(PROVIDENTIA_ROOT, ".env"),
                 )
                 raise
             # other errors are usually short server problems: skip the day

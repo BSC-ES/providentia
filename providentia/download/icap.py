@@ -1,3 +1,5 @@
+""" Class for downloading and formatting ICAP-MME data """
+
 from datetime import date, datetime, timedelta, time
 import requests
 import os
@@ -19,9 +21,9 @@ mapping_species = yaml.safe_load(
 )
 class ICAP(object):
     """
-    Class that manages the interaction with Juelich
-    to retrieve ERA5 datasets and convert downloaded
-    NetCDF files into the Providentia-compatible format.
+    Class that manages the interaction with the U.S. Naval Research Laboratory
+    to retrieve ICAP-MME model data and convert downloaded NetCDF files into the
+    Providentia-compatible format.
     """
 
     def __init__(self, download_instance):

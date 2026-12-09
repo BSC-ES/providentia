@@ -30,6 +30,12 @@ shared_memory_vars = {}
 
 
 class Actris:
+    """
+    Class that manages the interaction with the ACTRIS data centre (NILU THREDDS)
+    to retrieve observational data, average it in time to the GHOST standard
+    resolutions with its flags and QA, and write Providentia-compatible NetCDF files.
+    """
+
     def __init__(self, download_instance):
         """
         Initialise the object
