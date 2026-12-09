@@ -501,6 +501,9 @@ class Cams(object):
             # submit through the data store client, which returns the job, instead of
             # retrieve, which submits, waits and downloads without giving it back
             self.current_remote = client.client.submit(collection_id=dataset, request=request)
+            self.download_instance.logger.info(
+                f"Request {self.current_remote.request_id} submitted ({self.current_remote.status})"
+            )
             self.current_remote.download(temp_path)
         except requests.exceptions.HTTPError as err:
             # invalid credential on .cdsapirc
@@ -1594,6 +1597,10 @@ class Cams(object):
                 # the data store lists the requests and their status on this page
                 requests_page = self.cdsapirc_url.replace("/api", "/requests?tab=all")
                 self.download_instance.logger.info(f"Follow the status of the requests at {requests_page}")
+                self.download_instance.logger.info(
+                    "A request can wait in the data store's queue for hours, older dates especially, "
+                    "and nothing more is printed until it finishes."
+                )
 
                 for local_dir, files_to_download_dict in files_to_download.items():
     
