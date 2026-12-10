@@ -1,8 +1,13 @@
+""" Class for downloading and formatting BDRC data """
+
 from datetime import date, datetime, timedelta, time
+from getpass import getpass
 import requests
 import os
+import shutil
 from tqdm import tqdm
 import yaml
+from dotenv import dotenv_values
 from netCDF4 import Dataset
 import numpy as np
 import pandas as pd
@@ -19,13 +24,15 @@ mapping_species = yaml.safe_load(
 
 class BDRC(object):
     """
-    Class that manages the interaction with Juelich
-    to retrieve ERA5 datasets and convert downloaded
-    NetCDF files into the Providentia-compatible format.
+    Class that manages the interaction with the Barcelona Dust Regional Center
+    to retrieve its model data and convert downloaded NetCDF files into the
+    Providentia-compatible format.
     """
 
     def __init__(self, download_instance):
         """
+        Initialise the BDRC downloader, reading its settings and model definitions.
+
         Parameters
         ----------
         download_instance : providentia.Download
@@ -38,9 +45,10 @@ class BDRC(object):
                                     open(join(PROVIDENTIA_ROOT, "settings", "internal",  "bdrc", "bdrc.yaml"))
                                     )
 
-        self.bdrc_password = yaml.safe_load(    
-                                    open(join(PROVIDENTIA_ROOT, "settings", "internal",  "bdrc", "bdrc_password.yaml"))
-                                    )
+        # get the BDRC credentials saved in the .env file, if any
+        env = dotenv_values(join(PROVIDENTIA_ROOT, ".env"))
+        self.bdrc_user = env.get("BDRC_USER")
+        self.bdrc_password = env.get("BDRC_PWD")
 
         self.bdrc_model = yaml.safe_load(
                                     open(join(PROVIDENTIA_ROOT, "settings", "internal",  "bdrc", "bdrc_model.yaml"))
@@ -196,7 +204,7 @@ class BDRC(object):
 
     def control_species(self):
         """
-        Validate and normalize the requested species for BDRC.
+        Validate and normalise the requested species for BDRC.
 
         Some model species may be mapped using ``mapping_species`` 
         and are converted to yaml file BDRC species name.
@@ -307,7 +315,7 @@ class BDRC(object):
         domain : str
             Geographic domain for the model data.
         resolutions_list : list of str
-            List of spatial resolutions to process.
+            List of temporal resolutions to process.
         species_list : list of str
             List of species to process.
 
@@ -382,15 +390,37 @@ class BDRC(object):
 
     def get_session(self):
         """
-        Create and configure an authenticated HTTP session
-        using the BDRC username and password.
+        Create and configure an authenticated HTTP session using the BDRC username
+        and password saved in the .env file. Ask for any that is missing, and offer
+        to save what was asked in the .env file.
         """
 
-        USERNAME = self.bdrc_password["USERNAME"]
-        PASSWORD = self.bdrc_password["PASSWORD"]
+        # ask for the user and password if they are not in .env
+        new_user = self.bdrc_user is None
+        while not self.bdrc_user:
+            self.bdrc_user = input("\nInsert BDRC username: ")
+        new_password = self.bdrc_password is None
+        while not self.bdrc_password:
+            self.bdrc_password = getpass("Insert BDRC password: ")
+
+        # if any was asked, ask whether to save it in .env
+        if new_user or new_password:
+            while True:
+                remind_txt = input("\nRemember BDRC credentials ([y]/n)? ").lower()
+                if remind_txt in ["y", "n", ""]:
+                    break
+            if remind_txt in ["y", ""]:
+                with open(join(PROVIDENTIA_ROOT, ".env"), "a") as f:
+                    if new_user:
+                        f.write(f"BDRC_USER={self.bdrc_user}\n")
+                    if new_password:
+                        f.write(f"BDRC_PWD={self.bdrc_password}\n")
+                self.download_instance.logger.info(
+                    f"\nBDRC credentials saved on {join(PROVIDENTIA_ROOT, '.env')}"
+                )
 
         self.session = requests.Session()
-        self.session.auth = (USERNAME, PASSWORD)
+        self.session.auth = (self.bdrc_user, self.bdrc_password)
         
     def download(self, temp_dir, date, mod_id):
         """
@@ -407,8 +437,15 @@ class BDRC(object):
 
         Returns
         -------
-        temp_path : str
-            Path to the downloaded BDRC NetCDF file.
+        temp_path : str or None
+            Path to the downloaded BDRC NetCDF file; None if the server has no file
+            for that day (404) or returns any other HTTP error but 401 and 403, which
+            is logged and the day skipped.
+
+        Raises
+        ------
+        requests.exceptions.HTTPError
+            For HTTP 401 and 403 (credentials refused), after logging it.
         """
 
         # build the BDRC filename using the date and product name
@@ -432,10 +469,25 @@ class BDRC(object):
                         timeout=300,
                     )
             response.raise_for_status()
-        except requests.exceptions.HTTPError as exc:
+        except requests.exceptions.HTTPError:
+            # no file for this day
             if response.status_code == 404:
                 self.download_instance.logger.warning("No data available for day %s", date)
                 return None
+            # credentials refused: every day would fail, so stop the download
+            if response.status_code in (401, 403):
+                self.download_instance.logger.error(
+                    "Could not download day %s from %s (HTTP %s %s). Check BDRC_USER and BDRC_PWD "
+                    "in %s, or delete those rows to be asked again.",
+                    date, url, response.status_code, response.reason, join(PROVIDENTIA_ROOT, ".env"),
+                )
+                raise
+            # other errors are usually short server problems: skip the day
+            self.download_instance.logger.error(
+                "Could not download day %s from %s (HTTP %s %s). Skipping this day.",
+                date, url, response.status_code, response.reason,
+            )
+            return None
 
         # write the downloaded content to the temporary file in chunks
         with open(temp_path, "wb") as f:
@@ -446,7 +498,7 @@ class BDRC(object):
 
     def format_data(self, input_filepath, output_dir, nc_file, species):
         """
-        Reformat a raw BDRC NetCDF file into a standardized
+        Reformat a raw BDRC NetCDF file into a standardised
         Providentia-compatible NetCDF.
 
         Parameters
@@ -553,7 +605,8 @@ class BDRC(object):
         self, model, initial_check, files_to_download=None
     ):
         """
-        Download non-interpolated model data from a remote machine via SFTP.
+        Download BDRC model data from the Barcelona Dust Regional Center over HTTP,
+        and format each file for Providentia.
 
         Parameters
         ----------
@@ -562,13 +615,16 @@ class BDRC(object):
         initial_check : bool
             If True, only performs a check of available files without downloading.
             If False, downloads files and displays progress.
-        files_to_download : list of str, optional
-            Specific file paths to download. Only files in this list are considered.
+        files_to_download : dict, optional
+            Files to download, keyed by local directory, as build_nc_file_paths_in_range
+            returns them after select_files_to_download.
 
         Returns
         -------
-        initial_check_nc_files : list of str
-            A list of file paths intended for download.
+        initial_check_nc_files : dict or None
+            In the initial check, the files to download as build_nc_file_paths_in_range
+            returns them; None if the model, domain, resolutions, species or dates are
+            not valid, and after downloading.
         """
 
         # get model id and the domain
@@ -645,6 +701,10 @@ class BDRC(object):
                         continue
             
                     self.format_data(temp_path, local_dir, nc_file, species)
+
+                # remove the temporary directory of this species and resolution
+                if os.path.exists(files_to_download_dict["temp_dir"]):
+                    shutil.rmtree(files_to_download_dict["temp_dir"])
 
         else:
             # tell the user if not valid resolution specie date combinations

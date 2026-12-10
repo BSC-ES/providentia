@@ -27,7 +27,7 @@ class Zenodo:
 
     def __init__(self, download_instance):
         """
-        Initialize the Zenodo download helper with a download instance.
+        Initialise the Zenodo download helper with a download instance.
 
         Parameters
         ----------
@@ -253,6 +253,7 @@ class Zenodo:
             filenames in the format of `species/species_YYYYMMM.nc` and tar_path
             with the absolute path of the `.tar.xz` archive inside the ZIP file.
         """
+
         self.download_instance.logger.info("\n    Extracting TAR files to:")
 
         # iterate through each file
@@ -323,10 +324,10 @@ class Zenodo:
 
         Returns
         -------
-        valid_filetree : dict of dict
-            Nested dictionary where keys are valid resolutions and values are
-            dictionaries mapping species names to lists of valid dates.
-            The structure is `{network: resolution: {species: [date]}}}`
+        valid_filetree : dict
+            Nested dictionary with the network as its only key, whose value maps each
+            valid resolution to a dictionary of species and their dates in the date range.
+            The structure is `{network: {resolution: {species: [date]}}}`.
         """
 
         # load filetree JSON for the current GHOST version
@@ -367,8 +368,10 @@ class Zenodo:
                             if resolution not in valid_filetree[network]:
                                 valid_filetree[network][resolution] = {}
                         else:
-                            msg = f"No valid dates for species '{species}', resolution '{resolution}', "
-                            f"network '{network}' in the requested date range."
+                            msg = (
+                                f"No valid dates for species '{species}', resolution '{resolution}', "
+                                f"network '{network}' in the requested date range."
+                            )
                             show_message(self.download_instance, msg)
                             continue
 
@@ -389,9 +392,8 @@ class Zenodo:
         Parameters
         ----------
         filetree : dict
-            Nested dictionary where keys are valid resolutions and values are
-            dictionaries mapping species names to lists of valid dates.
-            The structure is `{network: resolution: {species: [date]}}}`
+            Nested dictionary of networks, resolutions, species and dates, as
+            check_filetrees returns it: `{network: {resolution: {species: [date]}}}`.
 
         Returns
         -------
@@ -466,7 +468,7 @@ class Zenodo:
             artifact_network = self.artifact_mapping[network]
 
             # create temporal dir to store the zip file and its tar components
-            self.temp_dir = os.path.join(self.download_instance.ghost_root, ".temp")
+            self.temp_dir = os.path.join(self.download_instance.ghost_root, ".temp", network)
             os.makedirs(self.temp_dir, exist_ok=True)
 
             # download zip on the temporal directory

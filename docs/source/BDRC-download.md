@@ -105,9 +105,9 @@ dl_interpolated = False
 
 ## .env file
 
-An `.env` file will appear in the Providentia root directory when using the download mode. It is designed to store specific user preferences.
+The BDRC credentials are kept in the `.env` file in the Providentia root directory:
 
-   - **BDRC_USER:** This setting specifies the username used to connect to the BDRC. It can be any valid username.
-   - **BDRC_PWD:** This setting allows you to save the password needed for connecting to BDRC 
+   - **BDRC_USER:** the username used to connect to the BDRC.
+   - **BDRC_PWD:** the password used to connect to the BDRC.
 
-These values can be changed directly on the `.env` file and also be updated by Providentia during the next run.
+If either is missing, Providentia asks for it when the download starts (the password is not shown as you type) and offers to save it in `.env`. To change them, edit `.env`, or delete the rows to be asked again. If the BDRC server refuses them (HTTP 401 or 403), the download stops and says so. The `.env` file is never committed.

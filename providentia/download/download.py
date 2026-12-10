@@ -56,7 +56,7 @@ class Download(object):
 
     def __init__(self, **kwargs):
         """
-        Initialize Providentia download mode.
+        Initialise Providentia download mode.
 
         Parameters
         ----------
@@ -450,7 +450,11 @@ class Download(object):
                 self.sftp.close()
 
     def connect(self):
-        """Establish an SSH connection to a remote BSC machine for downloading data."""
+        """
+        Establish an SSH connection to a remote BSC machine for downloading data,
+        setting self.ssh and self.sftp. If the machine's host key cannot be read,
+        try the next machine in dl_hpc, and exit when none is left.
+        """
 
         # initialise the paths
         self.ghost_remote_obs_path = data_paths[self.remote_machine]["ghost_root"]
@@ -594,19 +598,21 @@ class Download(object):
 
     def select_files_to_download(self, nc_filepaths_to_download):
         """
-        Checks a list of files against the local filesystem and returns
+        Checks the files to download against the local filesystem and returns
         the subset of files that are not already downloaded.
 
         Parameters
         ----------
         nc_filepaths_to_download : list of str or dict
-            A list of file paths intended for download.
+            File paths intended for download, or a dictionary keyed by local
+            directory whose entries list the file names in `nc_files`.
 
         Returns
         -------
-        not_downloaded_paths : list of str
-            A list of file paths that are either not present locally or should be
-            re-downloaded depending on the `dl_overwrite` attribute.
+        not_downloaded_paths : list of str or dict
+            The same form as nc_filepaths_to_download, keeping only the files that are
+            not present locally or should be re-downloaded depending on the `dl_overwrite`
+            attribute; a directory with no file left is dropped from the dictionary.
         """
 
         # initialise list of non-downloaded files
@@ -1466,13 +1472,15 @@ class Download(object):
         initial_check : bool
             If True, only performs a check of available files without downloading.
             If False, downloads files and displays progress.
-        files_to_download : list of str, optional
-            Specific file paths to download. Only files in this list are considered.
+        files_to_download : dict, optional
+            Files to download, keyed by local directory, as build_nc_file_paths_in_range
+            (download_aux.py) returns them after select_files_to_download.
 
         Returns
         -------
-        initial_check_nc_files : list of str
-            A list of file paths intended for download.
+        initial_check_nc_files : dict or None
+            In the initial check, the files to download keyed by local directory;
+            None after downloading.
         """
 
         # get model id and the domain
@@ -1495,9 +1503,7 @@ class Download(object):
             if not model_exists:
                 return
 
-            valid_resolutions = find_available_resolutions(
-                self, remote_dir, mod_id, domain, initial_check
-            )
+            valid_resolutions = find_available_resolutions(self, remote_dir)
 
             valid_resolutions_species_dir = find_available_species(
                 self,
@@ -1534,7 +1540,7 @@ class Download(object):
     # TODO
     def copy_non_interpolated_model(self, model, initial_check, files_to_download=None):
         """
-        Copy from esarchive to gpfs interpolated model data from a remote machine via SFTP.
+        Copy non-interpolated model data from esarchive to gpfs on a remote machine via SFTP.
 
         Parameters
         ----------
@@ -2071,7 +2077,7 @@ class Download(object):
 
 def main(**kwargs):
     """
-    Initialize the download environment and launch the download workflow.
+    Initialise the download environment and launch the download workflow.
 
     Parameters
     ----------
