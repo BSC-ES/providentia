@@ -1,7 +1,6 @@
 """ Class for downloading and formatting ERA5 tropopause data """
 
 from datetime import datetime, timedelta
-from dateutil.relativedelta import relativedelta
 import requests
 import os
 from tqdm import tqdm
@@ -157,8 +156,8 @@ class Tropopause(object):
             If True, perform validation and file discovery without downloading
             or formatting data.
         files_to_download : list of str, optional
-            Subset of files to download, used to restrict downloads to specific
-            dates or files.
+            Output file paths still to download, as select_files_to_download
+            returns them; every expected file if None.
 
         Returns
         -------
@@ -192,6 +191,27 @@ class Tropopause(object):
             msg = f"The selected dates are unavailable. Please choose dates between {min_start_date.strftime('%Y-%m-%d')} and {max_end_date.strftime('%Y-%m-%d')}."
             show_message(self.download_instance, msg, deactivate=initial_check)
             return
+
+        # keep only the days in the available range
+        if cams_start_date < min_start_date or cams_end_date > max_end_date:
+            cams_start_date = max(cams_start_date, min_start_date)
+            cams_end_date = min(cams_end_date, max_end_date)
+            msg = (
+                f"Tropopause data is only available from {min_start_date.strftime('%Y-%m-%d')} "
+                f"to {max_end_date.strftime('%Y-%m-%d')}. Downloading from "
+                f"{cams_start_date.strftime('%Y-%m-%d')} to {cams_end_date.strftime('%Y-%m-%d')}."
+            )
+            show_message(self.download_instance, msg, deactivate=initial_check)
+
+        # every day from the start date to the day before the end date
+        all_dates = [
+            cams_start_date + timedelta(days=i)
+            for i in range((cams_end_date - cams_start_date).days + 1)
+        ]
+
+        # temporary directory of this model, set before the loop so it
+        # exists even when no resolution is valid
+        temp_model_dir = join(self.download_instance.mod_to_interp_root, ".temp", config_modid)
 
         # initialise list with all the nc files to be downloaded
         initial_check_nc_files = []
@@ -229,81 +249,76 @@ class Tropopause(object):
 
                 valid_species.append(ghost_species)
 
-            # initialize iterators controlers
-            next_cams_date = (
-                cams_start_date.replace(day=1)
-                + relativedelta(months=1)
-                - timedelta(days=1)
-            )
-
-            all_dates = [
-                cams_start_date + timedelta(days=i)
-                for i in range((next_cams_date - cams_start_date).days + 1)
-            ]
-
             # get directory structure
             dir_tail = join(config_modid, domain, resolution)
 
-            # temporal directory for the zip file
-            temp_root_dir = join(self.download_instance.mod_to_interp_root, ".temp")
-            temp_dir = join(temp_root_dir, dir_tail)
+            # temporary directory of this domain and resolution
+            temp_dir = join(temp_model_dir, domain, resolution)
 
-            if valid_species:
-                # print progress depending on initial check
-                if initial_check:
-                    dates_iterator = all_dates
-                else:
-                    dates_iterator = tqdm(
-                        all_dates,
-                        bar_format="{l_bar}{bar}|{n_fmt}/{total_fmt}",
-                        desc=f"\nDownloading and formating {', '.join(valid_species)} ({len(all_dates)})",
-                    )
+            if not valid_species:
+                continue
 
-                # iterate through all dates to format each of the day files
-                for date in dates_iterator:
-                    # create temporal dir to store the middle zip file with its directories
-                    os.makedirs(temp_dir, exist_ok=True)
+            # final path of each day and species
+            final_paths = {
+                (date, species): join(
+                    self.download_instance.mod_to_interp_root,
+                    dir_tail,
+                    species,
+                    f"{species}_{date.strftime('%Y%m%d')}.nc",
+                )
+                for date in all_dates
+                for species in valid_species
+            }
 
-                    temp_file = f"era5_{date.year}_{str(date.month).zfill(2)}_{str(date.day).zfill(2)}.nc"
+            # in the initial check, return every expected file
+            if initial_check:
+                initial_check_nc_files.extend(final_paths.values())
+                continue
 
-                    # get temporal path
-                    temp_path = join(temp_dir, temp_file)
+            # download only the files still to download (all of them if no list was given)
+            if files_to_download is not None:
+                final_paths = {
+                    key: path for key, path in final_paths.items() if path in files_to_download
+                }
+            dates_to_download = sorted({date for date, species in final_paths})
 
-                    if not initial_check:
-                        # create url
-                        base_url = "https://datapub.fz-juelich.de/slcs/tropopause/data/v2/era5/"
-                        file_url = f"{base_url}{date.year}/{temp_file}"
+            os.makedirs(temp_dir, exist_ok=True)
 
-                        # submit the request
-                        r = requests.get(file_url)
-                        with open(temp_path, "wb") as out:
-                            out.write(r.content)
+            # download each day once and format it for each species that needs it
+            for date in tqdm(
+                dates_to_download,
+                bar_format="{l_bar}{bar}|{n_fmt}/{total_fmt}",
+                desc=f"\nDownloading and formating {', '.join(valid_species)} ({len(dates_to_download)})",
+            ):
+                temp_file = f"era5_{date.year}_{str(date.month).zfill(2)}_{str(date.day).zfill(2)}.nc"
 
-                    for species in valid_species:
-                        # final directory for the nc files
-                        final_dir = join(
-                            self.download_instance.mod_to_interp_root, dir_tail, species
-                        )
+                # get temporal path
+                temp_path = join(temp_dir, temp_file)
 
-                        # get final path
-                        file_name = f"{species}_{date.strftime('%Y%m%d')}.nc"
-                        final_path = join(final_dir, file_name)
+                # create url
+                base_url = "https://datapub.fz-juelich.de/slcs/tropopause/data/v2/era5/"
+                file_url = f"{base_url}{date.year}/{temp_file}"
 
-                        # add the ncfiles to the files to download list
-                        if initial_check:
-                            initial_check_nc_files.append(final_path)
+                # submit the request
+                r = requests.get(file_url)
+                with open(temp_path, "wb") as out:
+                    out.write(r.content)
 
-                        else:
-                            # create dir
-                            os.makedirs(final_dir, exist_ok=True)
+                for species in valid_species:
+                    final_path = final_paths.get((date, species))
 
-                            self.format_data(temp_path, final_path, species)
+                    # this species already has the file for this day
+                    if final_path is None:
+                        continue
 
-                        # change the last downloaded file
-                        self.download_instance.latest_nc_file_path = "/path/to/file"
+                    os.makedirs(os.path.dirname(final_path), exist_ok=True)
+                    self.format_data(temp_path, final_path, species)
 
-        # remove the temp directory tail
-        if os.path.exists(temp_root_dir):
-            shutil.rmtree(temp_root_dir)
+                # change the last downloaded file
+                self.download_instance.latest_nc_file_path = "/path/to/file"
+
+        # remove the temporary directory of this model only
+        if os.path.exists(temp_model_dir):
+            shutil.rmtree(temp_model_dir)
 
         return initial_check_nc_files
