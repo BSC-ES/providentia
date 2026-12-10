@@ -1701,3 +1701,7 @@ class Cams(object):
                                 # change the last downloaded file
                                 self.download_instance.latest_nc_file_path = "/path/to/file"
 
+                    # remove the temporary directory of this species and resolution
+                    if os.path.exists(files_to_download_dict["temp_dir"]):
+                        shutil.rmtree(files_to_download_dict["temp_dir"])
+

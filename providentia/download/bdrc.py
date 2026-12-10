@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, time
 from getpass import getpass
 import requests
 import os
+import shutil
 from tqdm import tqdm
 import yaml
 from dotenv import dotenv_values
@@ -700,6 +701,10 @@ class BDRC(object):
                         continue
             
                     self.format_data(temp_path, local_dir, nc_file, species)
+
+                # remove the temporary directory of this species and resolution
+                if os.path.exists(files_to_download_dict["temp_dir"]):
+                    shutil.rmtree(files_to_download_dict["temp_dir"])
 
         else:
             # tell the user if not valid resolution specie date combinations

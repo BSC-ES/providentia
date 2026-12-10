@@ -504,7 +504,7 @@ This makes `download_ghost_network_zenodo` run the next code:
 artifact_network = self.artifact_mapping[network]    
 
 # create temporal dir to store the zip file and its tar components
-self.temp_dir = os.path.join(self.download_instance.ghost_root, ".temp")
+self.temp_dir = os.path.join(self.download_instance.ghost_root, ".temp", network)
 os.makedirs(self.temp_dir, exist_ok=True)
 
 # download zip on the temporal directory
