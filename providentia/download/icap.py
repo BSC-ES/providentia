@@ -5,7 +5,7 @@ import requests
 import os
 from tqdm import tqdm
 import yaml
-from netCDF4 import Dataset
+from netCDF4 import Dataset, num2date
 import numpy as np
 import pandas as pd
 import shutil
@@ -459,6 +459,9 @@ class ICAP(object):
 
         output_filepath = join(output_dir, nc_file)
 
+        # start of the forecast day, from the file name
+        start_date = datetime.strptime(nc_file.split("_")[-1][:-3], "%Y%m%d")
+
         # get last downloaded file in case there was a keyboard interrupt
         self.download_instance.latest_nc_file_path = output_filepath  
 
@@ -500,17 +503,18 @@ class ICAP(object):
             # add atributes for the species
             if output_var_name == "time":
                 output_var.setncattr("calendar", "proleptic_gregorian")
-                output_var.setncattr("units", input_var.units)
+                output_var.setncattr("units", f"hours since {start_date.strftime('%Y-%m-%d')} 00:00:00")
 
             elif output_var_name == species:
                 output_file[species].setncattr("grid_mapping", "crs")
                 output_file[species].setncattr("coordinates", "lat lon")
                 output_file[species].setncattr("units", "unitless")
 
-            # get the data from
+            # get the data; time becomes hours since the start of the forecast day,
+            # whatever units the raw file uses (they changed over the years)
             if output_var_name == "time":
-                data = np.arange(len(input_var[:]))
-                data *= 6
+                raw_times = num2date(input_var[:], input_var.units)
+                data = [(t - start_date).total_seconds() / 3600 for t in raw_times]
             else:
                 data = input_var[:]
 
