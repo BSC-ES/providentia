@@ -270,8 +270,13 @@ class SubmitInterpolation(object):
         # create list of arguments to compare between the iterations
         last_arguments = None
 
-        # get all networks in case the asterisk was used
-        networks = self.get_all_networks() if self.network == ["*"] else self.network
+        # get all networks in case the asterisk was used; satellites are not included
+        if self.network == ["*"]:
+            msg = "Warning: All network data will be read, ignoring other observation types (satellites)."
+            self.logger.warning(msg)
+            observations = self.get_all_networks()
+        else:
+            observations = self.network
 
         # get all models in case the asterisk was used
         models = (
@@ -558,18 +563,18 @@ class SubmitInterpolation(object):
 
                         # only proceed if have valid resolution
                         if have_valid_resolution:
-                            # iterate through observational networks to interpolate against
-                            for network_to_interpolate_against in networks:
+                            # iterate through the observations to interpolate against
+                            for observations_to_interpolate_against in observations:
                                 # satellite observations have no station files to interpolate to;
                                 # reading them will go here
-                                if network_to_interpolate_against in self.available_observations["satellites"]:
+                                if observations_to_interpolate_against in self.available_observations["satellites"]:
                                     error = "Error: Interpolating against satellite observations is not implemented yet."
                                     self.logger.error(error)
                                     sys.exit(1)
 
                                 # define if network is in GHOST format
                                 self.reading_ghost = check_for_ghost(
-                                    network_to_interpolate_against
+                                    observations_to_interpolate_against
                                 )
 
                                 # get all relevant observational files
@@ -578,7 +583,7 @@ class SubmitInterpolation(object):
                                     obs_path = (
                                         self.ghost_root
                                         + "/{}/{}/{}/{}/{}*.nc".format(
-                                            network_to_interpolate_against,
+                                            observations_to_interpolate_against,
                                             self.ghost_version,
                                             temporal_resolution_to_output,
                                             obs_speci_to_process,
@@ -591,7 +596,7 @@ class SubmitInterpolation(object):
                                     obs_path = (
                                         self.nonghost_root
                                         + "/{}/{}/{}/{}*.nc".format(
-                                            network_to_interpolate_against,
+                                            observations_to_interpolate_against,
                                             temporal_resolution_to_output,
                                             obs_speci_to_process,
                                             obs_speci_to_process,
@@ -602,12 +607,12 @@ class SubmitInterpolation(object):
                                 # if have no observational files then continue
                                 if len(obs_files) == 0:
                                     print(
-                                        f"Observational files for {network_to_interpolate_against} cannot be found for {temporal_resolution_to_output} resolution in {os.path.dirname(obs_path)}."
+                                        f"Observational files for {observations_to_interpolate_against} cannot be found for {temporal_resolution_to_output} resolution in {os.path.dirname(obs_path)}."
                                     )
                                     continue
                                 else:
                                     print(
-                                        f"{len(obs_files)} observational file(s) for {network_to_interpolate_against} and {temporal_resolution_to_output} resolution were found in {os.path.dirname(obs_path)}."
+                                        f"{len(obs_files)} observational file(s) for {observations_to_interpolate_against} and {temporal_resolution_to_output} resolution were found in {os.path.dirname(obs_path)}."
                                     )
 
                                 # determine if ensemble is member or emsemble stat
@@ -813,7 +818,7 @@ class SubmitInterpolation(object):
                                             self.interpolation_log_dir,
                                             prov_mod_code,
                                             speci_to_process,
-                                            network_to_interpolate_against,
+                                            observations_to_interpolate_against,
                                             temporal_resolution_to_output,
                                         )
                                     ):
@@ -822,7 +827,7 @@ class SubmitInterpolation(object):
                                                 self.interpolation_log_dir,
                                                 prov_mod_code,
                                                 speci_to_process,
-                                                network_to_interpolate_against,
+                                                observations_to_interpolate_against,
                                                 temporal_resolution_to_output,
                                             )
                                         )
@@ -836,7 +841,7 @@ class SubmitInterpolation(object):
                                                 prov_mod_code,
                                                 model_temporal_resolution,
                                                 mod_speci_to_process,
-                                                network_to_interpolate_against,
+                                                observations_to_interpolate_against,
                                                 temporal_resolution_to_output,
                                                 yearmonth,
                                                 speci_to_process,
@@ -850,7 +855,7 @@ class SubmitInterpolation(object):
                                                 self.interpolation_log_dir,
                                                 prov_mod_code,
                                                 speci_to_process,
-                                                network_to_interpolate_against,
+                                                observations_to_interpolate_against,
                                                 temporal_resolution_to_output,
                                                 yearmonth,
                                             )
@@ -862,7 +867,7 @@ class SubmitInterpolation(object):
                                                 self.interpolation_log_dir,
                                                 prov_mod_code,
                                                 speci_to_process,
-                                                network_to_interpolate_against,
+                                                observations_to_interpolate_against,
                                                 temporal_resolution_to_output,
                                                 yearmonth,
                                             )
