@@ -105,7 +105,7 @@ LONG+="exp_root:,exp_to_interp_root:,generate_file_tree,gft,disable_file_tree,df
 # modes
 LONG+="report,reports,offline,download,dl,interpolation,interp,interpolate,notebook,nb,jupyter,dir_merge,slurm_job_id:,website,"
 # data selection
-LONG+="network:,framework:,observation:,species:,resolution:,model_resolution:,start_date:,end_date:,"
+LONG+="observations:,network:,framework:,observation:,species:,resolution:,model_resolution:,start_date:,end_date:,"
 LONG+="observations_data_label:,experiments:,experiment:,model:,models:,domain:,ensemble:,forecast:,"
 # QA and flags
 LONG+="qa:,flags:,add_qa:,subtract_qa:,add_flags:,subtract_flags:,"

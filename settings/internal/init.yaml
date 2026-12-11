@@ -6,9 +6,18 @@
     "aliases":
       {
         "experiments": ["experiment", "model", "models"],
-        "network": ["observation", "framework"],
+        "network": ["observations", "observation", "framework"],
         "dashboard_plots": ["active_dashboard_plots"],
         "report_plots": ["report_type"],
+      },
+    # names that still work but will be deprecated, with the name to use instead
+    "deprecated_aliases":
+      {
+        "network": "observations",
+        "observation": "observations",
+        "framework": "observations",
+        "active_dashboard_plots": "dashboard_plots",
+        "report_type": "report_plots",
       },
     "fixed_section_vars": # report and library: cannot change per subsection, the section value is used instead and kept between subsections (not used in the dashboard, which loads a subsection on its own, with its own values)
       [

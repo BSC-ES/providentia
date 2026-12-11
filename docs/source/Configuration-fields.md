@@ -11,7 +11,7 @@ Some of these fields are required depending on the mode. If a parameter required
 
 | Parameter | Required in | Description | Default
 | ------ | ------ | ------ | ------ |
-| `network`, `observation`, `framework` | Dashboard, Report, Interpolation | Network to load observations from, can be multiple (e.g. `CAPMoN, EBAS`). The networks can be GHOST or non-GHOST. For GHOST see [Available Networks](ghost-networks) for the available options. | — |
+| `observations` | Dashboard, Report, Interpolation | Network to load observations from, can be multiple (e.g. `CAPMoN, EBAS`). The networks can be GHOST or non-GHOST. For GHOST see [Available Networks](ghost-networks) for the available options. The older names `network`, `observation` and `framework` still work, with a warning, but will be deprecated in the future in favour of `observations`. | — |
 | `model`, `models`, `experiments`, `experiment` | Dashboard, Report, Interpolation | Model to load data from, can be multiple (e.g. `mod1, mod2`). Model IDs can optionally include domain and/or ensemble information in the following formats: `modelID`, `modelID-ensemble`, `modelID-domain` or `modelID-domain-ensemble`. Also, `model`, `domain` and/or `ensemble` can be specified separately. A forecast option can also be appended at the end (e.g. `modelID-domain-ensemble-day3`), with the same values as the `forecast` field. As forecast options are applied to all models, all models with forecast data must have the same forecast option(s), and it cannot be set in both the model name and the `forecast` field. A gridded model (`::gridded`) loaded with its interpolated version must have the same forecast option as it, as it is read for the same forecast days. A gridded model loaded without its interpolated version can have its own forecast option (e.g. `modelID-domain-ensemble-day3::gridded`). The interpolation mode goes after the forecast option (e.g. `modelID-domain-ensemble-day3::interpolated`). Model IDs can also be mapped to alternative names (aliases) by appending them in parentheses after the ID (e.g. `mod1-dom-ens, mod2-dom-ens (altmod1, altmod2)`). Aliases cannot contain `-daily`, `-combined`, `-day` (e.g. `mod-day3`) or `gridded`, as these mark forecast options and gridded models in the data labels. | — |
 | `species` | All modes | Species to load, can be multiple (e.g. `sconco3, sconcno2`). See the [Available Species](Available-species) page for options. Wildcards (`*`) expand to multiple variables (e.g. `vconcaerobin*` → `vconcaerobin1`, `vconcaerobin2`, etc.). A model species can be optionally interpolated to a different observational species via the syntax: `model_species@observational_species` - see [Interpolating between species](interpolation-between-species). | — |
 | `resolution` | All modes | Temporal resolution of data to load (e.g. `hourly`), cannot be multiple. For GHOST networks, the available resolutions are: `hourly, daily, monthly`, and an optional `hourly_instantaneous` resolution for variables measured instantaenously, e.g. meteorological. For non-GHOST networks, available options are defined under the `nonghost_available_resolutions` key in `available_inputs.yaml` and can be modified by the user. | — |
@@ -30,7 +30,7 @@ Some of these fields are required depending on the mode. If a parameter required
 | `config_dir` | Optional | Path to all configuration files. | `configurations/` |
 | `cartopy_data_dir` | Optional | Cartopy data directory. | In HPC: `/gpfs/projects/bsc32/software/rhel/9.2/software/Cartopy/0.23.0-foss-2023b-Python-3.11.5/lib/python3.11/site-packages/cartopy/data`. In local: Downloaded from the internet on the fly. |
 
-If the number of networks and species are **both** multiple but not equal, Providentia will throw the error `Error: The number of "network" and "species" fields is not the same.` and the user will be required to clearly specify which networks and species they want. For example, this would not be accepted:
+If the number of networks and species are **both** multiple but not equal, Providentia will throw the error `Error: The number of "observations" and "species" fields is not the same.` and the user will be required to clearly specify which networks and species they want. For example, this would not be accepted:
 
 ```
 network = EBAS, EEA_AQ_eReporting
@@ -118,7 +118,7 @@ These parameters are used only in the [Interpolation mode](Interpolation). All o
 | `interp_spinup_timesteps` | Number of initial timesteps skipped for model spin-up | `0` |
 | `interp_model_downsampling` | Statistic for the downsampling of the model resolution to the observational resolution: `mean`, `median`. | `mean` |
 | `interp_model_upsampling` | Method for the upsampling of the model resolution to the observational resolution: `fill`, `gaps`. `fill` repeats each model value until the next model time step, and `gaps` sets NaN values for the times the model does not have. | `fill` |
-| `network_type` | Determines whether to use all GHOST or all non-GHOST networks when the `observation` field uses the `*` wildcard.  | — |
+| `network_type` | Determines whether to use all GHOST or all non-GHOST networks when the `observations` field uses the `*` wildcard.  | — |
 | `model_resolution` | Model resolution if different from observations. | Same as `resolution` |
 
 (download-parameters)=
@@ -133,7 +133,7 @@ These parameters are used only in the [Download mode](Download). All of them are
 | `dl_interpolated`  | Specifies whether the interpolated versions of the model output should be downloaded: `True`, `False`. | — |
 | `dl_mode` | Selects what to download when both observations and model output are present in the configuration file: `obs`, `mod`, `both`. | — |
 | `dl_thredds_update` | Specifies if the datasets information from Thredds should be updated per species every time we download data. The information is stored [here](https://github.com/BSC-ES/providentia/tree/master/settings/internal/actris/files): `True`, `False`. | — |
-| `network_type` | Determines whether to use all GHOST or all non-GHOST networks when the observation field uses the `*` wildcard: `ghost`, `non-ghost`.  | — |
+| `network_type` | Determines whether to use all GHOST or all non-GHOST networks when the `observations` field uses the `*` wildcard: `ghost`, `non-ghost`.  | — |
 | `dl_timeout` | Sets the timeout (in seconds) for downloads from HPC systems, covering interpolated and non-interpolated model data as well as GHOST and non-GHOST observations. | `180` |
 | `model_resolution` | Model resolution if different from observations. | Same as `resolution` |
 

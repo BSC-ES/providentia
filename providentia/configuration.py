@@ -122,6 +122,10 @@ class ProvConfiguration:
 
         self.read_instance = read_instance
 
+        # names given on the command line (or as library keywords), which win over the
+        # configuration file when it gives the same field under another name
+        self.commandline_fields = set(kwargs)
+
         # set the parameters required at the initisialization
         self.required_init = init["required_init"] 
 
@@ -405,7 +409,7 @@ class ProvConfiguration:
 
             return str(value)
 
-        elif key in ["network", "observation", "framework", "species", "domain"]:
+        elif key in ["network", "observations", "observation", "framework", "species", "domain"]:
             # parse network
 
             if isinstance(value, str):
@@ -1634,30 +1638,44 @@ class ProvConfiguration:
 
         # remove aliases and move the value to the destination
         for destination, option_list in self.read_instance.aliases.items():
-            defined_vars = []
-
-            # check destination
-            dest_val = getattr(self.read_instance, destination, None)
-            if dest_val:
-                defined_vars.append(destination)
-
-            # check aliases
-            for option in option_list:
-                val = getattr(self.read_instance, option, None)
+            # values given under the destination's name or any of its aliases
+            defined_values = {}
+            for var in [destination] + option_list:
+                val = getattr(self.read_instance, var, None)
                 if val:
-                    defined_vars.append(option)
+                    defined_values[var] = val
+            defined_vars = list(defined_values)
 
-                    # move value to destination
-                    setattr(self.read_instance, destination, val)
-
-            # exit if more than one defined
+            # with more than one name, the one given on the command line (or as a library
+            # keyword) replaces those of the configuration file; otherwise exit
             if len(defined_vars) > 1:
-                error = (
-                    f"Error: You cannot define {', '.join(defined_vars)} "
-                    f"at the same time. Choose one."
-                )
-                self.read_instance.logger.error(error)
-                sys.exit(1)
+                commandline_vars = [
+                    var for var in defined_vars if var in self.commandline_fields
+                ]
+                if len(commandline_vars) != 1:
+                    error = (
+                        f"Error: You cannot define {', '.join(defined_vars)} "
+                        f"at the same time. Choose one."
+                    )
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
+                setattr(self.read_instance, destination, defined_values[commandline_vars[0]])
+            elif defined_vars:
+                setattr(self.read_instance, destination, defined_values[defined_vars[0]])
+
+            # warn of names that will be deprecated
+            for defined_var in defined_vars:
+                if defined_var in self.read_instance.deprecated_aliases:
+                    msg = (
+                        f"'{defined_var}' will be deprecated in the future in favour of "
+                        f"'{self.read_instance.deprecated_aliases[defined_var]}'."
+                    )
+                    show_message(
+                        self.read_instance,
+                        msg,
+                        from_conf=self.read_instance.from_conf,
+                        deactivate=deactivate_warning,
+                    )
 
             # clean aliases
             for option in option_list:
@@ -1787,6 +1805,9 @@ class ProvConfiguration:
             elif current_value in [[], "", None]:
                 if default is not None:
                     setattr(self.read_instance, field, default)
+                # a network is not mandatory: with none, only models are read
+                elif field == "network":
+                    self.read_instance.network = []
                 else:
                     error = f"Error: '{field}' was not defined in the configuration file. It is mandatory for the '{self.read_instance.mode}' mode."
                     self.read_instance.logger.error(error)
@@ -1846,7 +1867,7 @@ class ProvConfiguration:
                 del new_species[speci_ii]
                 new_species[speci_ii:speci_ii] = mapped_species
                 # in download mode it is not necessary to duplicate the networks
-                if self.read_instance.mode != "download":
+                if (self.read_instance.mode != "download") and self.read_instance.network:
                     network_to_duplicate = self.read_instance.network[speci_ii]
                     del self.read_instance.network[speci_ii]
                     self.read_instance.network[speci_ii:speci_ii] = [
@@ -1943,7 +1964,7 @@ class ProvConfiguration:
                     self.read_instance.network.remove(inv_network)
             # exit if there are no valid networks left (not for download as having no networks is valid)
             if self.read_instance.mode not in ["download", "library"]:
-                if not self.read_instance.network:
+                if invalid_networks and not self.read_instance.network:
                     error = f"Error: No valid network for the current GHOST version ({self.read_instance.ghost_version})"
                     self.read_instance.logger.error(error)
                     sys.exit(1)
@@ -1953,7 +1974,7 @@ class ProvConfiguration:
         # then duplicate respestive network/species
         # in download mode is allowed to not have a different number, so continue
         # TODO in download mode and interpolation separate this somehow.
-        if len(self.read_instance.network) != len(
+        if self.read_instance.network and len(self.read_instance.network) != len(
             self.read_instance.species
         ) and self.read_instance.mode not in ["download", "interpolation"]:
             # 1 network?
@@ -1972,9 +1993,15 @@ class ProvConfiguration:
 
             # otherwise throw error
             else:
-                error = 'Error: The number of "network" and "species" fields is not the same.'
+                error = 'Error: The number of "observations" and "species" fields is not the same.'
                 self.read_instance.logger.error(error)
                 sys.exit(1)
+
+        # with no network there are no observations, so no GHOST or ACTRIS observations are read
+        if not self.read_instance.network:
+            self.read_instance.obs_active = False
+            self.read_instance.reading_ghost = False
+            self.read_instance.reading_actris = False
 
         # throw error if one of networks are non all GHOST or non-GHOST
         for network_ii, network in enumerate(self.read_instance.network):
@@ -1985,11 +2012,11 @@ class ProvConfiguration:
                 is_ghost = check_for_ghost(network)
                 is_actris = network == "actris/actris"
                 if is_ghost != self.read_instance.reading_ghost:
-                    error = 'Error: "network" must be all GHOST or non-GHOST.'
+                    error = 'Error: "observations" must be all GHOST or non-GHOST.'
                     self.read_instance.logger.error(error)
                     sys.exit(1)
                 if is_actris != self.read_instance.reading_actris:
-                    error = 'Error: If actris/actris in "network", all must be ACTRIS.'
+                    error = 'Error: If actris/actris in "observations", all must be ACTRIS.'
                     self.read_instance.logger.error(error)
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
