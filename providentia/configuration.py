@@ -410,15 +410,15 @@ class ProvConfiguration:
             return str(value)
 
         elif key in ["network", "observations", "observation", "framework", "species", "domain"]:
-            # parse network
+            # parse a comma-separated list
 
             if isinstance(value, str):
                 # treat leaving the field blank as default
                 if value == "":
                     return self.init[key]
-                # parse multiple networks
+                # parse multiple values
                 if "," in value:
-                    return [network.strip() for network in value.split(",")]
+                    return [item.strip() for item in value.split(",")]
                 else:
                     return [value.strip()]
 
@@ -2939,6 +2939,40 @@ def load_conf(self, fpath=None):
         self.subsection_names,
         self.filenames,
     ) = read_conf(self, fpath)
+
+
+def get_subsection_opts(read_instance):
+    """
+    Get the options of the current subsection, with the fields fixed per section
+    (`fixed_section_vars` in init.yaml) set to the section's values.
+
+    Parameters
+    ----------
+    read_instance : object
+        Instance of the mode (Report or Library) with the options of the configuration file.
+
+    Returns
+    -------
+    dict
+        The subsection's options.
+    """
+
+    subsection_opts = read_instance.sub_opts[read_instance.subsection]
+
+    # subsections inherit the section's options, so a fixed field missing from the section was
+    # set in the subsection, and there is no section value to replace it with
+    for k in subsection_opts:
+        if (k in read_instance.fixed_section_vars) and (k not in read_instance.section_opts):
+            error = (f'Error: "{k}" is set in subsection "{read_instance.subsection}" but not in its section. '
+                     f'It cannot change per subsection: set it in section "{read_instance.section}".')
+            read_instance.logger.error(error)
+            sys.exit(1)
+
+    # ensure all fixed section variables defined in subsection have same value as current section variables
+    return {
+        k: (read_instance.section_opts[k] if k in read_instance.fixed_section_vars else val)
+        for (k, val) in subsection_opts.items()
+    }
 
 
 def split_options(read_instance, conf_string, separator="||"):

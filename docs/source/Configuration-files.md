@@ -80,7 +80,9 @@ longitude = -4.57, -2.42
 
 Subsections contain only metadata fields and affect behavior exclusively in the visualization and analysis modes (Dashboard, Report and Library). For a complete list of available metadata fields, check the [Metadata fields](Metadata-fields) page.
 
-There are a wide number of [filter fields](Filtering) that can be used to filter data. If any variables are repeated between sections and subsections, the subsection variable will overwrite the information set in the section.  
+There are a wide number of [filter fields](Filtering) that can be used to filter data. If any variables are repeated between sections and subsections, the subsection variable will overwrite the information set in the section.
+
+In Report and Library mode, the fields that set which data are read (`observations`, `species`, `resolution`, the dates, …) cannot change per subsection: a subsection's value is replaced by the section's, and setting one in a subsection when its section does not set it stops with an error.  
 
 The specific functionality of the sections and subsections differs between the different modes. For the reports, a report will be created per section, and then individual plots for each plot type will be made for each subsection, in each report. For the dashboard and when using Providentia as a library, you will only be able to load one section or subsection at a time.
 
