@@ -14,7 +14,7 @@ Multispecies filtering can be set in the configuration files using the `filter_s
 
 ```
 [All]
-network = AERONET_v3_lev1.5
+observations = AERONET_v3_lev1.5
 species = od550aero
 filter_species = AERONET_v3_lev1.5:ae440-870aero (>0.6, :, nan)
 spatial_colocation = True
@@ -27,7 +27,7 @@ On the dashboard this can be replicated under the **SPECIES** button on the menu
 It is also possible to filter data by more than one species at a time, for example:
 
 ```
-network = nasa-aeronet/directsun_v3-lev15
+observations = nasa-aeronet/directsun_v3-lev15
 species = od550aero
 filter_species = nasa-aeronet/directsun_v3-lev15:ae440-870aero (>0.75, <=1.2, nan), nasa-aeronet/directsun_v3-lev15:ae440-870aero (>1.2, :, 0)
 spatial_colocation = True

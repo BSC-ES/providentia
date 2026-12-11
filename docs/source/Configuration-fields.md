@@ -33,13 +33,13 @@ Some of these fields are required depending on the mode. If a parameter required
 If the number of networks and species are **both** multiple but not equal, Providentia will throw the error `Error: The number of "observations" and "species" fields is not the same.` and the user will be required to clearly specify which networks and species they want. For example, this would not be accepted:
 
 ```
-network = EBAS, EEA_AQ_eReporting
+observations = EBAS, EEA_AQ_eReporting
 species = sconco3, sconcno2, sconcso2
 ```
 
 But this would:
 ```
-network = EBAS, EBAS, EBAS, EEA_AQ_eReporting, EEA_AQ_eReporting, EEA_AQ_eReporting
+observations = EBAS, EBAS, EBAS, EEA_AQ_eReporting, EEA_AQ_eReporting, EEA_AQ_eReporting
 species = sconco3, sconcno2, sconcso2, sconco3, sconcno2, sconcso2
 ```
 

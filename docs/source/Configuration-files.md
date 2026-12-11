@@ -8,7 +8,7 @@ A basic configuration file looks like the following:
 
 ```
 [PRV_sconco3_a365]
-network = EBAS
+observations = EBAS
 species = sconco3
 resolution = hourly
 start_date = 20180101
@@ -27,7 +27,7 @@ This configuration can also have subsections, as in:
 
 ```
 [PRV_sconco3_a365]
-network = EBAS
+observations = EBAS
 species = sconco3
 resolution = hourly
 start_date = 20180101

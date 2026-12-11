@@ -140,7 +140,7 @@ ghost_version = 1.5
 start_date = 20210101 
 end_date = 20220101
 species = absae440-870aero
-network = AERONET_v3_lev1.5
+observations = AERONET_v3_lev1.5
 resolution = daily
 dl_ghost_source = zenodo
 ```
@@ -150,7 +150,7 @@ Also, another example using a lighter network with faster download times:
 ```ini
 [zenodo-EBAS-NILU] 
 ghost_version = 1.5
-network = EBAS-NILU
+observations = EBAS-NILU
 start_date = 202001
 end_date = 202101
 species = sconcno3, sconco3, sconcna

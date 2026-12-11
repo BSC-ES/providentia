@@ -133,7 +133,7 @@ These are the available temporal resolutions:
 
 ```ini
 [ACTRIS]
-framework = actris/actris
+observations = actris/actris
 species = ozone mass concentration
 resolution = hourly
 start_date = 20180101

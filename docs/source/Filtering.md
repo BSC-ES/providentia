@@ -84,7 +84,7 @@ Multispecies filtering can be set in the configuration files using the `filter_s
 
 ```
 [All]
-network = AERONET_v3_lev1.5
+observations = AERONET_v3_lev1.5
 species = od550aero
 filter_species = AERONET_v3_lev1.5:ae440-870aero (>0.6, :, nan)
 spatial_colocation = True
@@ -203,7 +203,7 @@ calibration_factor = a54s-regional-000 (*0.62), a4xf-regional-000 (*0.51)
 
 It can also be defined independently for different species:
 ```
-network = EEA_AQ_eReporting
+observations = EEA_AQ_eReporting
 species = pm2p5, pm10
 calibration_factor = a54s-regional-000 (*0.62, *0.4), a4xf-regional-000 (*0.52, *0.9)
 ```
