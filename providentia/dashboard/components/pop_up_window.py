@@ -1271,7 +1271,7 @@ class PopUpWindow(QtWidgets.QWidget):
         if self.read_instance.multispecies_initialisation:
             # set initial selected config variables as set .conf files or defaults
             self.read_instance.selected_widget_network.update(
-                {label_ii: copy.deepcopy(self.read_instance.selected_network)}
+                {label_ii: copy.deepcopy(self.read_instance.selected_observations)}
             )
             self.read_instance.selected_widget_matrix.update(
                 {
@@ -1379,7 +1379,7 @@ class PopUpWindow(QtWidgets.QWidget):
         # remove currently selected species
         if (
             self.page_memory["multispecies"]["network"][label_ii].currentText()
-            == self.read_instance.selected_network
+            == self.read_instance.selected_observations
         ) & (self.read_instance.selected_species in available_species):
             available_species.remove(self.read_instance.selected_species)
         self.page_memory["multispecies"]["species"][label_ii].addItems(
@@ -1615,7 +1615,7 @@ class PopUpWindow(QtWidgets.QWidget):
 
         # get selected networkspeci on menu
         selected_networkspeci = "{}|{}".format(
-            self.read_instance.selected_network, self.read_instance.selected_species
+            self.read_instance.selected_observations, self.read_instance.selected_species
         )
 
         # get selected filter network, species and bounds
@@ -2063,7 +2063,7 @@ class PopUpWindow(QtWidgets.QWidget):
         resolution = self.read_instance.selected_resolution
         networkspecies = self.read_instance.selected_networkspecies
         species = self.read_instance.selected_species
-        network = self.read_instance.selected_network
+        network = self.read_instance.selected_observations
 
         # Store configuration
         configuration_name = join(

@@ -459,7 +459,7 @@ class ProvConfiguration:
 
                 # in the dashboard, the defaults are those of the networks ticked in its menu,
                 # which are only read (network) when READ is clicked
-                networks = getattr(self.read_instance, "selected_network", self.read_instance.network)
+                networks = getattr(self.read_instance, "selected_observations", self.read_instance.network)
                 if "actris/actris" in networks:
                     defaults = {
                         "flag": [],
@@ -514,7 +514,7 @@ class ProvConfiguration:
 
                 # in the dashboard, the defaults are those of the networks ticked in its menu,
                 # which are only read (network) when READ is clicked
-                networks = getattr(self.read_instance, "selected_network", self.read_instance.network)
+                networks = getattr(self.read_instance, "selected_observations", self.read_instance.network)
                 if "actris/actris" in networks:
                     defaults = {
                         "flag": [],

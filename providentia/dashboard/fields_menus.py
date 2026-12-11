@@ -375,7 +375,7 @@ def update_qa(instance):
     """
 
     # reset fields
-    if "actris/actris" in instance.selected_network:
+    if "actris/actris" in instance.selected_observations:
         qa_labels = {
             "Invalid Data Provider Flags - GHOST Decreed": 6,
             "Invalid Data Provider Flags - Network Decreed": 7,
