@@ -211,7 +211,7 @@ class ProvConfiguration:
             self.read_instance.logger.error(error)
             sys.exit(1)
 
-        elif "*" in str(value).split(","):
+        elif value != "*" and "*" in [item.strip() for item in str(value).split(",")]:
             error = f"Error: The wildcard ('*') in the '{key}' parameter cannot be combined with other values. Use '*' on its own or remove it from the list."
             self.read_instance.logger.error(error)
             sys.exit(1)
@@ -1950,6 +1950,7 @@ class ProvConfiguration:
                 network
                 for network in self.read_instance.network
                 if "/" not in network
+                and network != "*"
                 and network not in self.read_instance.ghost_available_networks
                 and network not in self.read_instance.available_observations["satellites"]
             ]
