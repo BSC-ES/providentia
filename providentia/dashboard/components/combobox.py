@@ -1,6 +1,10 @@
 """ ComboBox: the dashboard's PyQt5 combobox """
 
+import sys
+
 from PyQt5 import QtCore, QtWidgets
+
+from ...warnings_prv import show_message
 
 class ComboBox(QtWidgets.QComboBox):
     """Modify default class of PyQT5 combobox."""
@@ -122,4 +126,67 @@ class ComboBox(QtWidgets.QComboBox):
         """
         
         return [self.itemText(i) for i in range(self.count())]
-    
+
+    def set_options(self, dashboard, available_options, combobox_type, recovery_hint=None):
+        """
+        Set the available options in the menu and synchronise the dashboard's selected values.
+
+        Parameters
+        ----------
+        dashboard : Dashboard
+            The dashboard the menu belongs to, whose selected_<combobox_type>, READ button
+            and messages are updated
+        available_options : list
+            List of available options (e.g. ['3hourly'] for resolution) in checkable combobox
+        combobox_type : str
+            Combobox type (resolution, matrix, ghost_version, ghost_features)
+        """
+
+        selected_values = getattr(dashboard, f"selected_{combobox_type}")
+
+        self.addItems(available_options)
+
+        # no options at all
+        if not available_options and recovery_hint is not None:
+            setattr(dashboard, f"selected_{combobox_type}", "")
+            msg = f"No {combobox_type.lower()} is available for the current selection."
+            msg += f" {recovery_hint}"
+            if dashboard.from_conf:
+                dashboard.logger.error(msg)
+                sys.exit(1)
+            else:
+                show_message(dashboard, msg)
+                dashboard.no_data_to_read = True
+                dashboard.bu_read.setToolTip(msg)
+                dashboard.disable_element(dashboard.bu_read, "button")
+                dashboard.block_config_bar_handling_updates = False
+                dashboard.block_MPL_canvas_updates = False
+                return False
+        
+        if selected_values in available_options:
+            self.setCurrentText(selected_values)
+        else:
+            if combobox_type == "ghost_version":
+                combobox_str = 'GHOST version'
+            elif combobox_type == "ghost_features":
+                combobox_str = 'GHOST features'
+            else:
+                combobox_str = combobox_type.capitalize()
+            if selected_values:
+                msg = f'{combobox_str} "{selected_values}" is not available.'
+            else:
+                msg = f"{combobox_str} is empty."
+            if dashboard.from_conf:
+                dashboard.logger.error(msg)
+                sys.exit(1)
+            else:
+                if self.currentText():
+                    msg += f" Choosing {self.currentText()} as it is the first option in the dropdown."
+                show_message(dashboard, msg)
+                setattr(
+                    dashboard,
+                    f"selected_{combobox_type}",
+                    self.currentText()
+                )
+        
+        return True

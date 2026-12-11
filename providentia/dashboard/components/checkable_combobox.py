@@ -1,6 +1,10 @@
 """ CheckableComboBox: combobox whose items can be ticked, showing the ticked items as its text """
 
+import sys
+
 from PyQt5 import QtCore, QtWidgets, QtGui
+
+from ...warnings_prv import show_message
 
 class CheckableComboBox(QtWidgets.QComboBox):
 
@@ -325,3 +329,109 @@ class CheckableComboBox(QtWidgets.QComboBox):
             for i in range(self.model().rowCount())
             if all or self.model().item(i).checkState() == QtCore.Qt.Checked
         ]
+
+    def set_options(self, dashboard, available_options, combobox_type, recovery_hint, select_first_option=True):
+        """
+        Set the available options in the menu and synchronise the dashboard's selected values.
+
+        Parameters
+        ----------
+        dashboard : Dashboard
+            The dashboard the menu belongs to, whose selected_<combobox_type>, READ button
+            and messages are updated
+        available_options : list
+            List of available options (e.g. ['sconco3', 'sconcno2'] for species) in checkable combobox
+        combobox_type : str
+            Combobox type (e.g. species, observations)
+        recovery_hint : str
+            Message shown when there are no options
+        select_first_option : bool
+            If none of the selected values is available, select the first option (default),
+            or select nothing and ask the user to select one
+        """
+
+        selected_values = getattr(dashboard, f"selected_{combobox_type}")
+
+        # update field
+        self.addItems(available_options)
+
+        # no options at all
+        if not available_options:
+            setattr(dashboard, f"selected_{combobox_type}", "")
+            msg = f"No {combobox_type.lower()} available for the current selection."
+            msg += f" {recovery_hint}"
+            if dashboard.from_conf:
+                dashboard.logger.error(msg)
+                sys.exit(1)
+            else:
+                show_message(dashboard, msg)
+                dashboard.no_data_to_read = True
+                dashboard.bu_read.setToolTip(msg)
+                dashboard.disable_element(dashboard.bu_read, "button")
+                dashboard.block_config_bar_handling_updates = False
+                dashboard.block_MPL_canvas_updates = False
+                return False
+    
+        # convert string to list if needed
+        # for species: "sconcno2, sconco3" -> ["sconcno2", "sconco3"]
+        if isinstance(selected_values, str):
+            selected_values = [
+                value.strip()
+                for value in selected_values.split(",")
+            ]
+            setattr(dashboard, f"selected_{combobox_type}", selected_values)
+
+        # message about the selection, shown once the menu shows the new selection
+        msg_to_show = None
+
+        # get options that are not available in data directories
+        missing_values = [
+            value
+            for value in selected_values
+            if value not in available_options
+        ]
+        if missing_values:
+            combobox_str = combobox_type.capitalize()
+            if any(missing_values):
+                quoted_values = ", ".join(f'"{value}"' for value in missing_values)
+                msg = f"{combobox_str} {quoted_values} is not available."
+            else:
+                msg = f"{combobox_str} is empty."
+            if dashboard.from_conf:
+                dashboard.logger.error(msg)
+                sys.exit(1)
+            else:
+                # keep whichever previously selected values are still valid
+                still_valid_values = [v for v in selected_values if v not in missing_values]
+                if still_valid_values:
+                    selected_values = still_valid_values
+                    msg += f" Keeping {', '.join(still_valid_values)}."
+                elif self.currentText() and select_first_option:
+                    msg += f" Choosing {self.currentText()} as it is the first option in the dropdown."
+                    selected_values = [self.currentText()]
+                else:
+                    msg += f" Please select a {combobox_type.lower()}."
+                    selected_values = []
+                msg_to_show = msg
+                setattr(
+                    dashboard,
+                    f"selected_{combobox_type}",
+                    selected_values
+                )
+
+        # check in available values if there is any value that needs to be selected
+        for i, species in enumerate(available_options):
+            self.model().item(i).setCheckState(
+                QtCore.Qt.Checked
+                if species in selected_values
+                else QtCore.Qt.Unchecked
+            )
+
+        # the text only follows a change of a check state, and none changes when nothing is selected
+        self.updateText()
+
+        # after the menu shows the new selection, as the message waits for the user to close it
+        if msg_to_show is not None:
+            show_message(dashboard, msg_to_show)
+
+        return True
