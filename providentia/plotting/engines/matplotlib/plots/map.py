@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from ....plot_aux import get_map_extent_from_view
 from ....plot_aux import map_markers
 from ....plots.map import MapPlot
 
@@ -366,7 +367,8 @@ class MapMatplotlib(MapPlot):
 
     def get_map_extent(self):
         """
-        Get the map extent from the xlim and ylim of a map axis.
+        Get the map extent from the xlim and ylim of the map axis of the dashboard (see
+        get_map_extent_from_view, which the website also uses).
 
         Returns
         -------
@@ -377,66 +379,10 @@ class MapMatplotlib(MapPlot):
         # get plot extent
         ax = self.plotting.canvas_instance.plot_axes["map"]
         coords = np.array(ax.get_extent())
-        current_xlim = coords[0:2]
-        current_ylim = coords[2:4]
 
-        # calculate means
-        mlon = np.mean(current_xlim)
-        mlat = np.mean(current_ylim)
-
-        # get coordinates
-        xcoords = np.array([current_xlim[0], mlon, current_xlim[1], mlon])
-        ycoords = np.array([mlat, current_ylim[0], mlat, current_ylim[1]])
-
-        # transform coordinates to projected data
-        transformed_coords = self.plotting.canvas_instance.datacrs.transform_points(
-            self.plotting.canvas_instance.plotcrs, xcoords, ycoords
-        )[:, :2]
-
-        # keep longitudes between -180 and 180
-        lon_change = False
-        if (np.isnan(transformed_coords[0, 0])) or (
-            transformed_coords[0, 0] == -179.99999999999932
-        ):
-            transformed_coords[0, 0] = -180
-            lon_change = True
-        if (np.isnan(transformed_coords[2, 0])) or (
-            transformed_coords[2, 0] == 179.99999999999932
-        ):
-            transformed_coords[2, 0] = 180
-            lon_change = True
-
-        # keep latitudes between -90 and 90
-        lat_change = False
-        if (np.isnan(transformed_coords[1, 1])) or (
-            transformed_coords[1, 1] == -89.99999999999966
-        ):
-            transformed_coords[1, 1] = -90
-            lat_change = True
-        if (np.isnan(transformed_coords[3, 1])) or (
-            transformed_coords[3, 1] == 89.99999999999966
-        ):
-            transformed_coords[3, 1] = 90
-            lat_change = True
-
-        # recalculate means
-        if lon_change or lat_change:
-            # recalculate longitude means
-            mlon = np.mean(np.array([transformed_coords[0, 0], transformed_coords[2, 0]]))
-            transformed_coords[1, 0] = mlon
-            transformed_coords[3, 0] = mlon
-
-            # recalculate latitude means
-            mlat = np.mean(np.array([transformed_coords[1, 1], transformed_coords[3, 1]]))
-            transformed_coords[0, 1] = mlat
-            transformed_coords[2, 1] = mlat
-
-        # get map extent
-        map_extent = [
-            transformed_coords[:, 0].min(),
-            transformed_coords[:, 0].max(),
-            transformed_coords[:, 1].min(),
-            transformed_coords[:, 1].max(),
-        ]
-
-        return map_extent
+        return get_map_extent_from_view(
+            self.plotting.canvas_instance.plotcrs,
+            self.plotting.canvas_instance.datacrs,
+            coords[0:2],
+            coords[2:4],
+        )

@@ -273,7 +273,8 @@ class PlottingPlotly(Plotting):
             Start and end (inclusive) datetimes of period used for station statistics,
             by default None (all loaded period).
         map_extent : array-like, shape (4,), optional
-            Extent of the map (not used yet in plotly, which shows all the data).
+            Extent of the map shown, [lon_min, lon_max, lat_min, lat_max], which the stations
+            are also sized for; by default None, all the data shown.
         """
 
         return self.map.make_map(

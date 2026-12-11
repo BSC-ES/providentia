@@ -1091,3 +1091,87 @@ def download_plot_data_to_csv(
         msg = f"Saving {plot_type} figure data to CSV:"
         msg += "".join(msgs)
         show_message(read_instance, msg)
+
+
+def get_map_extent_from_view(plotcrs, datacrs, xlim, ylim):
+    """
+    Get the map extent of a view of a map, given by the limits of its axes in projected
+    coordinates, from the middles of the edges of the view. It needs no axis, so that a map
+    drawn by any engine can use it: the matplotlib map with the limits of its axis, and the
+    website with the ranges of the plotly map on screen.
+
+    Parameters
+    ----------
+    plotcrs : cartopy.crs.Projection
+        Projection of the map.
+    datacrs : cartopy.crs.CRS
+        Coordinate reference system of the longitudes and latitudes.
+    xlim : array-like, shape (2,)
+        Lowest and highest x of the view, in projected coordinates.
+    ylim : array-like, shape (2,)
+        Lowest and highest y of the view, in projected coordinates.
+
+    Returns
+    -------
+    map_extent : list of float
+        Map extent in the form [lon_min, lon_max, lat_min, lat_max].
+    """
+
+    # calculate means
+    mlon = np.mean(xlim)
+    mlat = np.mean(ylim)
+
+    # get coordinates
+    xcoords = np.array([xlim[0], mlon, xlim[1], mlon])
+    ycoords = np.array([mlat, ylim[0], mlat, ylim[1]])
+
+    # transform coordinates to projected data
+    transformed_coords = datacrs.transform_points(plotcrs, xcoords, ycoords)[:, :2]
+
+    # keep longitudes between -180 and 180
+    lon_change = False
+    if (np.isnan(transformed_coords[0, 0])) or (
+        transformed_coords[0, 0] == -179.99999999999932
+    ):
+        transformed_coords[0, 0] = -180
+        lon_change = True
+    if (np.isnan(transformed_coords[2, 0])) or (
+        transformed_coords[2, 0] == 179.99999999999932
+    ):
+        transformed_coords[2, 0] = 180
+        lon_change = True
+
+    # keep latitudes between -90 and 90
+    lat_change = False
+    if (np.isnan(transformed_coords[1, 1])) or (
+        transformed_coords[1, 1] == -89.99999999999966
+    ):
+        transformed_coords[1, 1] = -90
+        lat_change = True
+    if (np.isnan(transformed_coords[3, 1])) or (
+        transformed_coords[3, 1] == 89.99999999999966
+    ):
+        transformed_coords[3, 1] = 90
+        lat_change = True
+
+    # recalculate means
+    if lon_change or lat_change:
+        # recalculate longitude means
+        mlon = np.mean(np.array([transformed_coords[0, 0], transformed_coords[2, 0]]))
+        transformed_coords[1, 0] = mlon
+        transformed_coords[3, 0] = mlon
+
+        # recalculate latitude means
+        mlat = np.mean(np.array([transformed_coords[1, 1], transformed_coords[3, 1]]))
+        transformed_coords[0, 1] = mlat
+        transformed_coords[2, 1] = mlat
+
+    # get map extent
+    map_extent = [
+        transformed_coords[:, 0].min(),
+        transformed_coords[:, 0].max(),
+        transformed_coords[:, 1].min(),
+        transformed_coords[:, 1].max(),
+    ]
+
+    return map_extent
