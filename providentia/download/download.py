@@ -771,8 +771,8 @@ class Download(object):
             )
 
         # if not valid network, check if user put the network on init.yaml
-        if network not in self.nonghost_available_networks:
-            msg = f"The {network} network could not be found on {join(PROVIDENTIA_ROOT,'settings','available_inputs.yaml')} nonghost_available_networks list."
+        if network not in self.available_observations["nonghost_networks"]:
+            msg = f"The {network} network could not be found in the nonghost_networks list of available_observations in {join(PROVIDENTIA_ROOT,'settings','available_inputs.yaml')}."
             msg += "\nPlease, add the network to the list and execute again.\n"
             show_message(self, msg, deactivate=initial_check)
             return
@@ -1928,7 +1928,7 @@ class Download(object):
                     return
                 self.network = list(self.zenodo_ghost_available_networks.keys())
         else:
-            self.network = self.nonghost_available_networks
+            self.network = self.available_observations["nonghost_networks"]
 
     def get_all_models(self):
         """Populate the `self.experiments` attribute with all the available models."""
