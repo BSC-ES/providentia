@@ -1951,6 +1951,7 @@ class ProvConfiguration:
                 for network in self.read_instance.network
                 if "/" not in network
                 and network not in self.read_instance.ghost_available_networks
+                and network not in self.read_instance.available_observations["satellites"]
             ]
             if invalid_networks:
                 msg = f'Removing invalid network(s) {", ".join(invalid_networks)} for the current GHOST version ({self.read_instance.ghost_version})'
@@ -2002,15 +2003,24 @@ class ProvConfiguration:
             self.read_instance.obs_active = False
             self.read_instance.reading_ghost = False
             self.read_instance.reading_actris = False
+            self.read_instance.reading_satellite = False
 
         # throw error if one of networks are non all GHOST or non-GHOST
+        # (a satellite name has no "/", so check_for_ghost alone would take it as GHOST)
+        satellites = self.read_instance.available_observations["satellites"]
         for network_ii, network in enumerate(self.read_instance.network):
+            is_satellite = network in satellites
             if network_ii == 0:
-                self.read_instance.reading_ghost = check_for_ghost(network)
+                self.read_instance.reading_satellite = is_satellite
+                self.read_instance.reading_ghost = check_for_ghost(network) and not is_satellite
                 self.read_instance.reading_actris = network == "actris/actris"
             else:
-                is_ghost = check_for_ghost(network)
+                is_ghost = check_for_ghost(network) and not is_satellite
                 is_actris = network == "actris/actris"
+                if is_satellite != self.read_instance.reading_satellite:
+                    error = 'Error: Satellite observations cannot be mixed with station observations in "observations".'
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
                 if is_ghost != self.read_instance.reading_ghost:
                     error = 'Error: "observations" must be all GHOST or non-GHOST.'
                     self.read_instance.logger.error(error)
@@ -2020,6 +2030,12 @@ class ProvConfiguration:
                     self.read_instance.logger.error(error)
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
+
+        # satellite observations are accepted, but only interpolation goes on with them for now
+        if self.read_instance.network and self.read_instance.reading_satellite and self.read_instance.mode != "interpolation":
+            error = f"Error: Satellite observations ({', '.join(self.read_instance.network)}) cannot be read yet."
+            self.read_instance.logger.error(error)
+            sys.exit(1)
 
         # GHOST observations can only be read for the species of the GHOST version, so in library
         # and report modes the others are removed with their network (the dashboard checks on READ)

@@ -560,6 +560,13 @@ class SubmitInterpolation(object):
                         if have_valid_resolution:
                             # iterate through observational networks to interpolate against
                             for network_to_interpolate_against in networks:
+                                # satellite observations have no station files to interpolate to;
+                                # reading them will go here
+                                if network_to_interpolate_against in self.available_observations["satellites"]:
+                                    error = "Error: Interpolating against satellite observations is not implemented yet."
+                                    self.logger.error(error)
+                                    sys.exit(1)
+
                                 # define if network is in GHOST format
                                 self.reading_ghost = check_for_ghost(
                                     network_to_interpolate_against
