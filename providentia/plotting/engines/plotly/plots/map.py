@@ -89,7 +89,8 @@ class MapPlotly(MapPlot):
             Start and end (inclusive) datetimes of period used for station statistics,
             by default None (all loaded period).
         map_extent : array-like, shape (4,), optional
-            Extent of the map (not used yet in plotly, which shows all the data).
+            Extent of the map shown, [lon_min, lon_max, lat_min, lat_max], which the stations
+            are also sized for; by default None, all the data shown.
         """
 
         # keep the figure drawn on and its characteristics for the methods called on this plot afterwards
@@ -328,9 +329,12 @@ class MapPlotly(MapPlot):
                     shown_station_inds, self.plotting.read_instance.relative_selected_station_inds
                 )
             if self.plot_characteristics.get("marker_automatic", False):
+                # sized for the range the map is shown with (see get_map_range)
+                x_range, y_range = self.get_map_range(
+                    projection, datacrs, map_extent, extent_points + [stations[shown]]
+                )
                 view_x, view_y, panel_width, panel_height = self.get_map_view(
-                    self.plotting.figure_size,
-                    np.concatenate(extent_points + [stations[shown]]),
+                    self.plotting.figure_size, x_range, y_range
                 )
                 sizes = self.get_map_marker_sizes(
                     stations[shown],
@@ -380,9 +384,9 @@ class MapPlotly(MapPlot):
             extent_points.append(stations[shown])
             plotted_values.append(np.asarray(z_statistic, dtype=np.float64)[shown])
 
-        # axes without ticks and with the same scale, limited to the data with a margin; the
-        # fixed style is in the layout of the plot characteristics, copied as they are shared
-        # between every map drawn
+        # axes without ticks and with the same scale, limited to the map extent or to the data
+        # with a margin; the fixed style is in the layout of the plot characteristics, copied
+        # as they are shared between every map drawn
         layout = copy.deepcopy(self.plot_characteristics["layout"])
         layout["shapes"] = shapes
         # room under the map, in pixels, for the colourbar and white space above it
@@ -390,12 +394,9 @@ class MapPlotly(MapPlot):
             **self.plot_characteristics["margin"],
             "b": self.plot_characteristics["colourbar_height"],
         }
-        if extent_points:
-            extent_points = np.concatenate(extent_points)
-            for axis, axis_ii in [("xaxis", 0), ("yaxis", 1)]:
-                low, high = extent_points[:, axis_ii].min(), extent_points[:, axis_ii].max()
-                margin = 0.05 * (high - low)
-                layout[axis]["range"] = [low - margin, high + margin]
+        map_range = self.get_map_range(projection, datacrs, map_extent, extent_points)
+        if map_range is not None:
+            layout["xaxis"]["range"], layout["yaxis"]["range"] = map_range
 
         # horizontal colourbar under the map, with the limits, colourmap and label that the
         # statistic has in the other engines, none when the map has no value
@@ -435,7 +436,50 @@ class MapPlotly(MapPlot):
             layout["coloraxis"] = coloraxis
         self.fig.update_layout(**layout)
 
-    def get_map_view(self, figure_size, extent_points):
+    def get_map_range(self, projection, datacrs, map_extent, extent_points):
+        """
+        Get the range of the axes of a plotly map, in projected coordinates: the map extent
+        if one is given, through the middles of its edges as set_map_extent() does for a
+        matplotlib map, or else everything drawn with a margin of 5% on each side.
+
+        Parameters
+        ----------
+        projection : cartopy.crs.Projection
+            Projection of the map.
+        datacrs : cartopy.crs.CRS
+            Coordinate reference system of the longitudes and latitudes.
+        map_extent : array-like, shape (4,)
+            Map extent in the form [lon_min, lon_max, lat_min, lat_max], or None.
+        extent_points : list
+            Points of everything drawn on the map (stations and grid cells), in projected
+            coordinates, as arrays of shape (n, 2).
+
+        Returns
+        -------
+        tuple or None
+            Range of the x axis and of the y axis, None with no map extent and nothing drawn.
+        """
+
+        if map_extent is not None and len(map_extent) == 4:
+            mlon = np.mean(map_extent[:2])
+            mlat = np.mean(map_extent[2:])
+            middles = projection.transform_points(
+                datacrs,
+                np.array([map_extent[0], mlon, map_extent[1], mlon], dtype=np.float64),
+                np.array([mlat, map_extent[2], mlat, map_extent[3]], dtype=np.float64),
+            )[:, :2]
+            low, high = middles.min(axis=0), middles.max(axis=0)
+            return [low[0], high[0]], [low[1], high[1]]
+
+        if not extent_points:
+            return None
+
+        points = np.concatenate(extent_points)
+        low, high = points.min(axis=0), points.max(axis=0)
+        margin = 0.05 * (high - low)
+        return [low[0] - margin[0], high[0] + margin[0]], [low[1] - margin[1], high[1] + margin[1]]
+
+    def get_map_view(self, figure_size, x_range, y_range):
         """
         Get the part of the world a plotly map shows as it is first shown, and the panel it
         is drawn in, which the automatic size and opacity of its stations are measured on
@@ -445,9 +489,10 @@ class MapPlotly(MapPlot):
         ----------
         figure_size : tuple
             Width and height in pixels of where the figure is shown.
-        extent_points : np.ndarray
-            Points of everything drawn on the map (stations and grid cells), in projected
-            coordinates, which set the range of its axes.
+        x_range : list
+            Range of the x axis the map is given, in projected coordinates (see get_map_range).
+        y_range : list
+            Range of the y axis the map is given, in projected coordinates.
 
         Returns
         -------
@@ -467,10 +512,11 @@ class MapPlotly(MapPlot):
         panel_width = max(width - margin.get("l", 0) - margin.get("r", 0), 1)
         panel_height = max(height - margin.get("t", 0) - self.plot_characteristics["colourbar_height"], 1)
 
-        # range of the axes as the layout sets it, the data with a margin of 5% on each side,
-        # which plotly widens along one axis to fill the panel, as both have the same scale
-        low, high = extent_points.min(axis=0), extent_points.max(axis=0)
-        span = np.maximum((high - low) * 1.1, 1.0)
+        # range of the axes as the layout sets it, which plotly widens along one axis to fill
+        # the panel, as both have the same scale
+        low = np.array([x_range[0], y_range[0]])
+        high = np.array([x_range[1], y_range[1]])
+        span = np.maximum(high - low, 1.0)
         scale = min(panel_width / span[0], panel_height / span[1])
         centre = (low + high) / 2
         half_view = np.array([panel_width, panel_height]) / scale / 2
