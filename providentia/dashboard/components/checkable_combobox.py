@@ -330,7 +330,7 @@ class CheckableComboBox(QtWidgets.QComboBox):
             if all or self.model().item(i).checkState() == QtCore.Qt.Checked
         ]
 
-    def set_options(self, dashboard, available_options, combobox_type, recovery_hint, select_first_option=True):
+    def setOptions(self, dashboard, available_options, combobox_type, recovery_hint, select_first_option=True):
         """
         Set the available options in the menu and synchronise the dashboard's selected values.
 

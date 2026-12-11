@@ -127,7 +127,7 @@ class ComboBox(QtWidgets.QComboBox):
         
         return [self.itemText(i) for i in range(self.count())]
 
-    def set_options(self, dashboard, available_options, combobox_type, recovery_hint=None):
+    def setOptions(self, dashboard, available_options, combobox_type, recovery_hint=None):
         """
         Set the available options in the menu and synchronise the dashboard's selected values.
 

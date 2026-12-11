@@ -1371,11 +1371,11 @@ class Dashboard(QtWidgets.QWidget):
         )
 
         # update matrix field
-        if not self.cb_matrix.set_options(self,
-                                          available_options=available_matrices,
-                                          combobox_type='matrix',
-                                          recovery_hint='Please select a different matrix or change the date range to include available data.',
-                                          select_first_option=False):
+        if not self.cb_matrix.setOptions(self,
+                                         available_options=available_matrices,
+                                         combobox_type='matrix',
+                                         recovery_hint='Please select a different matrix or change the date range to include available data.',
+                                         select_first_option=False):
             return
         
         # get species of the selected matrices (all species if none is selected)
@@ -1386,11 +1386,11 @@ class Dashboard(QtWidgets.QWidget):
         )
 
         # update species field
-        self.cb_species.set_options(self,
-                                    available_options=available_species,
-                                    combobox_type='species',
-                                    recovery_hint='Please select a different species or change the date range to include available data.',
-                                    select_first_option=False)
+        self.cb_species.setOptions(self,
+                                   available_options=available_species,
+                                   combobox_type='species',
+                                   recovery_hint='Please select a different species or change the date range to include available data.',
+                                   select_first_option=False)
 
         # nothing to read without a matrix or species: READ says which, the other menus stay as they are
         for menu in ["matrix", "species"]:
@@ -1411,10 +1411,10 @@ class Dashboard(QtWidgets.QWidget):
         )
 
         # update resolution field
-        if not self.cb_resolution.set_options(self,
-                                              available_options=available_resolutions,
-                                              combobox_type='resolution',
-                                              recovery_hint='Please select a different species or change the date range to include available data.'):
+        if not self.cb_resolution.setOptions(self,
+                                             available_options=available_resolutions,
+                                             combobox_type='resolution',
+                                             recovery_hint='Please select a different species or change the date range to include available data.'):
             self.block_config_bar_handling_updates = False
             self.block_MPL_canvas_updates = False
             return
@@ -1429,11 +1429,11 @@ class Dashboard(QtWidgets.QWidget):
         )
 
         # no observations are selected if the previous ones have no data for the new selection
-        if not self.cb_observations.set_options(self,
-                                                available_options=available_observations,
-                                                combobox_type='observations',
-                                                recovery_hint='Please select a different resolution or species, or change the date range to include available data.',
-                                                select_first_option=False):
+        if not self.cb_observations.setOptions(self,
+                                               available_options=available_observations,
+                                               combobox_type='observations',
+                                               recovery_hint='Please select a different resolution or species, or change the date range to include available data.',
+                                               select_first_option=False):
             self.block_config_bar_handling_updates = False
             self.block_MPL_canvas_updates = False
             return
@@ -1443,18 +1443,18 @@ class Dashboard(QtWidgets.QWidget):
 
         # update GHOST version field
         available_ghost_versions = self.available_ghost_versions
-        if not self.cb_ghost_version.set_options(self,
-                                                 available_options=available_ghost_versions,
-                                                 combobox_type='ghost_version',
-                                                 recovery_hint='Please select a different GHOST version or change the date range to include available data.'):
+        if not self.cb_ghost_version.setOptions(self,
+                                                available_options=available_ghost_versions,
+                                                combobox_type='ghost_version',
+                                                recovery_hint='Please select a different GHOST version or change the date range to include available data.'):
             return
 
         # update GHOST features field
         available_ghost_features = self.available_ghost_features
-        if not self.cb_ghost_features.set_options(self,
-                                                  available_options=available_ghost_features,
-                                                  combobox_type='ghost_features',
-                                                  recovery_hint='Please select a different GHOST features or change the date range to include available data.'):
+        if not self.cb_ghost_features.setOptions(self,
+                                                 available_options=available_ghost_features,
+                                                 combobox_type='ghost_features',
+                                                 recovery_hint='Please select a different GHOST features or change the date range to include available data.'):
             return
 
         # if no network is selected (after a date change), the user has to select one before reading
@@ -1517,9 +1517,9 @@ class Dashboard(QtWidgets.QWidget):
             "Spatial|Temporal",
             "Temporal|Spatial",
         ]
-        if not self.cb_statistic_mode.set_options(self,
-                                                  available_options=available_statistic_modes,
-                                                  combobox_type='statistic_mode'):
+        if not self.cb_statistic_mode.setOptions(self,
+                                                 available_options=available_statistic_modes,
+                                                 combobox_type='statistic_mode'):
             return
 
         # update statistic aggregation field
