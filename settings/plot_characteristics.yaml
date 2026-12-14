@@ -795,6 +795,37 @@
               "ylabel": { "fontsize": 12 },
               "show_title": false,
               "margin": { "l": 45, "r": 10, "b": 35, "t": 10 },
+              "layout":
+                {
+                  "plot_bgcolor": "white",
+                  "paper_bgcolor": "white",
+                  "xaxis":
+                    {
+                      "showgrid": true,
+                      "gridcolor": "rgba(211, 211, 211, 0.8)",
+                      "gridwidth": 1,
+                      "zeroline": false,
+                      "showline": true,
+                      "linecolor": "black",
+                      "linewidth": 1,
+                      "ticks": "outside",
+                      "ticklen": 5,
+                      "tickcolor": "black",
+                    },
+                  "yaxis":
+                    {
+                      "showgrid": true,
+                      "gridcolor": "rgba(211, 211, 211, 0.8)",
+                      "gridwidth": 1,
+                      "zeroline": false,
+                      "showline": true,
+                      "linecolor": "black",
+                      "linewidth": 1,
+                      "ticks": "outside",
+                      "ticklen": 5,
+                      "tickcolor": "black",
+                    },
+                },
             },
         },
       "tests":
@@ -1308,6 +1339,37 @@
               "ylabel": { "fontsize": 12 },
               "show_title": false,
               "margin": { "l": 45, "r": 10, "b": 35, "t": 10 },
+              "layout":
+                {
+                  "plot_bgcolor": "white",
+                  "paper_bgcolor": "white",
+                  "xaxis":
+                    {
+                      "showgrid": true,
+                      "gridcolor": "rgba(211, 211, 211, 0.8)",
+                      "gridwidth": 1,
+                      "zeroline": false,
+                      "showline": true,
+                      "linecolor": "black",
+                      "linewidth": 1,
+                      "ticks": "outside",
+                      "ticklen": 5,
+                      "tickcolor": "black",
+                    },
+                  "yaxis":
+                    {
+                      "showgrid": true,
+                      "gridcolor": "rgba(211, 211, 211, 0.8)",
+                      "gridwidth": 1,
+                      "zeroline": false,
+                      "showline": true,
+                      "linecolor": "black",
+                      "linewidth": 1,
+                      "ticks": "outside",
+                      "ticklen": 5,
+                      "tickcolor": "black",
+                    },
+                },
             },
         },
       "tests":

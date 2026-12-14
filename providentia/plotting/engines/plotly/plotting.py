@@ -186,6 +186,11 @@ class PlottingPlotly(Plotting):
                 title_font_size=plot_characteristics["ylabel"]["fontsize"],
             )
 
+        # the fixed look of the plot (background, grid lines, axis lines, ticks), from the layout
+        # of its plotly block; the map is left out, as make_map builds its figure from its layout
+        if (base_plot_type != "map") and ("layout" in plot_characteristics):
+            fig.update_layout(plot_characteristics["layout"])
+
         # apply the plot options (log axes, ...)
         format_plot_options(fig, plot_options)
 
