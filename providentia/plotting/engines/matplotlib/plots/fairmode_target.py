@@ -4,8 +4,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ....plots.fairmode_target import FairmodeTargetPlot
-from ..plot_formatting import set_axis_title
-from ....plotting import fairmode_settings
 
 
 class FairmodeTargetMatplotlib(FairmodeTargetPlot):
@@ -117,15 +115,6 @@ class FairmodeTargetMatplotlib(FairmodeTargetPlot):
             return
 
         self.refresh_legend(self.ax, self.plot_characteristics)
-
-        # add title if using dashboard
-        if self.plotting.read_instance.mode not in ["report", "library"]:
-            set_axis_title(
-                self.plotting.read_instance,
-                self.ax,
-                fairmode_settings[networkspeci.split("|")[1]]["title"],
-                self.plot_characteristics,
-            )
 
     def draw_target(self):
         """

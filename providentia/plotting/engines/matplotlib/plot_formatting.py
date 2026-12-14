@@ -1758,8 +1758,9 @@ def set_axis_title(read_instance, relevant_axis, title, plot_characteristics):
         Plot characteristics containing formatting options for the axis title.
     """
 
-    # return if title is empty str
-    if title == "":
+    # return if title is empty str, or if the plot hides it (show_title in its block of
+    # plot_characteristics.yaml)
+    if (title == "") or (not plot_characteristics.get("show_title", True)):
         return
 
     # get appropriate axis for plotting label for plots with multiple sub-axes

@@ -316,7 +316,7 @@
           "xlabel": { "xlabel": "" },
           "ylabel": { "ylabel": "" },
           "plot": { "fontsize": 8.0 },
-          "matplotlib": { "var_spacing": 5, "axis_title": { "loc": "left" } },
+          "matplotlib": { "show_title": false, "var_spacing": 5, "axis_title": { "loc": "left" } },
         },
       "report":
         {
@@ -324,6 +324,7 @@
           "plot": { "fontsize": 11 },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 2, "nrows": 2 },
               "page_title": { "t": "Metadata", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -345,6 +346,7 @@
           "plot": { "fontsize": 15.0 },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -420,6 +422,7 @@
           "marker_annotate_rounding": 2,
           "matplotlib":
             {
+              "show_title": true,
               "land_polygon": { "edgecolor": null },
               "base_scale": 1.3,
               "axis_title": { "pad": 6, "loc": "center" },
@@ -459,6 +462,7 @@
             },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 2, "nrows": 2 },
               "page_title": { "t": "Map", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -509,6 +513,7 @@
             },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -540,6 +545,7 @@
             },
           "plotly":
             {
+              "show_title": true,
               "figsize": [700, 450],
               "raster_shape": [500, 800],
               "marker_automatic": true,
@@ -688,6 +694,7 @@
           "marker_annotate_rounding": 2,
           "matplotlib":
             {
+              "show_title": false,
               "axis_title": { "loc": "left" },
               "xtick_alteration": { "automatic_max_ticks": 12 },
             },
@@ -717,6 +724,7 @@
           "plot": { "markersize": "" },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 1, "nrows": 2 },
               "page_title":
@@ -758,6 +766,7 @@
           "plot": { "markersize": "" },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -784,7 +793,8 @@
               "axis_title": { "fontsize": 12 },
               "xlabel": { "fontsize": 12 },
               "ylabel": { "fontsize": 12 },
-              "margin": { "l": 45, "r": 10, "b": 35, "t": 30 },
+              "show_title": false,
+              "margin": { "l": 45, "r": 10, "b": 35, "t": 10 },
             },
         },
       "tests":
@@ -857,7 +867,7 @@
           "annotate_text": { "fontsize": 8 },
           "plot": { "markersize": 3, "linewidth": 0.5 },
           "marker_annotate_rounding": 2,
-          "matplotlib": { "axis_title": { "loc": "left" } },
+          "matplotlib": { "show_title": false, "axis_title": { "loc": "left" } },
         },
       "report":
         {
@@ -876,6 +886,7 @@
           "plot": { "markersize": 3, "linewidth": 0.5 },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 2, "nrows": 2 },
               "page_title": { "t": "Periodic", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -912,6 +923,7 @@
           "plot": { "markersize": 6, "linewidth": 1.0 },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -999,6 +1011,7 @@
           "marker_annotate_rounding": 2,
           "matplotlib":
             {
+              "show_title": false,
               "axis_title": { "loc": "left" },
               "plot":
                 {
@@ -1023,6 +1036,7 @@
           "annotate_text": { "fontsize": 6 },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 2, "nrows": 2 },
               "page_title": { "t": "Violin", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -1070,6 +1084,7 @@
           "annotate_text": { "fontsize": 13 },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -1192,7 +1207,7 @@
           "annotate_text": { "fontsize": 8 },
           "plot": { "linewidth": 1 },
           "marker_annotate_rounding": 2,
-          "matplotlib": { "axis_title": { "loc": "left" } },
+          "matplotlib": { "show_title": false, "axis_title": { "loc": "left" } },
         },
       "report":
         {
@@ -1211,6 +1226,7 @@
           "plot": { "linewidth": 1 },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 2, "nrows": 3 },
               "page_title":
@@ -1258,6 +1274,7 @@
           "plot": { "linewidth": 2 },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -1289,7 +1306,8 @@
               "axis_title": { "fontsize": 12 },
               "xlabel": { "fontsize": 12 },
               "ylabel": { "fontsize": 12 },
-              "margin": { "l": 45, "r": 10, "b": 35, "t": 30 },
+              "show_title": false,
+              "margin": { "l": 45, "r": 10, "b": 35, "t": 10 },
             },
         },
       "tests":
@@ -1365,7 +1383,7 @@
           "annotate_text": { "fontsize": 8 },
           "plot": { "linewidth": 1 },
           "marker_annotate_rounding": 2,
-          "matplotlib": { "axis_title": { "loc": "left" } },
+          "matplotlib": { "show_title": false, "axis_title": { "loc": "left" } },
         },
       "report":
         {
@@ -1388,6 +1406,7 @@
           "plot": { "linewidth": 1 },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 2, "nrows": 3 },
               "page_title": { "t": "Histogram", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -1435,6 +1454,7 @@
           "plot": { "linewidth": 2 },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -1542,7 +1562,7 @@
           "plot": { "markersize": 2, "alpha": 0.5 },
           "marker_annotate_rounding": 2,
           "max_points": 100000,
-          "matplotlib": { "axis_title": { "loc": "left" } },
+          "matplotlib": { "show_title": false, "axis_title": { "loc": "left" } },
         },
       "report":
         {
@@ -1572,6 +1592,7 @@
           "max_points": 100000,
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 1, "nrows": 2 },
               "page_title": { "t": "Scatter", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -1618,6 +1639,7 @@
           "max_points": 100000,
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -1693,7 +1715,7 @@
                      "xtick_params": { "labelsize": 7 },
                      "ytick_params": { "labelsize": 7 },
                      "annotate_text": { "fontsize": 8 },
-                     "matplotlib": { "axis_title": { "loc": "left" } },
+                     "matplotlib": { "show_title": false, "axis_title": { "loc": "left" } },
                    },
       "report": {
                   "plot_options": [
@@ -1718,6 +1740,7 @@
                   "annotate_text": { "fontsize": 6 },
                   "matplotlib":
                     {
+                      "show_title": true,
                       "orientation": "portrait",
                       "figure": { "ncols": 2, "nrows": 1 },
                       "page_title":
@@ -1763,6 +1786,7 @@
                    "annotate_text": { "fontsize": 13 },
                    "matplotlib":
                      {
+                       "show_title": true,
                        "subplots_adjust":
                          {
                            "left": 0.0,
@@ -1862,6 +1886,7 @@
           "ytick_params": { "labelsize": 7 },
           "matplotlib":
             {
+              "show_title": false,
               "cb": { "position": [0.012, 0.0, 0.012, 0.3] },
               "axis_title": { "loc": "left" },
               "ytick_params": { "labelrotation": 0 },
@@ -1884,6 +1909,7 @@
           "cb_label": { "fontsize": 8 },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 1, "nrows": 1 },
               "page_title": { "t": "Heatmap", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -1918,6 +1944,7 @@
           "cb_label": { "fontsize": 16 },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.4,
@@ -1996,6 +2023,7 @@
           "fontsize": 8.0,
           "matplotlib":
             {
+              "show_title": false,
               "axis_title": { "loc": "left" },
               "cell_height": 1.3,
               "plot":
@@ -2019,6 +2047,7 @@
           "fontsize": 10,
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 1, "nrows": 1 },
               "page_title": { "t": "Table", "fontsize": 10, "ha": "left", "x": 0.05, "y": 0.98 },
@@ -2058,6 +2087,7 @@
           "figsize": [13, 7],
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -2085,7 +2115,8 @@
               "axis_title": { "fontsize": 12 },
               "fontsize": 8,
               "cell_height": 1.3,
-              "margin": { "l": 10, "r": 10, "b": 10, "t": 30 },
+              "show_title": false,
+              "margin": { "l": 10, "r": 10, "b": 10, "t": 10 },
             },
         },
       "tests":
@@ -2147,6 +2178,7 @@
           "fontsize": 7,
           "matplotlib":
             {
+              "show_title": false,
               "axis_title": { "loc": "left" },
               "cell_height": 1.3,
               "plot":
@@ -2172,6 +2204,7 @@
           "fontsize": 10.0,
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 1, "nrows": 1 },
               "page_title":
@@ -2214,6 +2247,7 @@
           "figsize": [13, 7],
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -2241,7 +2275,8 @@
               "axis_title": { "fontsize": 12 },
               "fontsize": 7,
               "cell_height": 1.3,
-              "margin": { "l": 10, "r": 10, "b": 10, "t": 30 },
+              "show_title": false,
+              "margin": { "l": 10, "r": 10, "b": 10, "t": 10 },
             },
         },
       "tests":
@@ -2359,7 +2394,7 @@
           "marker_annotate_rounding": 2,
           "plot": { "markersize": 6 },
           "perstation_max_points": null,
-          "matplotlib": { "axis_title": { "loc": "left" } },
+          "matplotlib": { "show_title": false, "axis_title": { "loc": "left" } },
         },
       "report":
         {
@@ -2378,6 +2413,7 @@
           "plot": { "marker": "o", "linestyle": "None" },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 2, "nrows": 3 },
               "page_title":
@@ -2429,6 +2465,7 @@
           "plot": { "marker": "o", "linestyle": "None" },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -2629,7 +2666,7 @@
           "plot": { "markersize": 5 },
           "annotate_text": { "fontsize": 8 },
           "marker_annotate_rounding": 2,
-          "matplotlib": { "axis_title": { "loc": "center" } },
+          "matplotlib": { "show_title": false, "axis_title": { "loc": "center" } },
         },
       "report":
         {
@@ -2648,6 +2685,7 @@
           "annotate_text": { "fontsize": 8 },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "figure": { "ncols": 1, "nrows": 2 },
               "subplots_adjust": { "left": 0.093, "right": 0.593 },
@@ -2690,6 +2728,7 @@
           "annotate_text": { "fontsize": 10 },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust":
                 {
                   "left": 0.0,
@@ -2884,6 +2923,7 @@
           "marker_annotate_rounding": 2,
           "matplotlib":
             {
+              "show_title": false,
               "auxiliar":
                 {
                   "row_title": { "fontsize": 7.7 },
@@ -2907,6 +2947,7 @@
             },
           "matplotlib":
             {
+              "show_title": true,
               "orientation": "portrait",
               "subplots_adjust": { "left": 0.25, "top": 0.85 },
               "figure": { "nrows": 1, "ncols": 1 },
@@ -2951,6 +2992,7 @@
             },
           "matplotlib":
             {
+              "show_title": true,
               "subplots_adjust": { "left": 0.3 },
               "legend":
                 {
@@ -3032,6 +3074,7 @@
             "gerrity_row_limit": 10,
             "matplotlib":
               {
+                "show_title": false,
                 "axis_title": { "loc": "left" },
                 "cell_height": 1.3,
                 "plot":
@@ -3056,6 +3099,7 @@
             "fontsize": 10,
             "matplotlib":
               {
+                "show_title": true,
                 "orientation": "portrait",
                 "figure": { "ncols": 1, "nrows": 1 },
                 "page_title":
@@ -3118,6 +3162,7 @@
             "fontsize": 18,
             "matplotlib":
               {
+                "show_title": true,
                 "subplots_adjust":
                   {
                     "left": 0.0,

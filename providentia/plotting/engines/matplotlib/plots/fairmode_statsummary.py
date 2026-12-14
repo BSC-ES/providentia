@@ -1,9 +1,7 @@
 """ FAIRMODE statsummary plot drawn with matplotlib """
 import numpy as np
 
-from ..plot_formatting import set_axis_title
 from ....plots.fairmode_statsummary import FairmodeStatsummaryPlot
-from ....plotting import fairmode_settings
 from .....warnings_prv import show_message
 
 
@@ -369,12 +367,3 @@ class FairmodeStatsummaryMatplotlib(FairmodeStatsummaryPlot):
                     **self.plot_characteristics["auxiliar"]["separator"],
                     transform=self.ax[i * 4 + 0].transAxes,
                 )
-
-        # add title if using dashboard
-        if self.plotting.read_instance.mode not in ["report", "library"]:
-            set_axis_title(
-                self.plotting.read_instance,
-                self.ax,
-                fairmode_settings[speci]["title"],
-                self.plot_characteristics,
-            )

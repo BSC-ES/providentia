@@ -163,8 +163,9 @@ class PlottingPlotly(Plotting):
 
         plot_characteristics = self.canvas_instance.plot_characteristics[plot_type]
 
-        # plotly figures have no matplotlib axes, so the title is set on the figure layout
-        if title:
+        # plotly figures have no matplotlib axes, so the title is set on the figure layout,
+        # unless the plot hides it (show_title in its block of plot_characteristics.yaml)
+        if title and plot_characteristics.get("show_title", True):
             fig.update_layout(
                 title_text=title.replace("\n", "<br>"),
                 title_font_size=plot_characteristics["axis_title"]["fontsize"],
