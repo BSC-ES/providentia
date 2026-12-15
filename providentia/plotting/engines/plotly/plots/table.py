@@ -106,6 +106,9 @@ class TablePlotly(TablePlot):
             autosize=False,
             width=sum(column_widths) + margin["l"] + margin["r"],
             height=row_height * (len(stats_df) + 1) + margin["t"] + margin["b"],
+            # the largest font, in pixels as the table's font, that a page may scale the table
+            # to (ines-providentia's table_fit.js); a notebook draws the figure at its own size
+            meta={"max_fontsize": self.plot_characteristics["max_fontsize"] / 72 * dpi},
         )
         # the font in points, as matplotlib's, drawn in pixels at the same dpi; the browser
         # draws DejaVu Sans, which the widths were measured with, when it has it
@@ -120,7 +123,7 @@ class TablePlotly(TablePlot):
                 header=dict(
                     values=col_labels,
                     fill_color=header_fill,
-                    line_color="black",
+                    line_color=self.plot_characteristics["line_color"],
                     font=text_font,
                     align="center",
                     # the same height for the header and the rows, which plotly makes taller
@@ -129,7 +132,7 @@ class TablePlotly(TablePlot):
                 cells=dict(
                     values=columns,
                     fill_color=cells_fill,
-                    line_color="black",
+                    line_color=self.plot_characteristics["line_color"],
                     font=text_font,
                     align="center",
                     # the same height for the header and the rows, which plotly makes taller
