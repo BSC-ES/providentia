@@ -40,6 +40,7 @@ from .components.map_zoom import MapZoom
 from .fields_menus import update_metadata_fields
 from ..filter import DataFilter
 from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
+from ..plotting.plotting import fairmode_settings
 from ..plotting.plot_aux import (
     download_plot_data_to_csv,
 )
@@ -1952,6 +1953,16 @@ class Canvas(FigureCanvas):
                             relim=True,
                             autoscale=True,
                         )
+
+                # set the title of the FAIRMODE plots, the species' title in fairmode.yaml, as
+                # Library and report mode do in their formatting
+                if plot_type in ["fairmode-target", "fairmode-statsummary"]:
+                    set_axis_title(
+                        self.read_instance,
+                        ax,
+                        fairmode_settings[speci]["title"],
+                        self.plot_characteristics[plot_type],
+                    )
 
                 # set axes labels
                 if plot_type not in ["taylor", "contingencytable", "statsummary"]:
@@ -6316,9 +6327,9 @@ class Canvas(FigureCanvas):
                     figure_path, bbox_inches=extent.expanded(expand_x, expand_y)
                 )
 
-        # add titles
+        # add titles, except to the plots that hide them
         for key in self.read_instance.dashboard_plots:
-            if key != "None":
+            if (key != "None") and self.plot_characteristics[key].get("show_title", True):
                 if isinstance(self.plot_axes[key], dict):
                     for relevant_temporal_resolution, sub_ax in self.plot_axes[
                         key

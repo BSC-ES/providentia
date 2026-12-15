@@ -23,7 +23,7 @@ from providentia.auxiliar import (
     resolve_plots_or_preset,
     correct_plot_type_name,
 )
-from .configuration import load_conf
+from .configuration import get_subsection_opts, load_conf
 from .configuration import ProvConfiguration
 from .dashboard.fields_menus import (
     init_coverage,
@@ -1297,14 +1297,8 @@ class Report:
                 if len(self.forecast) != 0:
                     forecast_models = copy.deepcopy(self.experiments)
 
-                # get subsection variables
-                self.subsection_opts = self.sub_opts[self.subsection]
-
-                # ensure all fixed section variables defined in subsection have same value as current section variables
-                self.subsection_opts = {
-                    k: (self.section_opts[k] if k in self.fixed_section_vars else val)
-                    for (k, val) in self.subsection_opts.items()
-                }
+                # get subsection variables, with the section's values for the fields fixed per section
+                self.subsection_opts = get_subsection_opts(self)
 
                 # reinitialise default configuration variables
                 # modified by commandline arguments, if given

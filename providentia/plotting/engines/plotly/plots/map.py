@@ -271,6 +271,7 @@ class MapPlotly(MapPlot):
         )
 
         # stations, coloured by the statistic
+        station_sizing = None
         if z_statistic is not None:
             station_lon = self.plotting.read_instance.station_longitudes[networkspeci][
                 active_map_valid_station_inds
@@ -333,6 +334,32 @@ class MapPlotly(MapPlot):
                 x_range, y_range = self.get_map_range(
                     projection, datacrs, map_extent, extent_points + [stations[shown]]
                 )
+                # what a page showing the map needs to size its stations again as it is
+                # zoomed, with the same rules (get_map_view, get_map_marker_sizes and
+                # get_map_marker_opacities): the settings, the world of the projection, the
+                # room around the panel and which stations are selected, in their order
+                station_sizing = {
+                    "markers": {
+                        key: map_markers[key]
+                        for key in [
+                            "map_marker_min_size",
+                            "map_marker_max_size",
+                            "map_marker_absolute_max_size",
+                            "map_marker_reference_area",
+                            "map_marker_area_fraction",
+                            "map_auto_sizing_selected_size_boost",
+                            "map_auto_sizing_min_opacity",
+                            "map_auto_sizing_max_opacity",
+                            "map_auto_sizing_reference_zoom",
+                            "map_auto_sizing_unselected_opacity_dim",
+                        ]
+                    },
+                    "x_limits": list(projection.x_limits),
+                    "y_limits": list(projection.y_limits),
+                    "margin": self.plot_characteristics["margin"],
+                    "colourbar_height": self.plot_characteristics["colourbar_height"],
+                    "selected": selected.tolist() if has_selection else None,
+                }
                 view_x, view_y, panel_width, panel_height = self.get_map_view(
                     self.plotting.figure_size, x_range, y_range
                 )
@@ -394,6 +421,8 @@ class MapPlotly(MapPlot):
             **self.plot_characteristics["margin"],
             "b": self.plot_characteristics["colourbar_height"],
         }
+        if station_sizing is not None:
+            layout["meta"] = {"station_sizing": station_sizing}
         map_range = self.get_map_range(projection, datacrs, map_extent, extent_points)
         if map_range is not None:
             layout["xaxis"]["range"], layout["yaxis"]["range"] = map_range

@@ -95,7 +95,7 @@ You can use the `*` wildcard in the following fields to automatically select all
 
 ```ini
 [WILDCARD]
-network = EBAS
+observations = EBAS
 species = sconco3, sconcno2
 resolution = hourly
 start_date = *
@@ -116,7 +116,7 @@ Now the data download and interpolation processes can be performed using the sam
 
 ```
 [PRV_sconco3_CHIMERE]
-network = EBAS
+observations = EBAS
 species = sconco3
 resolution = daily
 start_date = 20180101

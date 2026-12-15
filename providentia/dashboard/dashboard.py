@@ -768,11 +768,11 @@ class Dashboard(QtWidgets.QWidget):
         )
         self.cb_ghost_features.setToolTip("Select GHOST features")
 
-        self.cb_network = set_formatting(
+        self.cb_observations = set_formatting(
             CheckableComboBox(self), self.formatting_dict["menu_combobox"]
         )
-        self.cb_network.setToolTip(
-            "Select providing observational data network. "
+        self.cb_observations.setToolTip(
+            "Select observations. "
             "Names starting with * indicate non-GHOST datasets"
         )
 
@@ -955,7 +955,7 @@ class Dashboard(QtWidgets.QWidget):
         # observations
         config_bar.addWidget(self.lb_obs_selection, 0, 6, 1, 2, QtCore.Qt.AlignLeft)
         config_bar.addWidget(self.cb_ghost_version, 1, 6, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.cb_network, 1, 7, QtCore.Qt.AlignLeft)
+        config_bar.addWidget(self.cb_observations, 1, 7, QtCore.Qt.AlignLeft)
         config_bar.addWidget(self.cb_ghost_features, 1, 8, QtCore.Qt.AlignLeft)
         config_bar.addWidget(self.bu_QA, 2, 6, QtCore.Qt.AlignLeft)
         config_bar.addWidget(self.bu_flags, 2, 7, QtCore.Qt.AlignLeft)
@@ -1008,7 +1008,7 @@ class Dashboard(QtWidgets.QWidget):
 
         # enable dynamic updating of specific configuration bar fields
         self.switch.stateChanged.connect(self.handle_switch_option_change)
-        self.cb_network.currentTextChanged.connect(self.handle_config_bar_params_change)
+        self.cb_observations.currentTextChanged.connect(self.handle_config_bar_params_change)
         self.cb_resolution.currentTextChanged.connect(
             self.handle_config_bar_params_change
         )
@@ -1175,171 +1175,6 @@ class Dashboard(QtWidgets.QWidget):
 
         self.pop_up_window = PopUpWindow(self, menu_root, [], self.full_window_geometry)
 
-    def set_combobox_options(self, available_options, combobox_type, recovery_hint=None):
-        """
-        Set the available options in a combobox and synchronise the selected values.
-
-        Parameters
-        ----------
-        available_options : list
-            List of available options (e.g. ['3hourly'] for resolution) in checkable combobox
-        combobox_type : str
-            Combobox type (resolution, matrix, ghost_version, ghost_features)
-        """
-
-        selected_cb = getattr(self, f"cb_{combobox_type}")
-        selected_values = getattr(self, f"selected_{combobox_type}")
-
-        selected_cb.addItems(available_options)
-
-        # no options at all
-        if not available_options and recovery_hint is not None:
-            setattr(self, f"selected_{combobox_type}", "")
-            msg = f"No {combobox_type.lower()} is available for the current selection."
-            msg += f" {recovery_hint}"
-            if self.from_conf:
-                self.logger.error(msg)
-                sys.exit(1)
-            else:
-                show_message(self, msg)
-                self.no_data_to_read = True
-                self.bu_read.setToolTip(msg)
-                self.disable_element(self.bu_read, "button")
-                self.block_config_bar_handling_updates = False
-                self.block_MPL_canvas_updates = False
-                return False
-        
-        if selected_values in available_options:
-            selected_cb.setCurrentText(selected_values)
-        else:
-            if combobox_type == "ghost_version":
-                combobox_str = 'GHOST version'
-            elif combobox_type == "ghost_features":
-                combobox_str = 'GHOST features'
-            else:
-                combobox_str = combobox_type.capitalize()
-            if selected_values:
-                msg = f"{combobox_str} {selected_values} is not available."
-            else:
-                msg = f"{combobox_str} is empty."
-            if self.from_conf:
-                self.logger.error(msg)
-                sys.exit(1)
-            else:
-                if selected_cb.currentText():
-                    msg += f" Choosing {selected_cb.currentText()} as it is the first option in the dropdown."
-                show_message(self, msg)
-                setattr(
-                    self,
-                    f"selected_{combobox_type}",
-                    selected_cb.currentText()
-                )
-        
-        return True
-
-    def set_checkable_combobox_options(self, available_options, combobox_type, recovery_hint, select_first_option=True):
-        """
-        Set the available options in a checkable combobox and synchronise the selected values.
-
-        Parameters
-        ----------
-        available_options : list
-            List of available options (e.g. ['sconco3', 'sconcno2'] for species) in checkable combobox
-        combobox_type : str
-            Combobox type (e.g. species, network)
-        recovery_hint : str
-            Message shown when there are no options
-        select_first_option : bool
-            If none of the selected values is available, select the first option (default),
-            or select nothing and ask the user to select one
-        """
-
-        selected_cb = getattr(self, f"cb_{combobox_type}")
-        selected_values = getattr(self, f"selected_{combobox_type}")
-
-        # update field
-        selected_cb.addItems(available_options)
-
-        # no options at all
-        if not available_options:
-            setattr(self, f"selected_{combobox_type}", "")
-            msg = f"No {combobox_type.lower()} is available for the current selection."
-            msg += f" {recovery_hint}"
-            if self.from_conf:
-                self.logger.error(msg)
-                sys.exit(1)
-            else:
-                show_message(self, msg)
-                self.no_data_to_read = True
-                self.bu_read.setToolTip(msg)
-                self.disable_element(self.bu_read, "button")
-                self.block_config_bar_handling_updates = False
-                self.block_MPL_canvas_updates = False
-                return False
-    
-        # convert string to list if needed
-        # for species: "sconcno2, sconco3" -> ["sconcno2", "sconco3"]
-        if isinstance(selected_values, str):
-            selected_values = [
-                value.strip()
-                for value in selected_values.split(",")
-            ]
-            setattr(self, f"selected_{combobox_type}", selected_values)
-
-        # message about the selection, shown once the menu shows the new selection
-        msg_to_show = None
-
-        # get options that are not available in data directories
-        missing_values = [
-            value
-            for value in selected_values
-            if value not in available_options
-        ]
-        if missing_values:
-            combobox_str = combobox_type.capitalize()
-            if any(missing_values):
-                msg = f"{combobox_str} {', '.join(missing_values)} is not available."
-            else:
-                msg = f"{combobox_str} is empty."
-            if self.from_conf:
-                self.logger.error(msg)
-                sys.exit(1)
-            else:
-                # keep whichever previously selected values are still valid
-                still_valid_values = [v for v in selected_values if v not in missing_values]
-                if still_valid_values:
-                    selected_values = still_valid_values
-                    msg += f" Keeping {', '.join(still_valid_values)}."
-                elif selected_cb.currentText() and select_first_option:
-                    msg += f" Choosing {selected_cb.currentText()} as it is the first option in the dropdown."
-                    selected_values = [selected_cb.currentText()]
-                else:
-                    msg += f" Please select a {combobox_type.lower()}."
-                    selected_values = []
-                msg_to_show = msg
-                setattr(
-                    self,
-                    f"selected_{combobox_type}",
-                    selected_values
-                )
-
-        # check in available values if there is any value that needs to be selected
-        for i, species in enumerate(available_options):
-            selected_cb.model().item(i).setCheckState(
-                QtCore.Qt.Checked
-                if species in selected_values
-                else QtCore.Qt.Unchecked
-            )
-
-        # the text only follows a change of a check state, and none changes when nothing is selected
-        selected_cb.updateText()
-
-        # after the menu shows the new selection, as the message waits for the user to close it
-        if msg_to_show is not None:
-            show_message(self, msg_to_show)
-
-        return True
-
     def update_configuration_bar_fields(self):
         """Initialise or synchronise all configuration bar widgets and their available options."""
 
@@ -1391,7 +1226,7 @@ class Dashboard(QtWidgets.QWidget):
             self.station_references = {}
 
             # set initial selected config variables as set .conf files or defaults
-            self.selected_network = copy.deepcopy(self.network)
+            self.selected_observations = copy.deepcopy(self.network)
             self.selected_resolution = copy.deepcopy(self.resolution)
             # matrix of the first species in the species reference, none if it is not there
             self.selected_matrix = (
@@ -1415,7 +1250,7 @@ class Dashboard(QtWidgets.QWidget):
             )
             self.selected_filter_species = copy.deepcopy(self.filter_species)
             self.selected_networkspeci = "{}|{}".format(
-                self.selected_network, self.selected_species
+                self.selected_observations, self.selected_species
             )
             self.selected_ghost_version = copy.deepcopy(self.ghost_version)
             self.selected_ghost_features = copy.deepcopy(self.ghost_features)
@@ -1456,8 +1291,8 @@ class Dashboard(QtWidgets.QWidget):
         # updating only variable informing that we have no data
         # if the GHOST version has changed and GHOST networks are selected, only GHOST data counts
         # (otherwise no GHOST network would be selected and the GHOST version could not be changed back)
-        reading_ghost = self.ghost_version_has_changed and bool(self.selected_network) and all(
-            check_for_ghost(network) for network in self.selected_network
+        reading_ghost = self.ghost_version_has_changed and bool(self.selected_observations) and all(
+            check_for_ghost(network) for network in self.selected_observations
         )
         if reading_ghost:
             has_data = any(check_for_ghost(network) for network in self.available_observation_data)
@@ -1505,7 +1340,7 @@ class Dashboard(QtWidgets.QWidget):
             
             # after a date change, empty the lists that depend on the data (selected values stay in memory)
             if not self.ghost_version_has_changed:
-                self.cb_network.clear()
+                self.cb_observations.clear()
                 self.cb_resolution.clear()
             
             self.disable_element(self.bu_read, "button")
@@ -1517,7 +1352,7 @@ class Dashboard(QtWidgets.QWidget):
 
         # initialise/update fields - maintain previously selected values wherever possible
         # clear fields
-        self.cb_network.clear()
+        self.cb_observations.clear()
         self.cb_resolution.clear()
         self.cb_matrix.clear()
         self.cb_species.clear()
@@ -1536,10 +1371,11 @@ class Dashboard(QtWidgets.QWidget):
         )
 
         # update matrix field
-        if not self.set_checkable_combobox_options(available_options=available_matrices,
-                                                   combobox_type='matrix',
-                                                   recovery_hint='Please select a different matrix or change the date range to include available data.',
-                                                   select_first_option=False):
+        if not self.cb_matrix.setOptions(self,
+                                         available_options=available_matrices,
+                                         combobox_type='matrix',
+                                         recovery_hint='Please select a different matrix or change the date range to include available data.',
+                                         select_first_option=False):
             return
         
         # get species of the selected matrices (all species if none is selected)
@@ -1550,16 +1386,17 @@ class Dashboard(QtWidgets.QWidget):
         )
 
         # update species field
-        self.set_checkable_combobox_options(available_options=available_species,
-                                            combobox_type='species',
-                                            recovery_hint='Please select a different species or change the date range to include available data.',
-                                            select_first_option=False)
+        self.cb_species.setOptions(self,
+                                   available_options=available_species,
+                                   combobox_type='species',
+                                   recovery_hint='Please select a different species or change the date range to include available data.',
+                                   select_first_option=False)
 
         # nothing to read without a matrix or species: READ says which, the other menus stay as they are
         for menu in ["matrix", "species"]:
             if not getattr(self, f"selected_{menu}"):
                 self.no_data_to_read = True
-                self.bu_read.setToolTip(f"Select a {menu} to read data")
+                self.bu_read.setToolTip(f"Select {menu} to read data")
                 self.disable_element(self.bu_read, "button")
                 self.block_config_bar_handling_updates = False
                 self.block_MPL_canvas_updates = False
@@ -1574,27 +1411,29 @@ class Dashboard(QtWidgets.QWidget):
         )
 
         # update resolution field
-        if not self.set_combobox_options(available_options=available_resolutions,
-                                         combobox_type='resolution',
-                                         recovery_hint='Please select a different species or change the date range to include available data.'):
+        if not self.cb_resolution.setOptions(self,
+                                             available_options=available_resolutions,
+                                             combobox_type='resolution',
+                                             recovery_hint='Please select a different species or change the date range to include available data.'):
             self.block_config_bar_handling_updates = False
             self.block_MPL_canvas_updates = False
             return
 
-        # get networks that have data for at least one of the selected species,
+        # get observations that have data for at least one of the selected species,
         # for the current resolution and matrix
-        available_networks = get_networks_with_data(
+        available_observations = get_networks_with_data(
             self.available_observation_data,
             self.selected_resolution,
             self.selected_matrix,
             self.selected_species,
         )
 
-        # no network is selected if the previous ones have no data for the new selection
-        if not self.set_checkable_combobox_options(available_options=available_networks,
-                                                   combobox_type='network',
-                                                   recovery_hint='Please select a different resolution or species, or change the date range to include available data.',
-                                                   select_first_option=False):
+        # no observations are selected if the previous ones have no data for the new selection
+        if not self.cb_observations.setOptions(self,
+                                               available_options=available_observations,
+                                               combobox_type='observations',
+                                               recovery_hint='Please select a different resolution or species, or change the date range to include available data.',
+                                               select_first_option=False):
             self.block_config_bar_handling_updates = False
             self.block_MPL_canvas_updates = False
             return
@@ -1604,20 +1443,22 @@ class Dashboard(QtWidgets.QWidget):
 
         # update GHOST version field
         available_ghost_versions = self.available_ghost_versions
-        if not self.set_combobox_options(available_options=available_ghost_versions, 
-                                         combobox_type='ghost_version',
-                                         recovery_hint='Please select a different GHOST version or change the date range to include available data.'):
+        if not self.cb_ghost_version.setOptions(self,
+                                                available_options=available_ghost_versions,
+                                                combobox_type='ghost_version',
+                                                recovery_hint='Please select a different GHOST version or change the date range to include available data.'):
             return
 
         # update GHOST features field
         available_ghost_features = self.available_ghost_features
-        if not self.set_combobox_options(available_options=available_ghost_features, 
-                                         combobox_type='ghost_features',
-                                         recovery_hint='Please select a different GHOST features or change the date range to include available data.'):
+        if not self.cb_ghost_features.setOptions(self,
+                                                 available_options=available_ghost_features,
+                                                 combobox_type='ghost_features',
+                                                 recovery_hint='Please select a different GHOST features or change the date range to include available data.'):
             return
 
         # if no network is selected (after a date change), the user has to select one before reading
-        if not self.selected_network:
+        if not self.selected_observations:
             self.no_data_to_read = True
             self.bu_read.setToolTip("Select a network to read data")
             self.disable_element(self.bu_read, "button")
@@ -1628,7 +1469,7 @@ class Dashboard(QtWidgets.QWidget):
         # update selected networkspecies field
         self.selected_networkspecies = [
             f"{network}|{species}"
-            for network in set(self.selected_network)
+            for network in set(self.selected_observations)
             for species in set(self.selected_species)
             if network and species
         ]
@@ -1644,7 +1485,7 @@ class Dashboard(QtWidgets.QWidget):
             filter_network = filter_networkspeci_split[0]
             filter_speci = filter_networkspeci_split[1]
             filter_matrix = self.parameter_dictionary[filter_speci]["matrix"]
-            if filter_network not in available_networks:
+            if filter_network not in available_observations:
                 del self.selected_filter_species[filter_networkspeci]
                 msg = f"Filter species {filter_networkspeci} is not available. Dropping it."
                 show_message(self, msg)
@@ -1676,8 +1517,9 @@ class Dashboard(QtWidgets.QWidget):
             "Spatial|Temporal",
             "Temporal|Spatial",
         ]
-        if not self.set_combobox_options(available_options=available_statistic_modes, 
-                                         combobox_type='statistic_mode'):
+        if not self.cb_statistic_mode.setOptions(self,
+                                                 available_options=available_statistic_modes,
+                                                 combobox_type='statistic_mode'):
             return
 
         # update statistic aggregation field
@@ -2214,10 +2056,10 @@ class Dashboard(QtWidgets.QWidget):
             configuration bar.
         """
 
-        # if all the options of the network, matrix or species menu are unticked, there is nothing to read
+        # if all the options of the observations, matrix or species menu are unticked, there is nothing to read
         if (changed_param == "") & (not self.block_config_bar_handling_updates):
             empty_menus = {
-                self.cb_network: "network",
+                self.cb_observations: "observations",
                 self.cb_matrix: "matrix",
                 self.cb_species: "species",
             }
@@ -2225,7 +2067,7 @@ class Dashboard(QtWidgets.QWidget):
                 # the selection is empty too, so that the next refresh of the menus keeps it empty
                 setattr(self, f"selected_{empty_menus[self.sender()]}", [])
                 self.no_data_to_read = True
-                self.bu_read.setToolTip(f"Select a {empty_menus[self.sender()]} to read data")
+                self.bu_read.setToolTip(f"Select {empty_menus[self.sender()]} to read data")
                 self.disable_element(self.bu_read, "button")
 
         if (changed_param != "") & (not self.block_config_bar_handling_updates):
@@ -2237,18 +2079,18 @@ class Dashboard(QtWidgets.QWidget):
 
             # if network, resolution, matrix, species, aggregation mode or resampling resolution have changed
             # then alter respective current selection for the changed param
-            if event_source == self.cb_network:
-                new_selected_network = self.cb_network.currentData()
+            if event_source == self.cb_observations:
+                new_selected_observations = self.cb_observations.currentData()
                 # networks must be all GHOST or non-GHOST, otherwise keep previous selection
-                if len({check_for_ghost(network) for network in new_selected_network}) > 1:
+                if len({check_for_ghost(network) for network in new_selected_observations}) > 1:
                     msg = 'Networks must be all GHOST or non-GHOST. Keeping previous selection.'
                     show_message(self, msg)
                 # actris/actris cannot be read with other networks, otherwise keep previous selection
-                elif ("actris/actris" in new_selected_network) and (len(new_selected_network) > 1):
+                elif ("actris/actris" in new_selected_observations) and (len(new_selected_observations) > 1):
                     msg = 'actris/actris cannot be read with other networks. Keeping previous selection.'
                     show_message(self, msg)
                 else:
-                    self.selected_network = new_selected_network
+                    self.selected_observations = new_selected_observations
                     # ensure that QA defaults have been updated if network has changed (i.e. to or from ACTRIS)
                     update_qa(self)
                     # default QA of the ticked networks, set here as the refresh of the menus
@@ -2305,7 +2147,7 @@ class Dashboard(QtWidgets.QWidget):
 
             # reinitalise multispecies tab if network, resolution, matrix or species change
             if event_source in [
-                self.cb_network,
+                self.cb_observations,
                 self.cb_resolution,
                 self.cb_matrix,
                 self.cb_species,
@@ -2877,7 +2719,7 @@ class Dashboard(QtWidgets.QWidget):
 
         # GHOST observations can only be read for the species of the selected GHOST version:
         # if none is in it, nothing is read, otherwise the others are not read
-        if self.selected_network and all(check_for_ghost(network) for network in self.selected_network):
+        if self.selected_observations and all(check_for_ghost(network) for network in self.selected_observations):
             missing_species = [
                 speci for speci in self.selected_species if speci not in self.ghost_parameter_dictionary
             ]
@@ -2986,7 +2828,7 @@ class Dashboard(QtWidgets.QWidget):
         # set new active variables as selected variables from menu
         self.start_date = int(self.le_start_date.text())
         self.end_date = int(self.le_end_date.text())
-        self.network = self.selected_network
+        self.network = self.selected_observations
         self.resolution = self.selected_resolution
         self.resampling_resolution = self.cb_resampling_resolution.currentText()
         # set active resolution, resampling_resolution when set, otherwise resolution
@@ -3537,7 +3379,7 @@ class Dashboard(QtWidgets.QWidget):
         # if have a GHOST network then QA and flags are active
         # also GHOST features are not set to min then period is also active
         # everything depends on obs_active, if MODEL is selected, the fields must stay disabled
-        for network in self.selected_network:
+        for network in self.selected_observations:
             if check_for_ghost(network):
                 qa_active = obs_active
                 flags_active = obs_active
@@ -3552,8 +3394,8 @@ class Dashboard(QtWidgets.QWidget):
 
         # GHOST features are only active if all selected networks are from GHOST (the GHOST
         # version is always active, as the GHOST networks offered depend on it)
-        all_ghost = bool(self.selected_network) and all(
-            check_for_ghost(network) for network in self.selected_network
+        all_ghost = bool(self.selected_observations) and all(
+            check_for_ghost(network) for network in self.selected_observations
         )
         ghost_features_active = all_ghost and obs_active
 

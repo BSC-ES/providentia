@@ -163,8 +163,9 @@ class PlottingPlotly(Plotting):
 
         plot_characteristics = self.canvas_instance.plot_characteristics[plot_type]
 
-        # plotly figures have no matplotlib axes, so the title is set on the figure layout
-        if title:
+        # plotly figures have no matplotlib axes, so the title is set on the figure layout,
+        # unless the plot hides it (show_title in its block of plot_characteristics.yaml)
+        if title and plot_characteristics.get("show_title", True):
             fig.update_layout(
                 title_text=title.replace("\n", "<br>"),
                 title_font_size=plot_characteristics["axis_title"]["fontsize"],
@@ -184,6 +185,11 @@ class PlottingPlotly(Plotting):
                 title_text=ylabel,
                 title_font_size=plot_characteristics["ylabel"]["fontsize"],
             )
+
+        # the fixed look of the plot (background, grid lines, axis lines, ticks), from the layout
+        # of its plotly block; the map is left out, as make_map builds its figure from its layout
+        if (base_plot_type != "map") and ("layout" in plot_characteristics):
+            fig.update_layout(plot_characteristics["layout"])
 
         # apply the plot options (log axes, ...)
         format_plot_options(fig, plot_options)

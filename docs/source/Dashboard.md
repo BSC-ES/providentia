@@ -44,11 +44,11 @@ The main options can de separated into 6 distinct sections:
 
 Under this section, to the furthest left there are four drop-down menus and two rangeboxes. The rangeboxes will contain a default start date and end date (in the format YYYYMMDD). Change these if you wish to analyse a different time period. 
 
-Once the time period had been updated the drop-down menus will update to show the available observational data providers (network), temporal resolutions, matrix (type of observations), and species. Select the desired fields from each menu.
+Once the time period had been updated the drop-down menus will update to show the available observations (networks), temporal resolutions, matrix (type of observations), and species. Select the desired fields from each menu.
 
-If the network that was selected has no data in the new time period, a message is shown, no network is selected and the **READ** button is disabled until one is chosen from the network menu. The temporal resolutions menu always lists every resolution that has data in the time period, and the network menu only lists the networks that have data for the selected resolution, matrix and species. If the start date is not before the end date, or there is no data at all in the time period, the network and resolution menus are emptied and the **READ** button is disabled until the dates are corrected. The same happens if every option of the network, matrix or species menu is unticked. Hover over the disabled **READ** button to see the reason.
+If the observations that were selected have no data in the new time period, a message is shown, no observations are selected and the **READ** button is disabled until some are chosen from the observations menu. The temporal resolutions menu always lists every resolution that has data in the time period, and the observations menu only lists the networks that have data for the selected resolution, matrix and species. If the start date is not before the end date, or there is no data at all in the time period, the observations and resolution menus are emptied and the **READ** button is disabled until the dates are corrected. The same happens if every option of the observations, matrix or species menu is unticked. Hover over the disabled **READ** button to see the reason.
 
-The GHOST version menu, first in the Observations section, is always enabled: the GHOST networks in the network menu are those with data for the selected GHOST version.
+The GHOST version menu, first in the Observations section, is always enabled: the GHOST networks in the observations menu are those with data for the selected GHOST version.
 
 The matrix and species menus do not depend on the data: they list the matrices and species of the species reference of Providentia (see [Available species](Available-species.md)), whatever the GHOST version, and the species menu only shows the species of the ticked matrices.
 

@@ -54,7 +54,7 @@ Providentia looks for configuration files in the `configurations` folder by defa
 
 The configuration file is optional. Instead, the configuration fields can be passed as arguments:
 ```
-provi = prv.Providentia(network='EBAS', species='sconco3', start_date='20180101', end_date='20180201')
+provi = prv.Providentia(observations='EBAS', species='sconco3', start_date='20180101', end_date='20180201')
 ```
 
 Fields that are not passed take the same defaults as the dashboard when it is launched without a configuration file (network `GHOST`, species `sconco3`, resolution `hourly`, from `20180101` to `20190101`). Without a configuration file there are no sections or subsections.
@@ -139,7 +139,7 @@ When wanting to change any data or filters applied to the data, simply update th
 If wanting to overwrite any arguments in the configuration file, directly in the script, each argument can be simply passed when initiating the class instance, e.g.:
 
 ```
-provi = prv.Providentia('interactive_template.conf', network='EANET')
+provi = prv.Providentia('interactive_template.conf', observations='EANET')
 provi.load()
 ```
 

@@ -6,6 +6,10 @@
 
 If you want to edit the style of your plots, you will need to edit the file `settings/plot_characteristics.yaml`. There you will find parameters per plot type, and within those, parameters for each of the available modes, as well as general ones that are applied to all modes. Inside a mode, the parameters that only one plotting library can use are in a `matplotlib` or a `plotly` block, which applies when the plot is drawn with that library (in Library mode, `plotly` is used with `engine="plotly"`).
 
+### Plot titles
+
+A plot's title is hidden by setting `show_title` to `false` in a mode's `matplotlib` or `plotly` block of the plot in `settings/plot_characteristics.yaml`; without it, the title is shown. The plotly timeseries, distribution, table and statsummary of the library hide theirs, and keep a smaller top margin. Every `matplotlib` and `plotly` block of the `dashboard`, `report` and `library` modes sets `show_title`: the dashboard hides the title of every plot but the map, and the report and the library show them all.
+
 ### Map resolution
 
 It is possible to customise the resolution the map is drawn at by changing the `map_resolution` variable under the `map` section in the plot characteristics file. 

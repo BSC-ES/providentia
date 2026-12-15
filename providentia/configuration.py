@@ -122,6 +122,10 @@ class ProvConfiguration:
 
         self.read_instance = read_instance
 
+        # names given on the command line (or as library keywords), which win over the
+        # configuration file when it gives the same field under another name
+        self.commandline_fields = set(kwargs)
+
         # set the parameters required at the initisialization
         self.required_init = init["required_init"] 
 
@@ -207,7 +211,7 @@ class ProvConfiguration:
             self.read_instance.logger.error(error)
             sys.exit(1)
 
-        elif "*" in str(value).split(","):
+        elif value != "*" and "*" in [item.strip() for item in str(value).split(",")]:
             error = f"Error: The wildcard ('*') in the '{key}' parameter cannot be combined with other values. Use '*' on its own or remove it from the list."
             self.read_instance.logger.error(error)
             sys.exit(1)
@@ -405,16 +409,16 @@ class ProvConfiguration:
 
             return str(value)
 
-        elif key in ["network", "observation", "framework", "species", "domain"]:
-            # parse network
+        elif key in ["network", "observations", "observation", "framework", "species", "domain"]:
+            # parse a comma-separated list
 
             if isinstance(value, str):
                 # treat leaving the field blank as default
                 if value == "":
                     return self.init[key]
-                # parse multiple networks
+                # parse multiple values
                 if "," in value:
-                    return [network.strip() for network in value.split(",")]
+                    return [item.strip() for item in value.split(",")]
                 else:
                     return [value.strip()]
 
@@ -455,7 +459,7 @@ class ProvConfiguration:
 
                 # in the dashboard, the defaults are those of the networks ticked in its menu,
                 # which are only read (network) when READ is clicked
-                networks = getattr(self.read_instance, "selected_network", self.read_instance.network)
+                networks = getattr(self.read_instance, "selected_observations", self.read_instance.network)
                 if "actris/actris" in networks:
                     defaults = {
                         "flag": [],
@@ -510,7 +514,7 @@ class ProvConfiguration:
 
                 # in the dashboard, the defaults are those of the networks ticked in its menu,
                 # which are only read (network) when READ is clicked
-                networks = getattr(self.read_instance, "selected_network", self.read_instance.network)
+                networks = getattr(self.read_instance, "selected_observations", self.read_instance.network)
                 if "actris/actris" in networks:
                     defaults = {
                         "flag": [],
@@ -1634,30 +1638,44 @@ class ProvConfiguration:
 
         # remove aliases and move the value to the destination
         for destination, option_list in self.read_instance.aliases.items():
-            defined_vars = []
-
-            # check destination
-            dest_val = getattr(self.read_instance, destination, None)
-            if dest_val:
-                defined_vars.append(destination)
-
-            # check aliases
-            for option in option_list:
-                val = getattr(self.read_instance, option, None)
+            # values given under the destination's name or any of its aliases
+            defined_values = {}
+            for var in [destination] + option_list:
+                val = getattr(self.read_instance, var, None)
                 if val:
-                    defined_vars.append(option)
+                    defined_values[var] = val
+            defined_vars = list(defined_values)
 
-                    # move value to destination
-                    setattr(self.read_instance, destination, val)
-
-            # exit if more than one defined
+            # with more than one name, the one given on the command line (or as a library
+            # keyword) replaces those of the configuration file; otherwise exit
             if len(defined_vars) > 1:
-                error = (
-                    f"Error: You cannot define {', '.join(defined_vars)} "
-                    f"at the same time. Choose one."
-                )
-                self.read_instance.logger.error(error)
-                sys.exit(1)
+                commandline_vars = [
+                    var for var in defined_vars if var in self.commandline_fields
+                ]
+                if len(commandline_vars) != 1:
+                    error = (
+                        f"Error: You cannot define {', '.join(defined_vars)} "
+                        f"at the same time. Choose one."
+                    )
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
+                setattr(self.read_instance, destination, defined_values[commandline_vars[0]])
+            elif defined_vars:
+                setattr(self.read_instance, destination, defined_values[defined_vars[0]])
+
+            # warn of names that will be deprecated
+            for defined_var in defined_vars:
+                if defined_var in self.read_instance.deprecated_aliases:
+                    msg = (
+                        f"'{defined_var}' will be deprecated in the future in favour of "
+                        f"'{self.read_instance.deprecated_aliases[defined_var]}'."
+                    )
+                    show_message(
+                        self.read_instance,
+                        msg,
+                        from_conf=self.read_instance.from_conf,
+                        deactivate=deactivate_warning,
+                    )
 
             # clean aliases
             for option in option_list:
@@ -1787,6 +1805,9 @@ class ProvConfiguration:
             elif current_value in [[], "", None]:
                 if default is not None:
                     setattr(self.read_instance, field, default)
+                # a network is not mandatory: with none, only models are read
+                elif field == "network":
+                    self.read_instance.network = []
                 else:
                     error = f"Error: '{field}' was not defined in the configuration file. It is mandatory for the '{self.read_instance.mode}' mode."
                     self.read_instance.logger.error(error)
@@ -1846,7 +1867,7 @@ class ProvConfiguration:
                 del new_species[speci_ii]
                 new_species[speci_ii:speci_ii] = mapped_species
                 # in download mode it is not necessary to duplicate the networks
-                if self.read_instance.mode != "download":
+                if (self.read_instance.mode != "download") and self.read_instance.network:
                     network_to_duplicate = self.read_instance.network[speci_ii]
                     del self.read_instance.network[speci_ii]
                     self.read_instance.network[speci_ii:speci_ii] = [
@@ -1929,7 +1950,9 @@ class ProvConfiguration:
                 network
                 for network in self.read_instance.network
                 if "/" not in network
+                and network != "*"
                 and network not in self.read_instance.ghost_available_networks
+                and network not in self.read_instance.available_observations["satellites"]
             ]
             if invalid_networks:
                 msg = f'Removing invalid network(s) {", ".join(invalid_networks)} for the current GHOST version ({self.read_instance.ghost_version})'
@@ -1943,7 +1966,7 @@ class ProvConfiguration:
                     self.read_instance.network.remove(inv_network)
             # exit if there are no valid networks left (not for download as having no networks is valid)
             if self.read_instance.mode not in ["download", "library"]:
-                if not self.read_instance.network:
+                if invalid_networks and not self.read_instance.network:
                     error = f"Error: No valid network for the current GHOST version ({self.read_instance.ghost_version})"
                     self.read_instance.logger.error(error)
                     sys.exit(1)
@@ -1953,7 +1976,7 @@ class ProvConfiguration:
         # then duplicate respestive network/species
         # in download mode is allowed to not have a different number, so continue
         # TODO in download mode and interpolation separate this somehow.
-        if len(self.read_instance.network) != len(
+        if self.read_instance.network and len(self.read_instance.network) != len(
             self.read_instance.species
         ) and self.read_instance.mode not in ["download", "interpolation"]:
             # 1 network?
@@ -1972,27 +1995,48 @@ class ProvConfiguration:
 
             # otherwise throw error
             else:
-                error = 'Error: The number of "network" and "species" fields is not the same.'
+                error = 'Error: The number of "observations" and "species" fields is not the same.'
                 self.read_instance.logger.error(error)
                 sys.exit(1)
 
+        # with no network there are no observations, so no GHOST or ACTRIS observations are read
+        if not self.read_instance.network:
+            self.read_instance.obs_active = False
+            self.read_instance.reading_ghost = False
+            self.read_instance.reading_actris = False
+            self.read_instance.reading_satellite = False
+
         # throw error if one of networks are non all GHOST or non-GHOST
+        # (a satellite name has no "/", so check_for_ghost alone would take it as GHOST)
+        satellites = self.read_instance.available_observations["satellites"]
         for network_ii, network in enumerate(self.read_instance.network):
+            is_satellite = network in satellites
             if network_ii == 0:
-                self.read_instance.reading_ghost = check_for_ghost(network)
+                self.read_instance.reading_satellite = is_satellite
+                self.read_instance.reading_ghost = check_for_ghost(network) and not is_satellite
                 self.read_instance.reading_actris = network == "actris/actris"
             else:
-                is_ghost = check_for_ghost(network)
+                is_ghost = check_for_ghost(network) and not is_satellite
                 is_actris = network == "actris/actris"
+                if is_satellite != self.read_instance.reading_satellite:
+                    error = 'Error: Satellite observations cannot be mixed with station observations in "observations".'
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
                 if is_ghost != self.read_instance.reading_ghost:
-                    error = 'Error: "network" must be all GHOST or non-GHOST.'
+                    error = 'Error: "observations" must be all GHOST or non-GHOST.'
                     self.read_instance.logger.error(error)
                     sys.exit(1)
                 if is_actris != self.read_instance.reading_actris:
-                    error = 'Error: If actris/actris in "network", all must be ACTRIS.'
+                    error = 'Error: If actris/actris in "observations", all must be ACTRIS.'
                     self.read_instance.logger.error(error)
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
+
+        # satellite observations are accepted, but only interpolation goes on with them for now
+        if self.read_instance.network and self.read_instance.reading_satellite and self.read_instance.mode != "interpolation":
+            error = f"Error: Satellite observations ({', '.join(self.read_instance.network)}) cannot be read yet."
+            self.read_instance.logger.error(error)
+            sys.exit(1)
 
         # GHOST observations can only be read for the species of the GHOST version, so in library
         # and report modes the others are removed with their network (the dashboard checks on READ)
@@ -2912,6 +2956,40 @@ def load_conf(self, fpath=None):
         self.subsection_names,
         self.filenames,
     ) = read_conf(self, fpath)
+
+
+def get_subsection_opts(read_instance):
+    """
+    Get the options of the current subsection, with the fields fixed per section
+    (`fixed_section_vars` in init.yaml) set to the section's values.
+
+    Parameters
+    ----------
+    read_instance : object
+        Instance of the mode (Report or Library) with the options of the configuration file.
+
+    Returns
+    -------
+    dict
+        The subsection's options.
+    """
+
+    subsection_opts = read_instance.sub_opts[read_instance.subsection]
+
+    # subsections inherit the section's options, so a fixed field missing from the section was
+    # set in the subsection, and there is no section value to replace it with
+    for k in subsection_opts:
+        if (k in read_instance.fixed_section_vars) and (k not in read_instance.section_opts):
+            error = (f'Error: "{k}" is set in subsection "{read_instance.subsection}" but not in its section. '
+                     f'It cannot change per subsection: set it in section "{read_instance.section}".')
+            read_instance.logger.error(error)
+            sys.exit(1)
+
+    # ensure all fixed section variables defined in subsection have same value as current section variables
+    return {
+        k: (read_instance.section_opts[k] if k in read_instance.fixed_section_vars else val)
+        for (k, val) in subsection_opts.items()
+    }
 
 
 def split_options(read_instance, conf_string, separator="||"):

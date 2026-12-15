@@ -648,7 +648,7 @@ class NavigationToolbar(NavigationToolbar2QT):
         # and the networks ticked in the menu, which are set again from the configuration file
         # when the menus are refreshed below, so that the defaults (e.g. QA) are those of its
         # networks
-        vars(self.read_instance).pop("selected_network", None)
+        vars(self.read_instance).pop("selected_observations", None)
 
         # reinitialise default configuration variables
         # no commandline arguments considered as reloading config

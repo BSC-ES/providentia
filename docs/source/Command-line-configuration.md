@@ -34,7 +34,7 @@ You can also see all the available options by typing `./bin/providentia --usage`
 If a parameter is set both in the configuration file and on the command line, the command-line value takes precedence and will override the configuration file. For example:
 
 ```
-./bin/providentia --network=EBAS
+./bin/providentia --observations=EBAS
 ```
 
 The final value used would be `EBAS`.

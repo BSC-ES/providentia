@@ -3,6 +3,9 @@ report: []
 library: []
 interpolation:
   - network
+  - observations
+  - observation
+  - framework
   - experiments
   - species
   - resolution
@@ -10,6 +13,9 @@ interpolation:
   - start_date
 download:
   - network
+  - observations
+  - observation
+  - framework
   - experiments
   - species
   - resolution

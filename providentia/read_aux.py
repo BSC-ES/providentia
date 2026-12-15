@@ -991,7 +991,7 @@ def get_nonghost_observational_tree(instance):
     nonghost_observation_data = {}
 
     # iterate through networks
-    for network in instance.nonghost_available_networks:
+    for network in instance.available_observations["nonghost_networks"]:
         # check if directory for network exists
         # if not, continue
         if not os.path.exists("%s/%s" % (instance.nonghost_root, network)):

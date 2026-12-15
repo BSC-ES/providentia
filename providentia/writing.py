@@ -668,7 +668,7 @@ def export_basic_configuration(prv, cname, network=None, species=None, resolutio
                                ghost_version=None):
     """
     Generates and writes a minimal configuration file (section DASHBOARD) containing only
-    the fields network, species, resolution, start_date, end_date and experiments.
+    the fields observations, species, resolution, start_date, end_date and experiments.
 
     Any field that is not passed is taken from the current state of prv.
 
@@ -728,7 +728,7 @@ def export_basic_configuration(prv, cname, network=None, species=None, resolutio
             experiment = "{} ({})".format(experiment, alias_str)
 
     options["section"] = {
-        "network": network,
+        "observations": network,
         "species": species,
         "resolution": resolution,
         "start_date": start_date,
@@ -812,7 +812,7 @@ def export_configuration(prv, cname, separator="||"):
     species = join_unique(prv.species)
 
     options["section"] = {
-        "network": network,
+        "observations": network,
         "species": species,
         "resolution": prv.resolution,
         "start_date": prv.start_date,
@@ -1019,8 +1019,10 @@ def export_configuration(prv, cname, separator="||"):
             {"plot_characteristics_filename": prv.plot_characteristics_filename}
         )
 
-    # add each variable to be writen out if: not a variable that should not be written, if value not default value,
-    # not already written out, not None or empty str, and not empty list/dict
+    # add each variable to be writen out if: 
+    # not a variable that should not be written, 
+    # if value not default value, not already written out, 
+    # not None or empty str, and not empty list/dict
     for var, default_val in merged_defaults.items():
         default_val = str(copy.deepcopy(default_val))
         current_val = str(copy.deepcopy(getattr(prv, var)))

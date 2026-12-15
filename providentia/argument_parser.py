@@ -156,19 +156,24 @@ class ProvArgumentParser(object):
                 help="define if number of CPUSs has been passed through command line",
             )
             self.parser.add_argument(
+                "--observations",
+                dest="observations",
+                help="define observations to load (e.g. 'EBAS', 'EEA_AQ_eReporting')",
+            )
+            self.parser.add_argument(
                 "--network",
                 dest="network",
-                help="define observations to load (e.g. 'EBAS', 'EEA_AQ_eReporting')",
+                help="will be deprecated, use --observations",
             )
             self.parser.add_argument(
                 "--observation",
                 dest="observation",
-                help="define observations to load (e.g. 'EBAS', 'EEA_AQ_eReporting')",
+                help="will be deprecated, use --observations",
             )
             self.parser.add_argument(
                 "--framework",
                 dest="framework",
-                help="define observations to load (e.g. 'EBAS', 'EEA_AQ_eReporting')",
+                help="will be deprecated, use --observations",
             )
             self.parser.add_argument(
                 "--species",
@@ -339,7 +344,7 @@ class ProvArgumentParser(object):
             self.parser.add_argument(
                 "--report_type",
                 dest="report_type",
-                help="deprecated alias for report_plots",
+                help="will be deprecated, use --report_plots",
             )
             self.parser.add_argument(
                 "--plots",
@@ -381,7 +386,7 @@ class ProvArgumentParser(object):
             self.parser.add_argument(
                 "--active_dashboard_plots",
                 dest="active_dashboard_plots",
-                help="deprecated alias for dashboard_plots",
+                help="will be deprecated, use --dashboard_plots",
             )
             self.parser.add_argument(
                 "--resampling_resolution",

@@ -1,5 +1,8 @@
 """ Table plots (table and statsummary) drawn with plotly """
+from matplotlib.backends.backend_agg import RendererAgg
 from matplotlib.colors import to_hex
+from matplotlib.font_manager import FontProperties
+from matplotlib.table import Cell, Table
 import plotly.graph_objects as go
 
 from ....plots.table import TablePlot
@@ -81,22 +84,40 @@ class TablePlotly(TablePlot):
         # room that the title needs is kept, so that the table takes more of the figure
         self.fig.update_layout(margin=self.plot_characteristics["margin"])
 
-        # plotly sets column widths as shares of the table, which it stretches across the
-        # figure: the columns with labels (networkspecies, subsections, data labels), the ones
-        # without a header, take the share of their longest text and a little padding, and the
-        # columns of statistics all take the same share, that of the longest of them, so the
-        # labels take no more room than they need
-        text_lengths = [
-            max(len(str(text)) for text in [label, *column])
+        # make table not stretched across the figure with each column as wide as its widest text
+        dpi = 100
+        renderer = RendererAgg(1, 1, dpi)
+        font = FontProperties(family="DejaVu Sans", size=self.plot_characteristics["fontsize"])
+        column_widths = [
+            max(
+                renderer.get_text_width_height_descent(str(text), font, ismath=False)[0]
+                for text in [label, *column]
+            )
+            * (1 + 2 * Cell.PAD)
             for label, column in zip(col_labels, columns)
         ]
-        stats_width = max(
-            (length for length, label in zip(text_lengths, col_labels) if label), default=0
+        # in whole pixels: plotly rounds the figure's height to a pixel and floors the table's,
+        # so rows of a fraction of a pixel overflow it by less than a pixel, and it scrolls
+        row_height = round(
+            Table.FONTSIZE / 72 * dpi * 1.2 * self.plot_characteristics["cell_height"]
         )
-        column_widths = [
-            stats_width if label else length + self.plot_characteristics["label_padding"]
-            for length, label in zip(text_lengths, col_labels)
-        ]
+        margin = self.plot_characteristics["margin"]
+        self.fig.update_layout(
+            autosize=False,
+            width=sum(column_widths) + margin["l"] + margin["r"],
+            # 1 px more than the rows: plotly clips the table at its height, which cut the
+            # bottom border of the last row in half
+            height=row_height * (len(stats_df) + 1) + margin["t"] + margin["b"] + 1,
+            # the largest font, in pixels as the table's font, that a page may scale the table
+            # to (ines-providentia's table_fit.js); a notebook draws the figure at its own size
+            meta={"max_fontsize": self.plot_characteristics["max_fontsize"] / 72 * dpi},
+        )
+        # the font in points, as matplotlib's, drawn in pixels at the same dpi; the browser
+        # draws DejaVu Sans, which the widths were measured with, when it has it
+        text_font = dict(
+            family="DejaVu Sans, Verdana, sans-serif",
+            size=self.plot_characteristics["fontsize"] / 72 * dpi,
+        )
 
         self.fig.add_trace(
             go.Table(
@@ -104,20 +125,20 @@ class TablePlotly(TablePlot):
                 header=dict(
                     values=col_labels,
                     fill_color=header_fill,
-                    line_color="black",
-                    font_size=self.plot_characteristics["fontsize"],
+                    line_color=self.plot_characteristics["line_color"],
+                    font=text_font,
                     align="center",
                     # the same height for the header and the rows, which plotly makes taller
-                    height=self.plot_characteristics["row_height"],
+                    height=row_height,
                 ),
                 cells=dict(
                     values=columns,
                     fill_color=cells_fill,
-                    line_color="black",
-                    font_size=self.plot_characteristics["fontsize"],
+                    line_color=self.plot_characteristics["line_color"],
+                    font=text_font,
                     align="center",
                     # the same height for the header and the rows, which plotly makes taller
-                    height=self.plot_characteristics["row_height"],
+                    height=row_height,
                 ),
             )
         )

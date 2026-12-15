@@ -14,7 +14,7 @@ import yaml
 import warnings
 
 from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, Tee, correct_plot_type_name
-from .configuration import load_conf
+from .configuration import get_subsection_opts, load_conf
 from .configuration import ProvConfiguration
 from .dashboard.fields_menus import (
     init_metadata,
@@ -2123,13 +2123,8 @@ class Providentia:
 
         # update self with subsection variables (if have subsection)
         if have_subsection:
-            # get subsection variables
-            self.subsection_opts = self.sub_opts[self.subsection]
-            # ensure all fixed section variables defined in subsection have same value as current section variables
-            self.subsection_opts = {
-                k: (self.section_opts[k] if k in self.fixed_section_vars else val)
-                for (k, val) in self.subsection_opts.items()
-            }
+            # get subsection variables, with the section's values for the fields fixed per section
+            self.subsection_opts = get_subsection_opts(self)
 
             # update subsection variables (if not overwritten by kwargs)
             for k, val in self.subsection_opts.items():
