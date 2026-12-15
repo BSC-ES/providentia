@@ -105,7 +105,9 @@ class TablePlotly(TablePlot):
         self.fig.update_layout(
             autosize=False,
             width=sum(column_widths) + margin["l"] + margin["r"],
-            height=row_height * (len(stats_df) + 1) + margin["t"] + margin["b"],
+            # 1 px more than the rows: plotly clips the table at its height, which cut the
+            # bottom border of the last row in half
+            height=row_height * (len(stats_df) + 1) + margin["t"] + margin["b"] + 1,
             # the largest font, in pixels as the table's font, that a page may scale the table
             # to (ines-providentia's table_fit.js); a notebook draws the figure at its own size
             meta={"max_fontsize": self.plot_characteristics["max_fontsize"] / 72 * dpi},
