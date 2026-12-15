@@ -5,9 +5,11 @@ from scipy.signal import convolve
 from scipy.signal.windows import gaussian
 from scipy.sparse import coo_matrix
 
+from ...dashboard.components.legend import Legend
 from ...read_aux import drop_nans
 from ...statistics import boxplot_inner_fences, group_periodic
 from ...warnings_prv import show_message
+from ..plot_aux import get_hex_code
 
 
 class DistributionPlot:
@@ -689,3 +691,51 @@ class DistributionPlot:
             PDFs_sampled[data_label] = PDF_sampled
 
         return x_grid, PDFs_sampled, bias
+
+    def get_annotation(self, data_labels, plot_characteristics, zstat=None):
+        """
+        What the hover box of the distribution says, the same for every engine: what the x
+        axis holds as its title (the statistic of a "distribution-<stat>" plot or of the
+        "Station statistic", as get_data takes them, otherwise the species), then one line
+        per data label, with its display label in its colour. Each engine puts the values in
+        and shows it.
+
+        Parameters
+        ----------
+        data_labels : list
+            Data labels shown in the box, in its order.
+        plot_characteristics : dict
+            Plot characteristics, with the "Station statistic" (station_statistic) and the
+            decimals of the values (marker_annotate_rounding), which only the dashboard has,
+            so 2 when they are not given.
+        zstat : str, optional
+            Statistic of a "distribution-<stat>" plot, see get_data.
+
+        Returns
+        -------
+        dict
+            "title" (str), "lines" (list of dict with "label" and "colour", a hex code) and
+            "rounding" (int).
+        """
+
+        read_instance = self.plotting.read_instance
+
+        # the x axis holds the statistic's own values, not the species
+        station_statistic = zstat or plot_characteristics.get("station_statistic")
+        if station_statistic not in (None, "", "None"):
+            stats_dict = {**read_instance.basic_stats, **read_instance.modbias_stats}
+            title = stats_dict[station_statistic]["label"]
+        else:
+            title = read_instance.species[0]
+
+        return {
+            "title": title,
+            "lines": [
+                {
+                    "label": Legend.get_display_label(read_instance, data_label),
+                    "colour": get_hex_code(read_instance.plotting_params[data_label]["colour"]),
+                }
+                for data_label in data_labels
+            ],
+            "rounding": plot_characteristics.get("marker_annotate_rounding", 2),
+        }

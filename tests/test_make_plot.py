@@ -1,5 +1,5 @@
 import warnings
-from .aux_functions import plot
+from .aux_functions import check_annotation, plot
 import providentia as prv
 import pytest
 
@@ -89,10 +89,18 @@ def test_make_timeseries(inst, statistic_mode, network_type):
         ["annotate", "smooth"],
     )
 
+    # hover box of the dashboard, with the time as its title
+    annotation = check_annotation(inst, "timeseries")
+    assert annotation["title"] == "Time"
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_distribution(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "distribution", ["annotate"])
+    
+    # hover box of the dashboard, with the species as its title
+    annotation = check_annotation(inst, "distribution")
+    assert annotation["title"] == inst.species[0]
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)

@@ -9,6 +9,8 @@ from pandas.testing import assert_frame_equal
 import xarray as xr
 from pypdf import PdfReader
 
+from providentia.dashboard.components.legend import Legend
+from providentia.plotting.plot_aux import get_hex_code
 from providentia.statistics import get_z_statistic_info
 
 GENERATE_OUTPUT = False
@@ -35,6 +37,26 @@ def read_data(inst, path):
     )
 
     assert generated_output.size != 0
+
+
+def check_annotation(inst, plot_type):
+    """Check what the hover box of the plot says (get_annotation of the plot): a line per
+    data label with its legend label and colour, and the decimals of the plot
+    characteristics. Gives the annotation, for the test of the plot to check its title"""
+
+    plot_object = getattr(inst.plotting, plot_type)
+    annotation = plot_object.get_annotation(inst.data_labels, plot_object.plot_characteristics)
+
+    assert annotation["lines"] == [
+        {
+            "label": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+        }
+        for data_label in inst.data_labels
+    ]
+    assert annotation["rounding"] == plot_object.plot_characteristics.get("marker_annotate_rounding", 2)
+
+    return annotation
 
 
 def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=True):
