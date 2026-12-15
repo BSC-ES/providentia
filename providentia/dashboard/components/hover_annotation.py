@@ -1,7 +1,6 @@
 """ HoverAnnotation: annotation shown when hovering over the points of the dashboard plots """
 
 import copy
-import datetime
 
 import numpy as np
 from PyQt5 import QtCore
@@ -314,6 +313,9 @@ class HoverAnnotation(object):
                     self.xdata = event.xdata
 
                     # update annotation and show vline
+                    if plot_type == "timeseries":
+                        self.show_line_annotation(plot_type, annotation_index)
+                        return None
                     func = getattr(
                         self, "update_{}_annotation".format(correct_plot_type_name(plot_type))
                     )
@@ -376,84 +378,6 @@ class HoverAnnotation(object):
 
         # update tooltip
         self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_timeseries_annotation(self, annotation_index):
-        """
-        Update the tooltip annotation for a hovered point on the timeseries
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["timeseries"]["active"] == "bias"
-                and data_label
-                == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["timeseries"][
-                    self.canvas_instance.plot_elements["timeseries"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # retrieve time and concentration
-            line = self.canvas_instance.plot_elements["timeseries"][
-                self.canvas_instance.plot_elements["timeseries"]["active"]
-            ][data_label]["plot"][0]
-            time = line.get_xdata()[annotation_index["ind"][0]]
-            concentration = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # add time to annotation text
-                text_label += ("<p style='white-space:pre'><i>Time: {0}</i>").format(
-                    time.astype("datetime64[us]")
-                    .astype(datetime.datetime)
-                    .strftime("%d/%m/%Y %H:%M:%S")
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                concentration,
-                self.canvas_instance.plot_characteristics["timeseries"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # end formatting of text label
-        text_label += "</p>"
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
 
         return None
 
@@ -1184,6 +1108,45 @@ class HoverAnnotation(object):
             )
 
         # update tooltip and show vline
+        self.canvas_instance.figure.canvas.setToolTip(text_label)
+        self.canvas_instance.canvas_annotation_vline.show()
+
+        return None
+
+    def show_line_annotation(self, plot_type, annotation_index):
+        """
+        Show the hover box of a plot with the vertical line: its title with the value under
+        the pointer, then one line per data label in its colour with its value, as the
+        get_annotation of the plot describes it and with the values its get_annotation_values
+        reads; and the vertical line under the pointer
+
+        Parameters
+        ----------
+        plot_type : str
+            Plot hovered (e.g. timeseries)
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+        """
+
+        plot = getattr(self.canvas_instance.plotting, plot_type)
+        annotation_values = plot.get_annotation_values(annotation_index)
+        if annotation_values is None:
+            return None
+        data_labels, title_value, values = annotation_values
+        annotation = plot.get_annotation(
+            data_labels, self.canvas_instance.plot_characteristics[plot_type]
+        )
+
+        text_label = "<p style='white-space:pre'><i>{0}: {1}</i>".format(
+            annotation["title"], title_value
+        )
+        for line, value in zip(annotation["lines"], values):
+            text_label += '<br><font color="{0}">{1}: {2:.{3}f}</font>'.format(
+                line["colour"], line["label"], value, annotation["rounding"]
+            )
+        text_label += "</p>"
+
+        self.update_vline_position()
         self.canvas_instance.figure.canvas.setToolTip(text_label)
         self.canvas_instance.canvas_annotation_vline.show()
 

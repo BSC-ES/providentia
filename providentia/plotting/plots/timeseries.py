@@ -4,7 +4,9 @@ import sys
 import numpy as np
 import pandas as pd
 
+from ...dashboard.components.legend import Legend
 from ...statistics import calculate_statistic, get_z_statistic_sign, get_z_statistic_type
+from ..plot_aux import get_hex_code
 
 
 class TimeseriesPlot:
@@ -248,3 +250,37 @@ class TimeseriesPlot:
                 )
 
         return timeseries_data
+
+    def get_annotation(self, data_labels, plot_characteristics):
+        """
+        What the hover box of the timeseries says, the same for every engine: the time as its
+        title, then one line per data label, with its display label in its colour. Each engine
+        puts the values in and shows it.
+
+        Parameters
+        ----------
+        data_labels : list
+            Data labels shown in the box, in its order.
+        plot_characteristics : dict
+            Plot characteristics, with the decimals of the values (marker_annotate_rounding),
+            which only the dashboard has, so 2 when they are not given.
+
+        Returns
+        -------
+        dict
+            "title" (str), "lines" (list of dict with "label" and "colour", a hex code) and
+            "rounding" (int).
+        """
+
+        read_instance = self.plotting.read_instance
+        return {
+            "title": "Time",
+            "lines": [
+                {
+                    "label": Legend.get_display_label(read_instance, data_label),
+                    "colour": get_hex_code(read_instance.plotting_params[data_label]["colour"]),
+                }
+                for data_label in data_labels
+            ],
+            "rounding": plot_characteristics.get("marker_annotate_rounding", 2),
+        }
