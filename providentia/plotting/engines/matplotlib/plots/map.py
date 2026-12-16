@@ -386,3 +386,33 @@ class MapMatplotlib(MapPlot):
             coords[0:2],
             coords[2:4],
         )
+
+    def get_annotation_values(self, annotation_index):
+        """
+        Values of the hover box of a station on the dashboard's map: its name, reference,
+        longitude, latitude and statistic.
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered station
+
+        Returns
+        -------
+        list
+            Name (str), reference (str), longitude (float), latitude (float) and statistic
+            (float) of the station, in the order of the lines of get_annotation
+        """
+
+        read_instance = self.plotting.read_instance
+        canvas_instance = self.plotting.canvas_instance
+        station_ind = canvas_instance.active_map_valid_station_inds[annotation_index["ind"][0]]
+        station_location = self.plotting.stations_scatter.get_offsets()[annotation_index["ind"][0]]
+
+        return [
+            read_instance.station_names[read_instance.networkspeci][station_ind],
+            read_instance.station_references[read_instance.networkspeci][station_ind],
+            station_location[0],
+            station_location[1],
+            canvas_instance.z_statistic[annotation_index["ind"][0]],
+        ]

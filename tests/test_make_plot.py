@@ -122,6 +122,20 @@ def test_make_statsummary(inst, statistic_mode, network_type):
 def test_make_map(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "map-Median", ["domain"])
 
+    # hover box of the dashboard: the station, then the statistic with the decimals of the
+    # plot characteristics
+    plot_characteristics = inst.plotting.map.plot_characteristics
+    annotation = inst.plotting.map.get_annotation(plot_characteristics, "Median")
+    assert annotation["title"] is None
+    assert annotation["colour"] is None
+    assert annotation["lines"] == [
+        {"label": "Station", "rounding": None},
+        {"label": "Reference", "rounding": None},
+        {"label": "Longitude", "rounding": 2},
+        {"label": "Latitude", "rounding": 2},
+        {"label": "Median", "rounding": plot_characteristics.get("marker_annotate_rounding", 2)},
+    ]
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_taylor(inst, statistic_mode, network_type):

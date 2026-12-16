@@ -319,6 +319,13 @@ class HoverAnnotation(object):
                     if plot_type in ["periodic", "periodic-violin"]:
                         self.show_line_annotation(plot_type, annotation_index, resolution)
                         return None
+                    if plot_type == "map":
+                        self.show_point_annotation(
+                            plot_type,
+                            annotation_index,
+                            self.canvas_instance.map_z_stat.currentText(),
+                        )
+                        return None
                     func = getattr(
                         self, "update_{}_annotation".format(correct_plot_type_name(plot_type))
                     )
@@ -329,56 +336,6 @@ class HoverAnnotation(object):
                         "taylor",
                     ]:
                         func(annotation_index, data_label)
-                    else:
-                        func(annotation_index)
-
-        return None
-
-    def update_map_annotation(self, annotation_index):
-        """
-        Update the tooltip annotation for a hovered station on the map
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered station
-        """
-
-        # retrieve stations references and coordinates
-        station_name = self.canvas_instance.read_instance.station_names[
-            self.canvas_instance.read_instance.networkspeci
-        ][
-            self.canvas_instance.active_map_valid_station_inds[
-                annotation_index["ind"][0]
-            ]
-        ]
-        station_reference = self.canvas_instance.read_instance.station_references[
-            self.canvas_instance.read_instance.networkspeci
-        ][
-            self.canvas_instance.active_map_valid_station_inds[
-                annotation_index["ind"][0]
-            ]
-        ]
-        station_location = self.canvas_instance.plotting.stations_scatter.get_offsets()[
-            annotation_index["ind"][0]
-        ]
-        station_value = self.canvas_instance.z_statistic[annotation_index["ind"][0]]
-
-        # create annotation text
-        text_label = ("Station: {0}\n").format(station_name)
-        text_label += ("Reference: {0}\n").format(station_reference)
-        text_label += ("Longitude: {0:.2f}\n").format(station_location[0])
-        text_label += ("Latitude: {0:.2f}\n").format(station_location[1])
-        text_label += ("{0}: {1:.{2}f}").format(
-            self.canvas_instance.map_z_stat.currentText(),
-            station_value,
-            self.canvas_instance.plot_characteristics["map"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
 
         return None
 
@@ -794,6 +751,47 @@ class HoverAnnotation(object):
         self.update_vline_position()
         self.canvas_instance.figure.canvas.setToolTip(text_label)
         self.canvas_instance.canvas_annotation_vline.show()
+
+        return None
+
+    def show_point_annotation(self, plot_type, annotation_index, zstat=None):
+        """
+        Show the hover box of a plot whose points are hovered one at a time: its title and
+        colour if it has them, then one line per value, as the get_annotation of the plot
+        describes it and with the values its get_annotation_values reads
+
+        Parameters
+        ----------
+        plot_type : str
+            Plot hovered (e.g. map)
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+        zstat : str, optional
+            Name of the statistic shown, for the map
+        """
+
+        plot = getattr(self.canvas_instance.plotting, correct_plot_type_name(plot_type))
+        values = plot.get_annotation_values(annotation_index)
+        annotation = plot.get_annotation(
+            self.canvas_instance.plot_characteristics[plot_type], zstat
+        )
+
+        lines = []
+        if annotation["title"] is not None:
+            lines.append(annotation["title"])
+        for line, value in zip(annotation["lines"], values):
+            # a value without decimals (e.g. the station's name) is written as it is
+            if line["rounding"] is None:
+                lines.append("{0}: {1}".format(line["label"], value))
+            else:
+                lines.append("{0}: {1:.{2}f}".format(line["label"], value, line["rounding"]))
+
+        text_label = "<br>".join(lines)
+        if annotation["colour"] is not None:
+            text_label = '<font color="{0}">{1}</font>'.format(annotation["colour"], text_label)
+        text_label = "<p style='white-space:pre'>{0}</p>".format(text_label)
+
+        self.canvas_instance.figure.canvas.setToolTip(text_label)
 
         return None
 
