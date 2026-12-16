@@ -140,32 +140,15 @@ class TimeseriesMatplotlib(TimeseriesPlot):
             no line is shown
         """
 
-        canvas_instance = self.plotting.canvas_instance
-        active = canvas_instance.plot_elements["timeseries"]["active"]
-
-        data_labels = []
-        values = []
-        for data_label in canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                active == "bias"
-                and data_label == self.plotting.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if data_label not in canvas_instance.plot_elements["timeseries"][active].keys():
-                continue
-
-            # retrieve time and concentration, the time of the first line being the title
-            line = canvas_instance.plot_elements["timeseries"][active][data_label]["plot"][0]
-            if not data_labels:
-                time = line.get_xdata()[annotation_index["ind"][0]]
-            data_labels.append(data_label)
-            values.append(line.get_ydata()[annotation_index["ind"][0]])
-
-        if not data_labels:
+        annotation_values = self.plotting.get_line_annotation_values(
+            "timeseries", "plot", annotation_index
+        )
+        if annotation_values is None:
             return None
+        data_labels, first_line, values = annotation_values
+
+        # the time of the first line is the title
+        time = first_line.get_xdata()[annotation_index["ind"][0]]
 
         title_value = (
             time.astype("datetime64[us]").astype(datetime.datetime).strftime("%d/%m/%Y %H:%M:%S")

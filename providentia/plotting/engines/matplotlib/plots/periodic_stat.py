@@ -1,27 +1,10 @@
 """ Periodic statistic plot drawn with matplotlib """
 from ....plots.periodic_stat import PeriodicStatisticPlot
+from .periodic import PeriodicMatplotlib
 
 
-class PeriodicStatisticMatplotlib(PeriodicStatisticPlot):
+class PeriodicStatisticMatplotlib(PeriodicStatisticPlot, PeriodicMatplotlib):
     """Periodic statistic drawn with matplotlib, held by PlottingMatplotlib as self.periodic"""
-
-    def __init__(self, plotting):
-        """
-        Initialise the PeriodicStatisticMatplotlib instance.
-
-        Parameters
-        ----------
-        plotting : object
-            The plotting instance (PlottingMatplotlib) that holds this object.
-        """
-
-        super().__init__(plotting)
-
-        # axes the plot was last drawn on (one per temporal resolution) and its characteristics,
-        # set by the drawing method, so that the methods called on that plot afterwards do not
-        # need them passed
-        self.ax = None
-        self.plot_characteristics = None
 
     def make_periodic(
         self,
@@ -62,26 +45,9 @@ class PeriodicStatisticMatplotlib(PeriodicStatisticPlot):
             networkspeci, data_labels, self.plot_characteristics, plot_options, zstat
         )
 
-        # hide non-relevant resolution axes
-        for (
-            nonrelevant_temporal_resolution
-        ) in self.plotting.read_instance.periodic_nonrelevant_temporal_resolutions:
-            # get subplot axis
-            relevant_sub_ax = self.ax[nonrelevant_temporal_resolution]
-            relevant_sub_ax.axis("off")
-            relevant_sub_ax.set_visible(False)
-
-        # iterate through all relevant temporal aggregation
-        for (
-            relevant_temporal_resolution
-        ) in self.plotting.read_instance.periodic_relevant_temporal_resolutions:
-            # get subplot axis
-            relevant_sub_ax = self.ax[relevant_temporal_resolution]
-
-            # un-hide relevant resolution axis
-            relevant_sub_ax.axis("on")
-            relevant_sub_ax.set_visible(True)
-
+        # draw on the axis of each relevant temporal resolution
+        relevant_sub_axes = self.get_periodic_axes()
+        for relevant_temporal_resolution, relevant_sub_ax in relevant_sub_axes.items():
             self.draw_statistic(
                 relevant_sub_ax,
                 relevant_temporal_resolution,

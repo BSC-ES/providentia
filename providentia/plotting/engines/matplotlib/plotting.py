@@ -1121,3 +1121,55 @@ class PlottingMatplotlib(Plotting):
                 del self.canvas_instance.plot_elements[plot_type]["bias"]
 
         return None
+
+    def get_line_annotation_values(self, plot_type, line_name, annotation_index):
+        """
+        Values of the dashboard's hover box of a plot drawn as lines, at the hovered point:
+        the data labels shown (not the observations of a bias plot, nor a cleared label), the
+        first of their lines, from which each plot reads the value of its title, and the value
+        of each data label.
+
+        Parameters
+        ----------
+        plot_type : str
+            Plot hovered, as plot_elements holds it (e.g. periodic-violin).
+        line_name : str
+            Name the plot's lines are kept under in plot_elements (e.g. plot, plot_hour).
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+
+        Returns
+        -------
+        tuple or None
+            Data labels (list), first line (matplotlib Line2D) and values (list, one per data
+            label), or None when no line is shown
+        """
+
+        active = self.canvas_instance.plot_elements[plot_type]["active"]
+
+        data_labels = []
+        values = []
+        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
+            # skip observations for bias plot
+            if (
+                active == "bias"
+                and data_label == self.read_instance.observations_data_label
+            ):
+                continue
+
+            # do not annotate if plot is cleared
+            if data_label not in self.canvas_instance.plot_elements[plot_type][active].keys():
+                continue
+
+            line = self.canvas_instance.plot_elements[plot_type][active][data_label][
+                line_name
+            ][0]
+            if not data_labels:
+                first_line = line
+            data_labels.append(data_label)
+            values.append(line.get_ydata()[annotation_index["ind"][0]])
+
+        if not data_labels:
+            return None
+
+        return data_labels, first_line, values

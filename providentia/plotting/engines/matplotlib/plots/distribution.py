@@ -129,32 +129,14 @@ class DistributionMatplotlib(DistributionPlot):
             label), or None when no line is shown
         """
 
-        canvas_instance = self.plotting.canvas_instance
-        active = canvas_instance.plot_elements["distribution"]["active"]
-
-        data_labels = []
-        values = []
-        for data_label in canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                active == "bias"
-                and data_label == self.plotting.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if data_label not in canvas_instance.plot_elements["distribution"][active].keys():
-                continue
-
-            # retrieve concentration and density, the concentration of the first line being
-            # the title
-            line = canvas_instance.plot_elements["distribution"][active][data_label]["plot"][0]
-            if not data_labels:
-                concentration = line.get_xdata()[annotation_index["ind"][0]]
-            data_labels.append(data_label)
-            values.append(line.get_ydata()[annotation_index["ind"][0]])
-
-        if not data_labels:
+        annotation_values = self.plotting.get_line_annotation_values(
+            "distribution", "plot", annotation_index
+        )
+        if annotation_values is None:
             return None
+        data_labels, first_line, values = annotation_values
+
+        # the concentration of the first line is the title
+        concentration = first_line.get_xdata()[annotation_index["ind"][0]]
 
         return data_labels, concentration, values

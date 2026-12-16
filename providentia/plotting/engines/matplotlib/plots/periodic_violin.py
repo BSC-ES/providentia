@@ -2,28 +2,11 @@
 import numpy as np
 
 from ....plots.periodic_violin import PeriodicViolinPlot
+from .periodic import PeriodicMatplotlib
 
 
-class PeriodicViolinMatplotlib(PeriodicViolinPlot):
+class PeriodicViolinMatplotlib(PeriodicViolinPlot, PeriodicMatplotlib):
     """Periodic violin drawn with matplotlib, held by PlottingMatplotlib as self.periodic_violin"""
-
-    def __init__(self, plotting):
-        """
-        Initialise the PeriodicViolinMatplotlib instance.
-
-        Parameters
-        ----------
-        plotting : object
-            The plotting instance (PlottingMatplotlib) that holds this object.
-        """
-
-        super().__init__(plotting)
-
-        # axes the plot was last drawn on (one per temporal resolution) and its characteristics,
-        # set by the drawing method, so that the methods called on that plot afterwards do not
-        # need them passed
-        self.ax = None
-        self.plot_characteristics = None
 
     def make_periodic(
         self,
@@ -61,26 +44,9 @@ class PeriodicViolinMatplotlib(PeriodicViolinPlot):
             networkspeci, data_labels, self.plot_characteristics, plot_options
         )
 
-        # hide non-relevant resolution axes
-        for (
-            nonrelevant_temporal_resolution
-        ) in self.plotting.read_instance.periodic_nonrelevant_temporal_resolutions:
-            # get subplot axis
-            relevant_sub_ax = self.ax[nonrelevant_temporal_resolution]
-            relevant_sub_ax.axis("off")
-            relevant_sub_ax.set_visible(False)
-
-        # iterate through all relevant temporal aggregation
-        for (
-            relevant_temporal_resolution
-        ) in self.plotting.read_instance.periodic_relevant_temporal_resolutions:
-            # get subplot axis
-            relevant_sub_ax = self.ax[relevant_temporal_resolution]
-
-            # un-hide relevant resolution axis
-            relevant_sub_ax.axis("on")
-            relevant_sub_ax.set_visible(True)
-
+        # draw on the axis of each relevant temporal resolution
+        relevant_sub_axes = self.get_periodic_axes()
+        for relevant_temporal_resolution, relevant_sub_ax in relevant_sub_axes.items():
             self.draw_violins(
                 relevant_sub_ax,
                 relevant_temporal_resolution,
