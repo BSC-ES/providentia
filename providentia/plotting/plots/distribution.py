@@ -54,7 +54,7 @@ class DistributionPlot(DensityPlot):
         station_statistic_range : tuple of float, optional
             Minimum and maximum of the statistic's own per-station values,
             gathered by a report across its subsections so that their pages
-            share one range (see get_station_statistic_range() in report.py).
+            share one range (see DensityPlot.get_station_statistic_range()).
             Worked out from the values being drawn when not given.
 
         Returns
@@ -543,7 +543,7 @@ class DistributionPlot(DensityPlot):
             Name of the statistic (from basic_stats or model_bias_stats).
         data_range_min, data_range_max : float, optional
             Range to calculate the distribution over, given by a report so
-            that its subsections share one (see get_station_statistic_range()
+            that its subsections share one (see DensityPlot.get_station_statistic_range()
             in report.py). Taken from the statistic's own values when not given.
 
         Returns

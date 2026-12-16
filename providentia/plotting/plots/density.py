@@ -2,9 +2,13 @@
 import numpy as np
 
 from ...dashboard.components.legend import Legend
-from ...statistics import calculate_statistic, get_selected_station_count
+from ...statistics import (
+    boxplot_inner_fences,
+    calculate_statistic,
+    get_selected_station_count,
+)
 from ...warnings_prv import show_message
-from ..plot_aux import get_hex_code
+from ..plot_aux import get_hex_code, histogram_bin_target
 
 
 class DensityPlot:
@@ -260,6 +264,152 @@ class DensityPlot:
         cut_data_labels = [dl for dl in cut_data_labels if dl in label_data]
 
         return label_data, cut_data_labels, bias
+
+    def get_station_statistic_stats(self):
+        """
+        Get the statistics that "distribution-<stat>"/"histogram-<stat>" pages
+        of this section will be drawn over, e.g. "r" for "histogram-r_bias".
+
+        Returns
+        -------
+        list of str
+            Statistic names, without duplicates
+        """
+
+        stats = []
+        for plot_type in self.plotting.read_instance.summary_plots_to_make:
+            base_plot_type = plot_type.split("_")[0]
+            if "-" not in base_plot_type:
+                continue
+            base, stat = base_plot_type.split("-", 1)
+            if (base in ["distribution", "histogram"]) and (stat not in stats):
+                stats.append(stat)
+
+        return stats
+
+    def update_station_statistic_range(self, networkspeci):
+        """
+        Keep track of the range each statistic's own per-station values cover
+        across the subsections of this section, how far up and down the axis
+        they reach, and the widest bins any subsection wants for them.
+
+        Gathered for the same reason the data ranges and bins of the raw pages
+        are (see HistogramPlot.update_histogram_bin_target()): a
+        "distribution-<stat>"/"histogram-<stat>" page following only its own
+        subsection's values would be drawn on its own axis, and the pages are
+        meant to be read against one another. The widest bins are taken rather than the
+        narrowest for that same reason - bins fine enough for a subsection
+        holding every station would leave one holding a handful as noise.
+
+        Parameters
+        ----------
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3)
+        """
+
+        read_instance = self.plotting.read_instance
+
+        if not self.plotting.canvas_instance.selected_station_data.get(networkspeci):
+            return None
+
+        for stat in read_instance.station_statistic_stats:
+            # a modbias stat (e.g. r, MB) compares a model against the
+            # observations, so it needs both to be loaded and paired - the
+            # page itself is not made without them either
+            if (stat in read_instance.modbias_stats) and (
+                (not read_instance.temporal_colocation)
+                or (len(read_instance.data_labels) == 1)
+            ):
+                continue
+
+            label_data = self._station_statistic_label_data(
+                networkspeci, read_instance.data_labels, stat
+            )
+            values = np.concatenate(
+                [data for data in label_data.values() if data.size > 0]
+                or [np.array([], dtype=np.float32)]
+            )
+            if values.size == 0:
+                continue
+
+            width, fence = histogram_bin_target(values)
+            lower_fence, _ = boxplot_inner_fences(values)
+            (
+                current_min,
+                current_max,
+                current_lower_fence,
+                current_fence,
+                current_width,
+            ) = read_instance.station_statistic_range_summary.get(
+                (networkspeci, stat), (np.inf, -np.inf, np.inf, -np.inf, 0)
+            )
+            if np.isfinite(lower_fence) and (lower_fence < current_lower_fence):
+                current_lower_fence = lower_fence
+            if np.isfinite(fence) and (fence > current_fence):
+                current_fence = fence
+            if np.isfinite(width) and (width > current_width):
+                current_width = width
+            read_instance.station_statistic_range_summary[(networkspeci, stat)] = (
+                min(float(np.nanmin(values)), current_min),
+                max(float(np.nanmax(values)), current_max),
+                current_lower_fence,
+                current_fence,
+                current_width,
+            )
+
+        return None
+
+    def get_station_statistic_range(
+        self, plotting_paradigm, networkspeci, stat, trim=False
+    ):
+        """
+        Get the range gathered across subsections for a
+        "distribution-<stat>"/"histogram-<stat>" page, if there is one.
+
+        Parameters
+        ----------
+        plotting_paradigm : str
+            'summary' or 'station'
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3)
+        stat : str or None
+            Statistic the page is drawn over, None for a raw-value page
+        trim : bool, default False
+            Hold both ends of the range back to the inner Tukey fences, as
+            the histogram does - the distribution covers the values as they
+            are, in every mode
+
+        Returns
+        -------
+        tuple of float or None
+            Minimum and maximum of the statistic's per-station values, and the
+            widest bins any subsection wanted for them. None where the page is
+            drawn over the raw values, or is a station page (drawn over a
+            single station, which has no spread across stations to show)
+        """
+
+        if (stat is None) or (plotting_paradigm != "summary"):
+            return None
+
+        stat_range = self.plotting.read_instance.station_statistic_range_summary.get(
+            (networkspeci, stat)
+        )
+        if stat_range is None:
+            return None
+
+        range_min, range_max, lower_fence, fence, width = stat_range
+
+        # both ends of the axis are held back to where the values actually
+        # are - the concentration pages hold back only the top, as a species
+        # has its long tail there, where a statistic can have one at either
+        # end (see make_histogram())
+        if trim:
+            if range_min < fence < range_max:
+                range_max = fence
+            if range_min < lower_fence < range_max:
+                range_min = lower_fence
+
+        return range_min, range_max, width
 
     def get_annotation(self, data_labels, plot_characteristics, zstat=None):
         """

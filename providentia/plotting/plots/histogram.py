@@ -5,6 +5,7 @@ import pandas as pd
 from ...read_aux import drop_nans
 from ...statistics import boxplot_inner_fences
 from ...warnings_prv import show_message
+from ..plot_aux import histogram_bin_target
 from .density import DensityPlot
 
 
@@ -55,7 +56,7 @@ class HistogramPlot(DensityPlot):
             Minimum and maximum of the statistic's own per-station values,
             gathered by a report across its subsections so that their pages
             share one range and one set of bins (see
-            get_station_statistic_range() in report.py, which `n_bins` is
+            DensityPlot.get_station_statistic_range(), which `n_bins` is
             gathered alongside). Worked out from the values being drawn when
             not given.
 
@@ -394,3 +395,37 @@ class HistogramPlot(DensityPlot):
             return np.linspace(data_range_min, data_range_max, min_bins + 1)
 
         return start + (np.arange(n_bins + 1) * (steps * min_resolution))
+
+    def update_histogram_bin_target(self, networkspeci, widths, fences):
+        """
+        Keep track of the widest bins any subsection of this section wants for
+        a networkspeci, and of how far up the axis its values reach.
+
+        Every page of a report is drawn with one set of bins, so that the
+        counts on them can be read against one another. The widest bins asked
+        for are taken rather than the narrowest, as bins fine enough for the
+        richest subsection would leave the sparsest as noise.
+
+        Parameters
+        ----------
+        networkspeci : str
+            Current networkspeci (e.g. EBAS|sconco3)
+        widths : dict
+            Widest bin wanted so far, per networkspeci
+        fences : dict
+            Highest upper inner Tukey fence so far, per networkspeci
+        """
+
+        selected_station_data = self.plotting.canvas_instance.selected_station_data
+        if not selected_station_data.get(networkspeci):
+            return None
+
+        width, fence = histogram_bin_target(
+            selected_station_data[networkspeci]["flat"].flatten()
+        )
+        if np.isfinite(width) and (width > widths[networkspeci]):
+            widths[networkspeci] = width
+        if np.isfinite(fence) and (fence > fences[networkspeci]):
+            fences[networkspeci] = fence
+
+        return None
