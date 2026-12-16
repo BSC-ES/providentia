@@ -143,10 +143,24 @@ def test_make_table(inst, statistic_mode, network_type):
 def test_make_periodic(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "periodic-r")
 
+    # hover box of the dashboard, with the temporal resolution as its title
+    for resolution in inst.periodic_relevant_temporal_resolutions:
+        annotation = check_annotation(inst, "periodic", resolution)
+        assert annotation["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
+            resolution
+        ]
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_periodic_violin(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "periodic-violin")
+
+    # hover box of the dashboard, with the temporal resolution as its title
+    for resolution in inst.periodic_relevant_temporal_resolutions:
+        annotation = check_annotation(inst, "periodic-violin", resolution)
+        assert annotation["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
+            resolution
+        ]
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)

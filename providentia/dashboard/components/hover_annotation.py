@@ -316,12 +316,13 @@ class HoverAnnotation(object):
                     if plot_type in ["timeseries", "distribution", "histogram"]:
                         self.show_line_annotation(plot_type, annotation_index)
                         return None
+                    if plot_type in ["periodic", "periodic-violin"]:
+                        self.show_line_annotation(plot_type, annotation_index, resolution)
+                        return None
                     func = getattr(
                         self, "update_{}_annotation".format(correct_plot_type_name(plot_type))
                     )
-                    if plot_type in ["periodic", "periodic-violin"]:
-                        func(annotation_index, resolution)
-                    elif plot_type in [
+                    if plot_type in [
                         "fairmode-target",
                         "fairmode-statsummary",
                         "scatter",
@@ -743,190 +744,7 @@ class HoverAnnotation(object):
 
         return None
 
-    def update_periodic_annotation(self, annotation_index, resolution):
-        """
-        Update the tooltip annotation for a hovered point on the periodic plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        resolution : str
-            Temporal resolution
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["periodic"]["active"] == "bias"
-                and data_label
-                == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["periodic"][
-                    self.canvas_instance.plot_elements["periodic"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # retrieve time and concentration
-            line = self.canvas_instance.plot_elements["periodic"][
-                self.canvas_instance.plot_elements["periodic"]["active"]
-            ][data_label]["plot_" + resolution][0]
-            time = line.get_xdata()[annotation_index["ind"][0]]
-            concentration = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # create annotation text
-                if resolution == "hour":
-                    resolution_text = "Hour"
-                    time_text = time
-                else:
-                    time_options = [
-                        self.canvas_instance.temporal_axis_mapping_dict["long"][
-                            resolution
-                        ][xtick]
-                        for xtick in self.canvas_instance.periodic_xticks[resolution]
-                    ]
-                    if resolution == "dayofweek":
-                        time_text = time_options[time]
-                        resolution_text = "Day"
-                    elif resolution == "month":
-                        time_text = time_options[time - 1]
-                        resolution_text = "Month"
-                text_label += ("<p style='white-space:pre'><i>{0}: {1}</i>").format(
-                    resolution_text, time_text
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                concentration,
-                self.canvas_instance.plot_characteristics["periodic"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
-
-        return None
-
-    def update_periodic_violin_annotation(self, annotation_index, resolution):
-        """
-        Update the tooltip annotation for a hovered point on the periodic violin plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        resolution : str
-            Temporal resolution
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["periodic-violin"]["active"]
-                == "bias"
-                and data_label
-                == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["periodic-violin"][
-                    self.canvas_instance.plot_elements["periodic-violin"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # retrieve time and concentration
-            line = self.canvas_instance.plot_elements["periodic-violin"][
-                self.canvas_instance.plot_elements["periodic-violin"]["active"]
-            ][data_label]["Median_plot_" + resolution][0]
-            time = line.get_xdata()[annotation_index["ind"][0]]
-            concentration = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # create annotation text
-                if resolution == "hour":
-                    resolution_text = "Hour"
-                    time_text = time
-                else:
-                    time_options = [
-                        self.canvas_instance.temporal_axis_mapping_dict["long"][
-                            resolution
-                        ][xtick]
-                        for xtick in self.canvas_instance.periodic_xticks[resolution]
-                    ]
-                    if resolution == "dayofweek":
-                        time_text = time_options[time]
-                        resolution_text = "Day"
-                    elif resolution == "month":
-                        time_text = time_options[time - 1]
-                        resolution_text = "Month"
-                text_label += ("<p style='white-space:pre'><i>{0}: {1}</i>").format(
-                    resolution_text, time_text
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                concentration,
-                self.canvas_instance.plot_characteristics["periodic-violin"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
-
-        return None
-
-    def show_line_annotation(self, plot_type, annotation_index):
+    def show_line_annotation(self, plot_type, annotation_index, resolution=None):
         """
         Show the hover box of a plot with the vertical line: its title with the value under
         the pointer, then one line per data label in its colour with its value, as the
@@ -939,16 +757,26 @@ class HoverAnnotation(object):
             Plot hovered (e.g. timeseries)
         annotation_index : dict
             Dictionary containing the index of the hovered point
+        resolution : str, optional
+            Temporal resolution hovered, for the periodic plots (hour, dayofweek, month)
         """
 
-        plot = getattr(self.canvas_instance.plotting, plot_type)
-        annotation_values = plot.get_annotation_values(annotation_index)
+        # the object of the plot, e.g. plotting.periodic_violin for periodic-violin
+        plot = getattr(self.canvas_instance.plotting, correct_plot_type_name(plot_type))
+        plot_characteristics = self.canvas_instance.plot_characteristics[plot_type]
+
+        # the periodic plots' box depends on the temporal resolution hovered
+        if resolution is None:
+            annotation_values = plot.get_annotation_values(annotation_index)
+        else:
+            annotation_values = plot.get_annotation_values(annotation_index, resolution)
         if annotation_values is None:
             return None
         data_labels, title_value, values = annotation_values
-        annotation = plot.get_annotation(
-            data_labels, self.canvas_instance.plot_characteristics[plot_type]
-        )
+        if resolution is None:
+            annotation = plot.get_annotation(data_labels, plot_characteristics)
+        else:
+            annotation = plot.get_annotation(data_labels, plot_characteristics, resolution)
         # a number (e.g. the concentration of the distribution) has the decimals of the
         # values, a text (e.g. the time of the timeseries) is already written
         if not isinstance(title_value, str):

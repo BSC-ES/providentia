@@ -9,6 +9,7 @@ from pandas.testing import assert_frame_equal
 import xarray as xr
 from pypdf import PdfReader
 
+from providentia.auxiliar import correct_plot_type_name
 from providentia.dashboard.components.legend import Legend
 from providentia.plotting.plot_aux import get_hex_code
 from providentia.statistics import get_z_statistic_info
@@ -39,13 +40,18 @@ def read_data(inst, path):
     assert generated_output.size != 0
 
 
-def check_annotation(inst, plot_type):
-    """Check what the hover box of the plot says (get_annotation of the plot): a line per
-    data label with its legend label and colour, and the decimals of the plot
-    characteristics. Gives the annotation, for the test of the plot to check its title"""
+def check_annotation(inst, plot_type, *annotation_args):
+    """Check what the hover box of the plot says (get_annotation of the plot, with
+    annotation_args after the data labels and plot characteristics, e.g. the temporal
+    resolution of a periodic plot): a line per data label with its legend label and colour,
+    and the decimals of the plot characteristics. Gives the annotation, for the test of the
+    plot to check its title"""
 
-    plot_object = getattr(inst.plotting, plot_type)
-    annotation = plot_object.get_annotation(inst.data_labels, plot_object.plot_characteristics)
+    # the object of the plot, e.g. plotting.periodic_violin for periodic-violin
+    plot_object = getattr(inst.plotting, correct_plot_type_name(plot_type))
+    annotation = plot_object.get_annotation(
+        inst.data_labels, plot_object.plot_characteristics, *annotation_args
+    )
 
     assert annotation["lines"] == [
         {

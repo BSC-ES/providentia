@@ -6,6 +6,23 @@ from .periodic import PeriodicMatplotlib
 class PeriodicStatisticMatplotlib(PeriodicStatisticPlot, PeriodicMatplotlib):
     """Periodic statistic drawn with matplotlib, held by PlottingMatplotlib as self.periodic"""
 
+    def __init__(self, plotting):
+        """
+        Initialise the PeriodicStatisticMatplotlib instance.
+
+        Parameters
+        ----------
+        plotting : object
+            The plotting instance (PlottingMatplotlib) that holds this object.
+        """
+
+        super().__init__(plotting)
+
+        # where the dashboard keeps the lines this plot draws (see track_plot_elements), which
+        # the hover reads
+        self.plot_type = "periodic"
+        self.line_name = "plot_{}"
+
     def make_periodic(
         self,
         relevant_axis,
