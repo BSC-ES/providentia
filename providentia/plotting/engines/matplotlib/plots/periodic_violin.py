@@ -1,15 +1,15 @@
-""" Periodic plots (periodic statistic and periodic violin) drawn with matplotlib """
+""" Periodic violin plot drawn with matplotlib """
 import numpy as np
 
-from ....plots.periodic import PeriodicPlot
+from ....plots.periodic_violin import PeriodicViolinPlot
 
 
-class PeriodicMatplotlib(PeriodicPlot):
-    """Periodic plots drawn with matplotlib, held by PlottingMatplotlib as self.periodic"""
+class PeriodicViolinMatplotlib(PeriodicViolinPlot):
+    """Periodic violin drawn with matplotlib, held by PlottingMatplotlib as self.periodic_violin"""
 
     def __init__(self, plotting):
         """
-        Initialise the PeriodicMatplotlib instance.
+        Initialise the PeriodicViolinMatplotlib instance.
 
         Parameters
         ----------
@@ -32,10 +32,10 @@ class PeriodicMatplotlib(PeriodicPlot):
         data_labels,
         plot_characteristics,
         plot_options,
-        zstat=None,
     ):
         """
-        Renders periodic cycles as either line plots or split-violin distributions across temporal resolutions.
+        Renders the distribution of each period as a violin, with its median, per data label, on
+        every relevant temporal resolution.
 
         Parameters
         ----------
@@ -49,17 +49,16 @@ class PeriodicMatplotlib(PeriodicPlot):
             Plot characteristics.
         plot_options : list
             Options to configure plot.
-        zstat : str, optional
-            Statistic to plot; the periodic violin when not given.
         """
 
         # keep the axes drawn on and its characteristics for the methods called on this plot afterwards
         self.ax = relevant_axis
         self.plot_characteristics = plot_characteristics
 
-        # get the data labels to draw and the data of every relevant temporal resolution
-        cut_data_labels, minimum_bias, resolutions_data = self.get_data(
-            networkspeci, data_labels, self.plot_characteristics, plot_options, zstat=zstat
+        # get the data labels to draw and the medians and PDFs of every relevant temporal
+        # resolution
+        cut_data_labels, resolutions_data = self.get_data(
+            networkspeci, data_labels, self.plot_characteristics, plot_options
         )
 
         # hide non-relevant resolution axes
@@ -82,25 +81,13 @@ class PeriodicMatplotlib(PeriodicPlot):
             relevant_sub_ax.axis("on")
             relevant_sub_ax.set_visible(True)
 
-            # violin plot type?
-            if zstat is None:
-                self.draw_violins(
-                    relevant_sub_ax,
-                    relevant_temporal_resolution,
-                    cut_data_labels,
-                    resolutions_data[relevant_temporal_resolution],
-                    plot_options,
-                )
-            # periodic plot type
-            else:
-                self.draw_statistic(
-                    relevant_sub_ax,
-                    relevant_temporal_resolution,
-                    cut_data_labels,
-                    resolutions_data[relevant_temporal_resolution],
-                    minimum_bias,
-                    "bias" in plot_options,
-                )
+            self.draw_violins(
+                relevant_sub_ax,
+                relevant_temporal_resolution,
+                cut_data_labels,
+                resolutions_data[relevant_temporal_resolution],
+                plot_options,
+            )
 
     def draw_violins(
         self,
@@ -265,73 +252,4 @@ class PeriodicMatplotlib(PeriodicPlot):
                     "Median_plot_{}".format(relevant_temporal_resolution),
                     median_plots,
                     bias=False,
-                )
-
-    def draw_statistic(
-        self,
-        relevant_sub_ax,
-        relevant_temporal_resolution,
-        cut_data_labels,
-        resolution_data,
-        minimum_bias,
-        bias,
-    ):
-        """
-        Draws the periodic statistic of one temporal resolution: a line per data label,
-        and for a bias statistic, the line/s of minimum bias across the x axis.
-
-        Parameters
-        ----------
-        relevant_sub_ax : object
-            Axis of the temporal resolution.
-        relevant_temporal_resolution : str
-            Temporal resolution (hour, dayofweek, month).
-        cut_data_labels : list
-            Data labels to draw, in order.
-        resolution_data : dict
-            The periods of the resolution and the statistic of each, from get_data.
-        minimum_bias : list or None
-            Value/s of minimum bias of a bias statistic; None for any other statistic.
-        bias : bool
-            Whether "bias" is in the plot options.
-        """
-
-        # plot horizontal line/s across x axis at value/s of minimum model bias (if bias statistic)
-        if minimum_bias is not None:
-            bias_lines = []
-            for mb in minimum_bias:
-                bias_lines += [
-                    relevant_sub_ax.axhline(
-                        y=mb, **self.plot_characteristics["bias_line"]
-                    )
-                ]
-            # track plot elements
-            if self.plotting.read_instance.mode not in ["report"]:
-                self.plotting.track_plot_elements(
-                    "ALL",
-                    "periodic",
-                    "bias_line_{}".format(relevant_temporal_resolution),
-                    bias_lines,
-                    bias=bias,
-                )
-
-        # iterate through data labels and plot the statistic
-        for data_label_ii, data_label in enumerate(cut_data_labels):
-            # make plot; kept on the plotting object, where the hover looks for it
-            self.plotting.periodic_plots = relevant_sub_ax.plot(
-                resolution_data["periods"],
-                resolution_data["stats"][:, data_label_ii],
-                color=self.plotting.read_instance.plotting_params[data_label]["colour"],
-                zorder=self.plotting.read_instance.plotting_params[data_label]["zorder"],
-                **self.plot_characteristics["plot"],
-            )
-
-            # track plot elements
-            if self.plotting.read_instance.mode not in ["report"]:
-                self.plotting.track_plot_elements(
-                    data_label,
-                    "periodic",
-                    "plot_{}".format(relevant_temporal_resolution),
-                    self.plotting.periodic_plots,
-                    bias=bias,
                 )

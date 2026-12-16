@@ -23,7 +23,8 @@ from .plots.scatter import ScatterMatplotlib
 from .plots.metadata import MetadataMatplotlib
 from .plots.boxplot import BoxplotMatplotlib
 from .plots.histogram import HistogramMatplotlib
-from .plots.periodic import PeriodicMatplotlib
+from .plots.periodic_stat import PeriodicStatisticMatplotlib
+from .plots.periodic_violin import PeriodicViolinMatplotlib
 from .plots.taylor import TaylorMatplotlib
 from .plots.fairmode_target import FairmodeTargetMatplotlib
 from .plots.table_heatmap import TableHeatmapMatplotlib
@@ -59,7 +60,8 @@ class PlottingMatplotlib(Plotting):
         self.metadata = MetadataMatplotlib(self)
         self.boxplot = BoxplotMatplotlib(self)
         self.histogram = HistogramMatplotlib(self)
-        self.periodic = PeriodicMatplotlib(self)
+        self.periodic = PeriodicStatisticMatplotlib(self)
+        self.periodic_violin = PeriodicViolinMatplotlib(self)
         self.taylor = TaylorMatplotlib(self)
         self.fairmode_target = FairmodeTargetMatplotlib(self)
         self.heatmap = TableHeatmapMatplotlib(self)
@@ -812,7 +814,8 @@ class PlottingMatplotlib(Plotting):
         zstat=None,
     ):
         """
-        Draws the periodic statistic or the periodic violin, see PeriodicMatplotlib.make_periodic.
+        Draws the periodic statistic (see PeriodicStatisticMatplotlib.make_periodic) or the
+        periodic violin (see PeriodicViolinMatplotlib.make_periodic).
 
         Parameters
         ----------
@@ -830,13 +833,22 @@ class PlottingMatplotlib(Plotting):
             Statistic to plot; the periodic violin when not given.
         """
 
+        # the periodic violin when there is no statistic
+        if zstat is None:
+            return self.periodic_violin.make_periodic(
+                relevant_axis,
+                networkspeci,
+                data_labels,
+                plot_characteristics,
+                plot_options,
+            )
         return self.periodic.make_periodic(
             relevant_axis,
             networkspeci,
             data_labels,
             plot_characteristics,
             plot_options,
-            zstat=zstat,
+            zstat,
         )
 
     def make_taylor(
