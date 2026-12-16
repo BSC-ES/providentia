@@ -134,3 +134,54 @@ class HistogramMatplotlib(HistogramPlot):
                 )
 
         return None
+
+    def get_annotation_values(self, annotation_index):
+        """
+        Values of the hover box of the dashboard's histogram at the hovered point, read from
+        the steps drawn: the data labels shown, the centre of the hovered bin and the density
+        of each data label.
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+
+        Returns
+        -------
+        tuple or None
+            Data labels (list), centre of the hovered bin (float) and densities (list, one per
+            data label), or None when no step is shown
+        """
+
+        canvas_instance = self.plotting.canvas_instance
+        active = canvas_instance.plot_elements["histogram"]["active"]
+
+        data_labels = []
+        values = []
+        for data_label in canvas_instance.plot_elements["data_labels_active"]:
+            # skip observations for bias plot
+            if (
+                active == "bias"
+                and data_label == self.plotting.read_instance.observations_data_label
+            ):
+                continue
+
+            # do not annotate if plot is cleared
+            if data_label not in canvas_instance.plot_elements["histogram"][active].keys():
+                continue
+
+            # the picked vertex is a bin edge, not its centre - convert; the last vertex just
+            # repeats the final edge, fold it back. Every data label shares the bin edges, so
+            # the centre of the first is the title
+            line = canvas_instance.plot_elements["histogram"][active][data_label]["plot"][0]
+            if not data_labels:
+                edges = line.get_xdata()
+                bin_ind = min(annotation_index["ind"][0], len(edges) - 2)
+                concentration = (edges[bin_ind] + edges[bin_ind + 1]) / 2.0
+            data_labels.append(data_label)
+            values.append(line.get_ydata()[annotation_index["ind"][0]])
+
+        if not data_labels:
+            return None
+
+        return data_labels, concentration, values

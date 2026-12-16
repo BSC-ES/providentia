@@ -5,29 +5,14 @@ from scipy.signal import convolve
 from scipy.signal.windows import gaussian
 from scipy.sparse import coo_matrix
 
-from ...dashboard.components.legend import Legend
 from ...read_aux import drop_nans
 from ...statistics import boxplot_inner_fences, group_periodic
 from ...warnings_prv import show_message
-from ..plot_aux import get_hex_code
+from .density import DensityPlot
 
 
-class DistributionPlot:
+class DistributionPlot(DensityPlot):
     """Distribution data; each engine's distribution class inherits it and draws"""
-
-    def __init__(self, plotting):
-        """
-        Initialise the DistributionPlot instance.
-
-        Parameters
-        ----------
-        plotting : object
-            The plotting instance (PlottingMatplotlib or PlottingPlotly) that holds this object,
-            with the read and canvas instances, the plot element tracking and the station
-            statistic helpers.
-        """
-
-        self.plotting = plotting
 
     def get_data(
         self,
@@ -89,25 +74,9 @@ class DistributionPlot:
             The sampled PDF values for each data label and period.
         """
 
-        # determine if 'bias' in plot_options
-        if "bias" in plot_options:
-            bias = True
-        else:
-            bias = False
-
-        # if 'obs' in plot_options, set data labels to just observations label
-        if "obs" in plot_options:
-            data_labels = [self.plotting.read_instance.observations_data_label]
-
-        # get valid data labels for networkspeci
-        valid_data_labels = self.plotting.canvas_instance.selected_station_data_labels[
-            networkspeci
-        ]
-
-        # cut data_labels for those in valid data labels
-        cut_data_labels = [
-            data_label for data_label in data_labels if data_label in valid_data_labels
-        ]
+        cut_data_labels, valid_data_labels, bias = self.get_data_labels(
+            networkspeci, data_labels, plot_options
+        )
 
         # "Station statistic" plots a statistic's own per-station values -
         # not offered alongside periodic-violin
@@ -115,7 +84,7 @@ class DistributionPlot:
         if (station_statistic not in (None, "", "None")) and (
             violin_resolution is None
         ):
-            station_statistic_action = self.plotting._resolve_station_statistic(
+            station_statistic_action = self._resolve_station_statistic(
                 "distribution", plot_characteristics, station_statistic, networkspeci
             )
             if station_statistic_action == "skip":
@@ -586,22 +555,9 @@ class DistributionPlot:
 
         observations_label = self.plotting.read_instance.observations_data_label
 
-        if station_statistic in self.plotting.read_instance.modbias_stats:
-            bias = False
-
-        label_data = self.plotting._station_statistic_label_data(
-            networkspeci, cut_data_labels, station_statistic
+        label_data, cut_data_labels, bias = self.get_station_statistic_values(
+            networkspeci, cut_data_labels, station_statistic, bias
         )
-
-        # "bias" needs observations' own values even if not among the labels
-        if bias and (observations_label not in label_data):
-            label_data.update(
-                self.plotting._station_statistic_label_data(
-                    networkspeci, [observations_label], station_statistic
-                )
-            )
-
-        cut_data_labels = [dl for dl in cut_data_labels if dl in label_data]
 
         pooled_data = np.concatenate(
             [data for data in label_data.values() if data.size > 0]
@@ -691,51 +647,3 @@ class DistributionPlot:
             PDFs_sampled[data_label] = PDF_sampled
 
         return x_grid, PDFs_sampled, bias
-
-    def get_annotation(self, data_labels, plot_characteristics, zstat=None):
-        """
-        What the hover box of the distribution says, the same for every engine: what the x
-        axis holds as its title (the statistic of a "distribution-<stat>" plot or of the
-        "Station statistic", as get_data takes them, otherwise the species), then one line
-        per data label, with its display label in its colour. Each engine puts the values in
-        and shows it.
-
-        Parameters
-        ----------
-        data_labels : list
-            Data labels shown in the box, in its order.
-        plot_characteristics : dict
-            Plot characteristics, with the "Station statistic" (station_statistic) and the
-            decimals of the values (marker_annotate_rounding), which only the dashboard has,
-            so 2 when they are not given.
-        zstat : str, optional
-            Statistic of a "distribution-<stat>" plot, see get_data.
-
-        Returns
-        -------
-        dict
-            "title" (str), "lines" (list of dict with "label" and "colour", a hex code) and
-            "rounding" (int).
-        """
-
-        read_instance = self.plotting.read_instance
-
-        # the x axis holds the statistic's own values, not the species
-        station_statistic = zstat or plot_characteristics.get("station_statistic")
-        if station_statistic not in (None, "", "None"):
-            stats_dict = {**read_instance.basic_stats, **read_instance.modbias_stats}
-            title = stats_dict[station_statistic]["label"]
-        else:
-            title = read_instance.species[0]
-
-        return {
-            "title": title,
-            "lines": [
-                {
-                    "label": Legend.get_display_label(read_instance, data_label),
-                    "colour": get_hex_code(read_instance.plotting_params[data_label]["colour"]),
-                }
-                for data_label in data_labels
-            ],
-            "rounding": plot_characteristics.get("marker_annotate_rounding", 2),
-        }

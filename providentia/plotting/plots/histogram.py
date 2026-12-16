@@ -5,23 +5,11 @@ import pandas as pd
 from ...read_aux import drop_nans
 from ...statistics import boxplot_inner_fences
 from ...warnings_prv import show_message
+from .density import DensityPlot
 
 
-class HistogramPlot:
+class HistogramPlot(DensityPlot):
     """Histogram data; the matplotlib histogram class inherits it and draws"""
-
-    def __init__(self, plotting):
-        """
-        Initialise the HistogramPlot instance.
-
-        Parameters
-        ----------
-        plotting : object
-            The plotting instance (PlottingMatplotlib) that holds this object,
-            with the read and canvas instances and the plot element tracking.
-        """
-
-        self.plotting = plotting
 
     def get_data(
         self,
@@ -80,25 +68,9 @@ class HistogramPlot:
             only the bias line can be drawn), and whether it is a bias plot.
         """
 
-        # determine if 'bias' in plot_options
-        if "bias" in plot_options:
-            bias = True
-        else:
-            bias = False
-
-        # if 'obs' in plot_options, set data labels to just observations label
-        if "obs" in plot_options:
-            data_labels = [self.plotting.read_instance.observations_data_label]
-
-        # get valid data labels for networkspeci
-        valid_data_labels = self.plotting.canvas_instance.selected_station_data_labels[
-            networkspeci
-        ]
-
-        # cut data_labels for those in valid data labels
-        cut_data_labels = [
-            data_label for data_label in data_labels if data_label in valid_data_labels
-        ]
+        cut_data_labels, valid_data_labels, bias = self.get_data_labels(
+            networkspeci, data_labels, plot_options
+        )
 
         observations_label = self.plotting.read_instance.observations_data_label
 
@@ -106,7 +78,7 @@ class HistogramPlot:
         station_statistic = zstat or plot_characteristics.get("station_statistic")
         station_statistic_active = station_statistic not in (None, "", "None")
         if station_statistic_active:
-            station_statistic_action = self.plotting._resolve_station_statistic(
+            station_statistic_action = self._resolve_station_statistic(
                 "histogram", plot_characteristics, station_statistic, networkspeci
             )
             if station_statistic_action == "skip":
@@ -118,23 +90,9 @@ class HistogramPlot:
         shared_stat_range = False
 
         if station_statistic_active:
-            # a modbias stat (e.g. MB, r) has no "bias" version of its own
-            if station_statistic in self.plotting.read_instance.modbias_stats:
-                bias = False
-
-            label_data = self.plotting._station_statistic_label_data(
-                networkspeci, cut_data_labels, station_statistic
+            label_data, cut_data_labels, bias = self.get_station_statistic_values(
+                networkspeci, cut_data_labels, station_statistic, bias
             )
-
-            # "bias" needs observations' own values even if not among the labels
-            if bias and (observations_label not in label_data):
-                label_data.update(
-                    self.plotting._station_statistic_label_data(
-                        networkspeci, [observations_label], station_statistic
-                    )
-                )
-
-            cut_data_labels = [dl for dl in cut_data_labels if dl in label_data]
 
             # a StdDev or a percentage bias lives on a different scale to the
             # concentrations the range passed for the raw values is measured

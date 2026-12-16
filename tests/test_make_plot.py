@@ -107,6 +107,10 @@ def test_make_distribution(inst, statistic_mode, network_type):
 def test_make_histogram(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "histogram", ["annotate"])
 
+    # hover box of the dashboard, with the species as its title
+    annotation = check_annotation(inst, "histogram")
+    assert annotation["title"] == inst.species[0]
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_statsummary(inst, statistic_mode, network_type):

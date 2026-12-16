@@ -313,7 +313,7 @@ class HoverAnnotation(object):
                     self.xdata = event.xdata
 
                     # update annotation and show vline
-                    if plot_type in ["timeseries", "distribution"]:
+                    if plot_type in ["timeseries", "distribution", "histogram"]:
                         self.show_line_annotation(plot_type, annotation_index)
                         return None
                     func = getattr(
@@ -657,101 +657,6 @@ class HoverAnnotation(object):
 
         # update tooltip
         self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_histogram_annotation(self, annotation_index):
-        """
-        Update the tooltip annotation for a hovered bin on the histogram plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["histogram"]["active"] == "bias"
-            ) and (
-                data_label == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["histogram"][
-                    self.canvas_instance.plot_elements["histogram"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # the picked vertex is a bin edge, not its centre - convert;
-            # the last vertex just repeats the final edge, fold it back
-            line = self.canvas_instance.plot_elements["histogram"][
-                self.canvas_instance.plot_elements["histogram"]["active"]
-            ][data_label]["plot"][0]
-            edges = line.get_xdata()
-            bin_ind = min(annotation_index["ind"][0], len(edges) - 2)
-            concentration = (edges[bin_ind] + edges[bin_ind + 1]) / 2.0
-            density = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # "Station statistic" x-axis is the stat's own label, not the species
-                station_statistic = self.canvas_instance.plot_characteristics[
-                    "histogram"
-                ].get("station_statistic")
-                if station_statistic not in (None, "", "None"):
-                    stats_dict = {
-                        **self.canvas_instance.read_instance.basic_stats,
-                        **self.canvas_instance.read_instance.modbias_stats,
-                    }
-                    x_label = stats_dict[station_statistic]["label"]
-                else:
-                    x_label = self.canvas_instance.read_instance.species[0]
-
-                # create annotation text
-                text_label += (
-                    "<p style='white-space:pre'><i>{0}: {1:.{2}f}</i>"
-                ).format(
-                    x_label,
-                    concentration,
-                    self.canvas_instance.plot_characteristics["histogram"][
-                        "marker_annotate_rounding"
-                    ],
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                density,
-                self.canvas_instance.plot_characteristics["histogram"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
 
         return None
 

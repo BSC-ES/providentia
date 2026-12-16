@@ -1704,7 +1704,7 @@ class Canvas(FigureCanvas):
                         "station_statistic"
                     )
                     if station_statistic not in (None, "", "None"):
-                        self.plotting._resolve_station_statistic(
+                        getattr(self.plotting, plot_type)._resolve_station_statistic(
                             plot_type,
                             self.plot_characteristics[plot_type],
                             station_statistic,

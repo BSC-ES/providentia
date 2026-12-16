@@ -2391,7 +2391,7 @@ class Report:
             ):
                 continue
 
-            label_data = self.plotting._station_statistic_label_data(
+            label_data = self.plotting.distribution._station_statistic_label_data(
                 networkspeci, self.data_labels, stat
             )
             values = np.concatenate(
