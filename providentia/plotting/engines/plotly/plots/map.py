@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 import yaml
 
 from providentia.auxiliar import PROVIDENTIA_ROOT, join, get_map_colours
-from ....plot_aux import map_markers
+from ....plot_aux import get_point_annotation_lines, map_markers
 from ....plots.map import MapPlot
 from .....statistics import generate_colourbar_detail
 
@@ -298,18 +298,23 @@ class MapPlotly(MapPlot):
                 )
 
             # hover box with the lines of the dashboard, and the grid value if there is one
+            # (none for a station outside the grid)
+            annotation = self.get_annotation(self.plot_characteristics, zstat, grid=plot_grid)
             hover_texts = []
             for station_ii in np.flatnonzero(shown):
-                text = "Station: {}<br>Reference: {}<br>Longitude: {:.2f}<br>Latitude: {:.2f}".format(
-                    station_names[station_ii],
-                    station_references[station_ii],
-                    station_lon[station_ii],
-                    station_lat[station_ii],
+                grid_value = station_grid[station_ii]
+                lines = get_point_annotation_lines(
+                    annotation,
+                    [
+                        station_names[station_ii],
+                        station_references[station_ii],
+                        station_lon[station_ii],
+                        station_lat[station_ii],
+                        z_statistic[station_ii],
+                        grid_value if np.isfinite(grid_value) else None,
+                    ],
                 )
-                text += "<br>{}: {:.{}f}".format(zstat, z_statistic[station_ii], rounding)
-                if np.isfinite(station_grid[station_ii]):
-                    text += "<br>Grid: {:.{}f}".format(station_grid[station_ii], rounding)
-                hover_texts.append(text)
+                hover_texts.append("<br>".join(lines))
 
             # an edge separates the stations from the gridded field underneath
             marker_line = {"width": 0}

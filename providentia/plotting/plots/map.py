@@ -212,11 +212,12 @@ class MapPlot:
             )
         )
 
-    def get_annotation(self, plot_characteristics, zstat):
+    def get_annotation(self, plot_characteristics, zstat, grid=False):
         """
         What the hover box of a station on the map says, the same for every engine: no title
         and no colour, then the station's name, reference, longitude and latitude, and the
-        statistic, each with its decimals. Each engine puts the values in and shows it.
+        statistic, each with its decimals, and the value of the gridded model under the
+        station when the map shows the grid. Each engine puts the values in and shows it.
 
         Parameters
         ----------
@@ -225,6 +226,8 @@ class MapPlot:
             which only the dashboard has, so 2 when they are not given.
         zstat : str
             Name of the statistic the map shows, as the box writes it.
+        grid : bool, optional
+            Whether the map shows the grid of a gridded model, by default False.
 
         Returns
         -------
@@ -233,17 +236,16 @@ class MapPlot:
             "rounding", the decimals of the value, None for a value written as it is).
         """
 
-        return {
-            "title": None,
-            "colour": None,
-            "lines": [
-                {"label": "Station", "rounding": None},
-                {"label": "Reference", "rounding": None},
-                {"label": "Longitude", "rounding": 2},
-                {"label": "Latitude", "rounding": 2},
-                {
-                    "label": zstat,
-                    "rounding": plot_characteristics.get("marker_annotate_rounding", 2),
-                },
-            ],
-        }
+        rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+        lines = [
+            {"label": "Station", "rounding": None},
+            {"label": "Reference", "rounding": None},
+            {"label": "Longitude", "rounding": 2},
+            {"label": "Latitude", "rounding": 2},
+            {"label": zstat, "rounding": rounding},
+        ]
+        # the value of the gridded model under the station, when the map shows it
+        if grid:
+            lines.append({"label": "Grid", "rounding": rounding})
+
+        return {"title": None, "colour": None, "lines": lines}

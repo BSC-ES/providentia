@@ -455,6 +455,40 @@ def get_hex_code(colour):
     return hex_colour
 
 
+def get_point_annotation_lines(annotation, values):
+    """
+    Lines of the hover box of a point, the same for every engine: one "label: value" per
+    line of the get_annotation of the plot, the value written with its decimals, or as it is
+    (e.g. the station's name) when the line has none; a line without a value (None, e.g. the
+    grid under a station outside it) is left out. Each engine adds the title, the colour
+    and its own markup.
+
+    Parameters
+    ----------
+    annotation : dict
+        What the hover box says, as the get_annotation of the plot gives it, with "lines"
+        (list of dict with "label" and "rounding", None for a value written as it is).
+    values : list
+        Value of each line, in its order, None for a line left out.
+
+    Returns
+    -------
+    list of str
+        One text per line.
+    """
+
+    lines = []
+    for line, value in zip(annotation["lines"], values):
+        if value is None:
+            continue
+        if line["rounding"] is None:
+            lines.append("{0}: {1}".format(line["label"], value))
+        else:
+            lines.append("{0}: {1:.{2}f}".format(line["label"], value, line["rounding"]))
+
+    return lines
+
+
 def get_multispecies_conversion_factor(read_instance, speci):
     """
     Get conversion factor from original data units to multispecies units defined in configuration

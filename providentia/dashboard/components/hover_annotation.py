@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import QToolTip, QWidget
 
 from providentia.auxiliar import correct_plot_type_name
 from ..formatting import set_formatting
-from ...plotting.plot_aux import get_hex_code
+from ...plotting.plot_aux import get_hex_code, get_point_annotation_lines
 from .legend import Legend
 
 
@@ -779,15 +779,9 @@ class HoverAnnotation(object):
             self.canvas_instance.plot_characteristics[plot_type], zstat
         )
 
-        lines = []
+        lines = get_point_annotation_lines(annotation, values)
         if annotation["title"] is not None:
-            lines.append(annotation["title"])
-        for line, value in zip(annotation["lines"], values):
-            # a value without decimals (e.g. the station's name) is written as it is
-            if line["rounding"] is None:
-                lines.append("{0}: {1}".format(line["label"], value))
-            else:
-                lines.append("{0}: {1:.{2}f}".format(line["label"], value, line["rounding"]))
+            lines.insert(0, annotation["title"])
 
         text_label = "<br>".join(lines)
         if annotation["colour"] is not None:
