@@ -1,6 +1,8 @@
 import warnings
 from .aux_functions import check_annotation, plot
 import providentia as prv
+from providentia.dashboard.components.legend import Legend
+from providentia.plotting.plot_aux import get_hex_code
 import pytest
 
 
@@ -180,6 +182,20 @@ def test_make_periodic_violin(inst, statistic_mode, network_type):
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_scatter(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "scatter", ["regression"])
+
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the observations (x) and the model (y) with the decimals of the plot characteristics
+    plot_characteristics = inst.plotting.scatter.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        annotation = inst.plotting.scatter.get_annotation(data_label, plot_characteristics)
+        assert annotation == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [{"label": "x", "rounding": rounding}, {"label": "y", "rounding": rounding}],
+        }
 
 
 # FAIRMODE target plot cannot be created for od550aero

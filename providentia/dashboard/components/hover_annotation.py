@@ -326,84 +326,20 @@ class HoverAnnotation(object):
                             self.canvas_instance.map_z_stat.currentText(),
                         )
                         return None
+                    if plot_type == "scatter":
+                        self.show_point_annotation(
+                            plot_type, annotation_index, data_label=data_label
+                        )
+                        return None
                     func = getattr(
                         self, "update_{}_annotation".format(correct_plot_type_name(plot_type))
                     )
                     if plot_type in [
                         "fairmode-target",
                         "fairmode-statsummary",
-                        "scatter",
                         "taylor",
                     ]:
                         func(annotation_index, data_label)
-
-        return None
-
-    def update_scatter_annotation(self, annotation_index, data_label):
-        """
-        Update the tooltip annotation for a hovered point on the scatter
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        data_label : str
-            Data label
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["scatter"][
-                self.canvas_instance.plot_elements["scatter"]["active"]
-            ].keys()
-        ):
-            return None
-
-        # retrieve concentrations in x and y axis
-        line = self.canvas_instance.plot_elements["scatter"][
-            self.canvas_instance.plot_elements["scatter"]["active"]
-        ][data_label]["plot"][0]
-        x = line.get_xdata()[annotation_index["ind"][0]]
-        y = line.get_ydata()[annotation_index["ind"][0]]
-
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
-
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # add text label
-        text_label += ('<font color="{0}">{1}</font>').format(
-            hex_colour,
-            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-        )
-        # observations label
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "x",
-            x,
-            self.canvas_instance.plot_characteristics["scatter"][
-                "marker_annotate_rounding"
-            ],
-        )
-        # model label
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "y",
-            y,
-            self.canvas_instance.plot_characteristics["scatter"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
 
         return None
 
@@ -757,7 +693,7 @@ class HoverAnnotation(object):
 
         return None
 
-    def show_point_annotation(self, plot_type, annotation_index, zstat=None):
+    def show_point_annotation(self, plot_type, annotation_index, zstat=None, data_label=None):
         """
         Show the hover box of a plot whose points are hovered one at a time: its title and
         colour if it has them, then one line per value, as the get_annotation of the plot
@@ -771,13 +707,23 @@ class HoverAnnotation(object):
             Dictionary containing the index of the hovered point
         zstat : str, optional
             Name of the statistic shown, for the map
+        data_label : str, optional
+            Data label of the point hovered, for the plots whose box depends on it (e.g.
+            scatter)
         """
 
         plot = getattr(self.canvas_instance.plotting, correct_plot_type_name(plot_type))
-        values = plot.get_annotation_values(annotation_index)
-        annotation = plot.get_annotation(
-            self.canvas_instance.plot_characteristics[plot_type], zstat
-        )
+        plot_characteristics = self.canvas_instance.plot_characteristics[plot_type]
+
+        # the box of the map depends on its statistic, the others on the data label hovered
+        if data_label is None:
+            values = plot.get_annotation_values(annotation_index)
+            annotation = plot.get_annotation(plot_characteristics, zstat)
+        else:
+            values = plot.get_annotation_values(annotation_index, data_label)
+            annotation = plot.get_annotation(data_label, plot_characteristics)
+        if values is None:
+            return None
 
         lines = get_point_annotation_lines(annotation, values)
         if annotation["title"] is not None:
