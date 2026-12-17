@@ -268,13 +268,15 @@ class TimeseriesPlot:
         Returns
         -------
         dict
-            "title" (str), "lines" (list of dict with "label" and "colour", a hex code) and
-            "rounding" (int).
+            "title" (str), "title_format" (str, the format of the time), "lines" (list of dict
+            with "label" and "colour", a hex code) and "rounding" (int).
         """
 
         read_instance = self.plotting.read_instance
         return {
             "title": "Time",
+            # format of the time in the title, the same codes for Python's strftime and plotly
+            "title_format": "%d/%m/%Y %H:%M:%S",
             "lines": [
                 {
                     "label": Legend.get_display_label(read_instance, data_label),

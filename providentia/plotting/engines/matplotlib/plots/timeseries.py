@@ -136,8 +136,8 @@ class TimeseriesMatplotlib(TimeseriesPlot):
         Returns
         -------
         tuple or None
-            Data labels (list), time (str) and values (list, one per data label), or None when
-            no line is shown
+            Data labels (list), time (datetime, written with the title_format of
+            get_annotation) and values (list, one per data label), or None when no line is shown
         """
 
         annotation_values = self.plotting.get_line_annotation_values(
@@ -150,8 +150,6 @@ class TimeseriesMatplotlib(TimeseriesPlot):
         # the time of the first line is the title
         time = first_line.get_xdata()[annotation_index["ind"][0]]
 
-        title_value = (
-            time.astype("datetime64[us]").astype(datetime.datetime).strftime("%d/%m/%Y %H:%M:%S")
-        )
+        title_value = time.astype("datetime64[us]").astype(datetime.datetime)
 
         return data_labels, title_value, values

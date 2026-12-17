@@ -734,9 +734,12 @@ class HoverAnnotation(object):
             annotation = plot.get_annotation(data_labels, plot_characteristics)
         else:
             annotation = plot.get_annotation(data_labels, plot_characteristics, resolution)
-        # a number (e.g. the concentration of the distribution) has the decimals of the
-        # values, a text (e.g. the time of the timeseries) is already written
-        if not isinstance(title_value, str):
+        # a time (the timeseries) is written with the format of its plot, a number (e.g. the
+        # concentration of the distribution) with the decimals of the values, and a text
+        # (e.g. the period of the periodic plots) is already written
+        if "title_format" in annotation:
+            title_value = title_value.strftime(annotation["title_format"])
+        elif not isinstance(title_value, str):
             title_value = "{0:.{1}f}".format(title_value, annotation["rounding"])
 
         text_label = "<p style='white-space:pre'><i>{0}: {1}</i>".format(
