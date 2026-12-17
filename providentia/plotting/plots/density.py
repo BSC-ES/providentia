@@ -8,7 +8,7 @@ from ...statistics import (
     get_selected_station_count,
 )
 from ...warnings_prv import show_message
-from ..plot_aux import get_hex_code, histogram_bin_target
+from ..plot_aux import get_hex_code
 
 
 class DensityPlot:
@@ -287,6 +287,43 @@ class DensityPlot:
 
         return stats
 
+    def get_histogram_bin_target(self, data):
+        """
+        Work out what one set of data would want from a histogram's bins, as the
+        widest bin it can carry and how far up the axis its values reach.
+
+        Gathered across a report's subsections (the same way their data ranges
+        are) so that every page can be drawn with one set of bins: bins following
+        each subsection's own data would put every page on its own axis, and the
+        counts on those pages are meant to be read against one another.
+
+        Parameters
+        ----------
+        data : np.ndarray
+            Values of one subsection, across all data labels
+
+        Returns
+        -------
+        tuple of float
+            Bin width the data would choose, and its upper inner Tukey fence.
+            Both nan if the data cannot be binned
+        """
+
+        data = data[np.isfinite(data)]
+        if (data.size == 0) or (np.nanmin(data) == np.nanmax(data)):
+            return np.nan, np.nan
+
+        _, upper_inner_fence = boxplot_inner_fences(data)
+
+        # the bins this data would be given on its own (numpy's "auto" - the
+        # larger of the Freedman-Diaconis and Sturges counts), as a width, which
+        # unlike a count can be carried over to the range shared by every page
+        edges = np.histogram_bin_edges(data, bins="auto")
+        if len(edges) < 2:
+            return np.nan, upper_inner_fence
+
+        return float(edges[1] - edges[0]), float(upper_inner_fence)
+
     def update_station_statistic_range(self, networkspeci):
         """
         Keep track of the range each statistic's own per-station values cover
@@ -332,7 +369,7 @@ class DensityPlot:
             if values.size == 0:
                 continue
 
-            width, fence = histogram_bin_target(values)
+            width, fence = self.get_histogram_bin_target(values)
             lower_fence, _ = boxplot_inner_fences(values)
             (
                 current_min,

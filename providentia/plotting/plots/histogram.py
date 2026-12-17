@@ -5,7 +5,6 @@ import pandas as pd
 from ...read_aux import drop_nans
 from ...statistics import boxplot_inner_fences
 from ...warnings_prv import show_message
-from ..plot_aux import histogram_bin_target
 from .density import DensityPlot
 
 
@@ -420,7 +419,7 @@ class HistogramPlot(DensityPlot):
         if not selected_station_data.get(networkspeci):
             return None
 
-        width, fence = histogram_bin_target(
+        width, fence = self.get_histogram_bin_target(
             selected_station_data[networkspeci]["flat"].flatten()
         )
         if np.isfinite(width) and (width > widths[networkspeci]):
