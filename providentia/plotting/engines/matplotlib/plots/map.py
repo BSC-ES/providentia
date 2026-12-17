@@ -4,7 +4,6 @@ import math
 
 import numpy as np
 
-from ....plot_aux import get_map_extent_from_view
 from ....plot_aux import map_markers
 from ....plots.map import MapPlot
 
@@ -368,7 +367,7 @@ class MapMatplotlib(MapPlot):
     def get_map_extent(self):
         """
         Get the map extent from the xlim and ylim of the map axis of the dashboard (see
-        get_map_extent_from_view, which the website also uses).
+        get_extent_from_view, which the website also uses).
 
         Returns
         -------
@@ -380,7 +379,7 @@ class MapMatplotlib(MapPlot):
         ax = self.plotting.canvas_instance.plot_axes["map"]
         coords = np.array(ax.get_extent())
 
-        return get_map_extent_from_view(
+        return self.get_extent_from_view(
             self.plotting.canvas_instance.plotcrs,
             self.plotting.canvas_instance.datacrs,
             coords[0:2],
