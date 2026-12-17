@@ -36,7 +36,6 @@ from .formatting import set_formatting, set_highlight_color
 from .components.map_combobox import MapStyleCombobox
 from .components.hover_annotation import HoverAnnotation
 from .components.legend import Legend
-from .components.map_zoom import MapZoom
 from .fields_menus import update_metadata_fields
 from ..filter import DataFilter
 from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
@@ -384,9 +383,8 @@ class Canvas(FigureCanvas):
         )
 
         # setup zoom on scroll wheel on map
-        self.map_zoom = MapZoom(self)
         self.zoom_map_event = self.figure.canvas.mpl_connect(
-            "scroll_event", self.map_zoom.zoom
+            "scroll_event", self.plotting.map.zoom
         )
 
         # format axes for map, legend and dashboard_plots
@@ -3127,7 +3125,7 @@ class Canvas(FigureCanvas):
 
         Called on: every map redraw (see update_map_station_selection(),
         which every full map rebuild already routes through), scroll-
-        wheel zoom (MapZoom in dashboard/components/map_zoom.py),
+        wheel zoom (MapMatplotlib.zoom),
         toolbar box-zoom and the "world" reset-to-global-view button
         (toolbar.py), and turning automatic sizing on.
 
