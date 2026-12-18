@@ -60,7 +60,7 @@ class FairmodeTargetMatplotlib(FairmodeTargetPlot):
         if target_data is None:
             return
         classification_type, classifications, models, complete = target_data
-        self.annotate_text, self.annotate_colour = self.get_annotation(
+        self.annotate_text, self.annotate_colour = self.get_annotate_text(
             networkspeci, models, self.plot_characteristics
         )
 
@@ -220,3 +220,51 @@ class FairmodeTargetMatplotlib(FairmodeTargetPlot):
         relevant_axis.legend(
             handles=legend_elements, **plot_characteristics["markers"]["legend"]
         )
+
+    def get_hover_values(self, annotation_index, data_label):
+        """
+        Values of the hover box of the dashboard's FAIRMODE target at the hovered point of a
+        data label, read from its marker drawn: the station the point is for (name,
+        reference, area and station type, None for a classification that is nan) and its
+        CRMSE / β·RMSᵤ (x) and MB / β·RMSᵤ (y).
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+        data_label : str
+            Data label of the point hovered
+
+        Returns
+        -------
+        list or None
+            Station name, reference, area type and station type (str or None), then
+            CRMSE / β·RMSᵤ and MB / β·RMSᵤ (float), in the order of the lines of
+            get_hover_content, or None when the data label is cleared from the plot
+        """
+
+        canvas_instance = self.plotting.canvas_instance
+        plot_elements = canvas_instance.plot_elements["fairmode-target"]
+        active_elements = plot_elements[plot_elements["active"]]
+
+        # do not annotate if plot is cleared
+        if data_label not in active_elements:
+            return None
+
+        # each point is drawn as its own marker, one per station
+        point_ind = annotation_index["ind"][0]
+        line = active_elements[data_label]["plot"][point_ind]
+
+        # name, reference, area and station type of the station of the point, in the order
+        # drawn; a classification that is nan is left out
+        station_values = []
+        for station_field in getattr(
+            canvas_instance, "fairmode_target_stations", ([], [], [], [])
+        ):
+            value = station_field[point_ind] if point_ind < len(station_field) else None
+            if isinstance(value, str) and (value.lower() != "nan"):
+                station_values.append(value)
+            else:
+                station_values.append(None)
+
+        return station_values + [line.get_xdata()[0], line.get_ydata()[0]]

@@ -799,6 +799,7 @@
                 {
                   "plot_bgcolor": "white",
                   "paper_bgcolor": "white",
+                  "hovermode": "x unified",
                   "xaxis":
                     {
                       "showgrid": true,
@@ -811,6 +812,12 @@
                       "ticks": "outside",
                       "ticklen": 5,
                       "tickcolor": "black",
+                      "showspikes": true,
+                      "spikemode": "across",
+                      "spikesnap": "hovered data",
+                      "spikecolor": "#757575",
+                      "spikethickness": 2,
+                      "spikedash": "dash",
                     },
                   "yaxis":
                     {
@@ -1343,6 +1350,7 @@
                 {
                   "plot_bgcolor": "white",
                   "paper_bgcolor": "white",
+                  "hovermode": "x unified",
                   "xaxis":
                     {
                       "showgrid": true,
@@ -1355,6 +1363,12 @@
                       "ticks": "outside",
                       "ticklen": 5,
                       "tickcolor": "black",
+                      "showspikes": true,
+                      "spikemode": "across",
+                      "spikesnap": "hovered data",
+                      "spikecolor": "#757575",
+                      "spikethickness": 2,
+                      "spikedash": "dash",
                     },
                   "yaxis":
                     {

@@ -97,6 +97,89 @@ class MapPlot:
 
         return resolution
 
+    def get_extent_from_view(self, plotcrs, datacrs, xlim, ylim):
+        """
+        Get the map extent of a view of a map, given by the limits of its axes in projected
+        coordinates, from the middles of the edges of the view. It needs no axis, so that a map
+        drawn by any engine can use it: the matplotlib map with the limits of its axis, and the
+        website with the ranges of the plotly map on screen.
+
+        Parameters
+        ----------
+        plotcrs : cartopy.crs.Projection
+            Projection of the map.
+        datacrs : cartopy.crs.CRS
+            Coordinate reference system of the longitudes and latitudes.
+        xlim : array-like, shape (2,)
+            Lowest and highest x of the view, in projected coordinates.
+        ylim : array-like, shape (2,)
+            Lowest and highest y of the view, in projected coordinates.
+
+        Returns
+        -------
+        map_extent : list of float
+            Map extent in the form [lon_min, lon_max, lat_min, lat_max].
+        """
+
+        # calculate means
+        mlon = np.mean(xlim)
+        mlat = np.mean(ylim)
+
+        # get coordinates
+        xcoords = np.array([xlim[0], mlon, xlim[1], mlon])
+        ycoords = np.array([mlat, ylim[0], mlat, ylim[1]])
+
+        # transform coordinates to projected data
+        transformed_coords = datacrs.transform_points(plotcrs, xcoords, ycoords)[:, :2]
+
+        # keep longitudes between -180 and 180
+        lon_change = False
+        if (np.isnan(transformed_coords[0, 0])) or (
+            transformed_coords[0, 0] == -179.99999999999932
+        ):
+            transformed_coords[0, 0] = -180
+            lon_change = True
+        if (np.isnan(transformed_coords[2, 0])) or (
+            transformed_coords[2, 0] == 179.99999999999932
+        ):
+            transformed_coords[2, 0] = 180
+            lon_change = True
+
+        # keep latitudes between -90 and 90
+        lat_change = False
+        if (np.isnan(transformed_coords[1, 1])) or (
+            transformed_coords[1, 1] == -89.99999999999966
+        ):
+            transformed_coords[1, 1] = -90
+            lat_change = True
+        if (np.isnan(transformed_coords[3, 1])) or (
+            transformed_coords[3, 1] == 89.99999999999966
+        ):
+            transformed_coords[3, 1] = 90
+            lat_change = True
+
+        # recalculate means
+        if lon_change or lat_change:
+            # recalculate longitude means
+            mlon = np.mean(np.array([transformed_coords[0, 0], transformed_coords[2, 0]]))
+            transformed_coords[1, 0] = mlon
+            transformed_coords[3, 0] = mlon
+
+            # recalculate latitude means
+            mlat = np.mean(np.array([transformed_coords[1, 1], transformed_coords[3, 1]]))
+            transformed_coords[0, 1] = mlat
+            transformed_coords[2, 1] = mlat
+
+        # get map extent
+        map_extent = [
+            transformed_coords[:, 0].min(),
+            transformed_coords[:, 0].max(),
+            transformed_coords[:, 1].min(),
+            transformed_coords[:, 1].max(),
+        ]
+
+        return map_extent
+
     def calculate_station_marker_size(self, coords_x, coords_y, view_x, view_y, panel_width, panel_height, dpi):
         """
         Get the marker size for a map, from how densely the stations being shown
@@ -211,3 +294,41 @@ class MapPlot:
                 max_size,
             )
         )
+
+    def get_hover_content(self, plot_characteristics, zstat, grid=False):
+        """
+        What the hover box of a station on the map says, the same for every engine: no title
+        and no colour, then the station's name, reference, longitude and latitude, and the
+        statistic, each with its decimals, and the value of the gridded model under the
+        station when the map shows the grid. Each engine puts the values in and shows it.
+
+        Parameters
+        ----------
+        plot_characteristics : dict
+            Plot characteristics, with the decimals of the statistic (marker_annotate_rounding),
+            which only the dashboard has, so 2 when they are not given.
+        zstat : str
+            Name of the statistic the map shows, as the box writes it.
+        grid : bool, optional
+            Whether the map shows the grid of a gridded model, by default False.
+
+        Returns
+        -------
+        dict
+            "title" (None), "colour" (None) and "lines" (list of dict with "label" and
+            "rounding", the decimals of the value, None for a value written as it is).
+        """
+
+        rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+        lines = [
+            {"label": "Station", "rounding": None},
+            {"label": "Reference", "rounding": None},
+            {"label": "Longitude", "rounding": 2},
+            {"label": "Latitude", "rounding": 2},
+            {"label": zstat, "rounding": rounding},
+        ]
+        # the value of the gridded model under the station, when the map shows it
+        if grid:
+            lines.append({"label": "Grid", "rounding": rounding})
+
+        return {"title": None, "colour": None, "lines": lines}

@@ -5,6 +5,7 @@ import pandas as pd
 from ...calculate import ModBias
 from ...dashboard.components.legend import Legend
 from ...warnings_prv import show_message
+from ..plot_aux import get_hex_code
 from .fairmode import FairmodePlot
 
 
@@ -25,7 +26,7 @@ class FairmodeTargetPlot(FairmodePlot):
         super().__init__(plotting)
 
         # annotation text of the last plot and the colour of each of its parts, set by
-        # make_fairmode_target (FairmodeTargetMatplotlib) from get_annotation and read by
+        # make_fairmode_target (FairmodeTargetMatplotlib) from get_annotate_text and read by
         # format_plot_options (engines/matplotlib/plot_options.py)
         self.annotate_text = None
         self.annotate_colour = None
@@ -35,7 +36,7 @@ class FairmodeTargetPlot(FairmodePlot):
         Gets the data of the FAIRMODE target plot: per model, the position of each station
         on the target and its MQI, with the station classifications that set its marker.
         It also sets canvas_instance.fairmode_target_stations, for the hover, the legend and
-        the annotation (get_annotation). The drawing is done by make_fairmode_target in
+        the annotation (get_annotate_text). The drawing is done by make_fairmode_target in
         FairmodeTargetMatplotlib.
 
         Parameters
@@ -172,7 +173,7 @@ class FairmodeTargetPlot(FairmodePlot):
 
         return classification_type, valid_station_classifications, models, True
 
-    def get_annotation(self, networkspeci, models, plot_characteristics):
+    def get_annotate_text(self, networkspeci, models, plot_characteristics):
         """
         Gets the annotation of the FAIRMODE target plot: the settings, the number of
         stations and, per model drawn, MQI90 and the stations with MQI > 1.
@@ -276,3 +277,41 @@ class FairmodeTargetPlot(FairmodePlot):
             annotate_text[0] = annotate_text[0].strip()
 
         return annotate_text, annotate_colour
+
+    def get_hover_content(self, data_label, plot_characteristics):
+        """
+        What the hover box of a point of the FAIRMODE target says, the same for every engine:
+        the display label of its data label as title, in its colour, then the station the
+        point is for (name, reference, area and station type), and its CRMSE / β·RMSᵤ and
+        MB / β·RMSᵤ, each with its decimals. Each engine puts the values in and shows it.
+
+        Parameters
+        ----------
+        data_label : str
+            Data label of the point hovered.
+        plot_characteristics : dict
+            Plot characteristics, with the decimals of the values (marker_annotate_rounding),
+            which only the dashboard has, so 2 when they are not given.
+
+        Returns
+        -------
+        dict
+            "title" (str), "colour" (str, a hex code) and "lines" (list of dict with "label"
+            and "rounding", the decimals of the value, None for a value written as it is).
+        """
+
+        read_instance = self.plotting.read_instance
+        rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+
+        return {
+            "title": Legend.get_display_label(read_instance, data_label),
+            "colour": get_hex_code(read_instance.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": "Area type", "rounding": None},
+                {"label": "Station type", "rounding": None},
+                {"label": "CRMSE / β·RMSᵤ", "rounding": rounding},
+                {"label": "MB / β·RMSᵤ", "rounding": rounding},
+            ],
+        }

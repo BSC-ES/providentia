@@ -2,7 +2,7 @@ import cartopy.crs as ccrs
 import numpy as np
 import pytest
 
-from providentia.plotting.plot_aux import get_map_extent_from_view
+from providentia.plotting.plots.map import MapPlot
 
 
 # projection of the map, x and y limits of the view in projected coordinates, and the map
@@ -39,7 +39,8 @@ possibilities = [
 
 @pytest.mark.parametrize("projection, xlim, ylim, expected", possibilities)
 def test_map_extent_from_view(projection, xlim, ylim, expected):
-    map_extent = get_map_extent_from_view(
+    
+    map_extent = MapPlot(None).get_extent_from_view(
         projection, ccrs.PlateCarree(), xlim, ylim)
 
     np.testing.assert_allclose(map_extent, expected, atol=1e-3)

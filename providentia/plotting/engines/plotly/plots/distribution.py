@@ -91,8 +91,13 @@ class DistributionPlotly(DistributionPlot):
                 self.fig, self.plot_characteristics["bias_line"], self.plot_characteristics["bias_line"]["y"]
             )
 
+        # what the hover box says, the same as on the dashboard: one line per data label drawn
+        content = self.get_hover_content(
+            list(PDFs_sampled), self.plot_characteristics, zstat=zstat
+        )
+
         # iterate through data labels, with every point of the PDF as in matplotlib
-        for data_label, PDF_sampled in PDFs_sampled.items():
+        for line, (data_label, PDF_sampled) in zip(content["lines"], PDFs_sampled.items()):
             self.fig.add_trace(
                 go.Scatter(
                     x=x_grid,
@@ -102,5 +107,17 @@ class DistributionPlotly(DistributionPlot):
                     # model colours are RGB tuples (0-1), which plotly does not accept
                     line_color=to_hex(self.plotting.read_instance.plotting_params[data_label]["colour"]),
                     line_width=self.plot_characteristics["plot"]["linewidth"],
+                    # display label and density in the colour of the data label; <extra></extra>
+                    # hides the trace name that plotly adds by default
+                    hovertemplate='<span style="color:{0}">{1}: %{{y:.{2}f}}</span><extra></extra>'.format(
+                        line["colour"], line["label"], content["rounding"]
+                    ),
                 )
             )
+
+        # title of the unified hover box: the value on the x axis of the hovered point
+        self.fig.update_xaxes(
+            unifiedhovertitle={
+                "text": "<i>{0}: %{{x:.{1}f}}</i>".format(content["title"], content["rounding"])
+            }
+        )

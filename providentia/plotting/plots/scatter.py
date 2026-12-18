@@ -1,7 +1,8 @@
 """ Data of the scatter plot """
 import numpy as np
 
-from ..plot_aux import get_deterministic_subsample
+from ...dashboard.components.legend import Legend
+from ..plot_aux import get_deterministic_subsample, get_hex_code
 
 
 class ScatterPlot:
@@ -107,3 +108,36 @@ class ScatterPlot:
             pairs[data_label] = (observations_data, model_data)
 
         return pairs
+
+    def get_hover_content(self, data_label, plot_characteristics):
+        """
+        What the hover box of a point of the scatter says, the same for every engine: the
+        display label of its data label as title, in its colour, then the observations (x)
+        and the model (y), each with its decimals. Each engine puts the values in and shows it.
+
+        Parameters
+        ----------
+        data_label : str
+            Data label of the point hovered.
+        plot_characteristics : dict
+            Plot characteristics, with the decimals of the values (marker_annotate_rounding),
+            which only the dashboard has, so 2 when they are not given.
+
+        Returns
+        -------
+        dict
+            "title" (str), "colour" (str, a hex code) and "lines" (list of dict with "label"
+            and "rounding", the decimals of the value).
+        """
+
+        read_instance = self.plotting.read_instance
+        rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+
+        return {
+            "title": Legend.get_display_label(read_instance, data_label),
+            "colour": get_hex_code(read_instance.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "x", "rounding": rounding},
+                {"label": "y", "rounding": rounding},
+            ],
+        }

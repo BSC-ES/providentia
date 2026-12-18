@@ -23,7 +23,8 @@ from .plots.scatter import ScatterMatplotlib
 from .plots.metadata import MetadataMatplotlib
 from .plots.boxplot import BoxplotMatplotlib
 from .plots.histogram import HistogramMatplotlib
-from .plots.periodic import PeriodicMatplotlib
+from .plots.periodic_stat import PeriodicStatisticMatplotlib
+from .plots.periodic_violin import PeriodicViolinMatplotlib
 from .plots.taylor import TaylorMatplotlib
 from .plots.fairmode_target import FairmodeTargetMatplotlib
 from .plots.table_heatmap import TableHeatmapMatplotlib
@@ -59,7 +60,8 @@ class PlottingMatplotlib(Plotting):
         self.metadata = MetadataMatplotlib(self)
         self.boxplot = BoxplotMatplotlib(self)
         self.histogram = HistogramMatplotlib(self)
-        self.periodic = PeriodicMatplotlib(self)
+        self.periodic = PeriodicStatisticMatplotlib(self)
+        self.periodic_violin = PeriodicViolinMatplotlib(self)
         self.taylor = TaylorMatplotlib(self)
         self.fairmode_target = FairmodeTargetMatplotlib(self)
         self.heatmap = TableHeatmapMatplotlib(self)
@@ -812,7 +814,8 @@ class PlottingMatplotlib(Plotting):
         zstat=None,
     ):
         """
-        Draws the periodic statistic or the periodic violin, see PeriodicMatplotlib.make_periodic.
+        Draws the periodic statistic (see PeriodicStatisticMatplotlib.make_periodic) or the
+        periodic violin (see PeriodicViolinMatplotlib.make_periodic).
 
         Parameters
         ----------
@@ -830,13 +833,22 @@ class PlottingMatplotlib(Plotting):
             Statistic to plot; the periodic violin when not given.
         """
 
+        # the periodic violin when there is no statistic
+        if zstat is None:
+            return self.periodic_violin.make_periodic(
+                relevant_axis,
+                networkspeci,
+                data_labels,
+                plot_characteristics,
+                plot_options,
+            )
         return self.periodic.make_periodic(
             relevant_axis,
             networkspeci,
             data_labels,
             plot_characteristics,
             plot_options,
-            zstat=zstat,
+            zstat,
         )
 
     def make_taylor(
@@ -1109,3 +1121,55 @@ class PlottingMatplotlib(Plotting):
                 del self.canvas_instance.plot_elements[plot_type]["bias"]
 
         return None
+
+    def get_line_hover_values(self, plot_type, line_name, annotation_index):
+        """
+        Values of the dashboard's hover box of a plot drawn as lines, at the hovered point:
+        the data labels shown (not the observations of a bias plot, nor a cleared label), the
+        first of their lines, from which each plot reads the value of its title, and the value
+        of each data label.
+
+        Parameters
+        ----------
+        plot_type : str
+            Plot hovered, as plot_elements holds it (e.g. periodic-violin).
+        line_name : str
+            Name the plot's lines are kept under in plot_elements (e.g. plot, plot_hour).
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+
+        Returns
+        -------
+        tuple or None
+            Data labels (list), first line (matplotlib Line2D) and values (list, one per data
+            label), or None when no line is shown
+        """
+
+        active = self.canvas_instance.plot_elements[plot_type]["active"]
+
+        data_labels = []
+        values = []
+        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
+            # skip observations for bias plot
+            if (
+                active == "bias"
+                and data_label == self.read_instance.observations_data_label
+            ):
+                continue
+
+            # do not annotate if plot is cleared
+            if data_label not in self.canvas_instance.plot_elements[plot_type][active].keys():
+                continue
+
+            line = self.canvas_instance.plot_elements[plot_type][active][data_label][
+                line_name
+            ][0]
+            if not data_labels:
+                first_line = line
+            data_labels.append(data_label)
+            values.append(line.get_ydata()[annotation_index["ind"][0]])
+
+        if not data_labels:
+            return None
+
+        return data_labels, first_line, values

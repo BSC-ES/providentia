@@ -38,7 +38,6 @@ from .dashboard.fields_menus import (
 )
 from .filter import DataFilter
 from .plotting.engines.matplotlib.plotting import PlottingMatplotlib
-from .plotting.plot_aux import histogram_bin_target
 from .plotting.engines.matplotlib.plot_formatting import (
     format_axis,
     harmonise_xy_lims_paradigm,
@@ -59,7 +58,6 @@ from .read_aux import (
     get_valid_obs_files_in_date_range,
 )
 from .statistics import (
-    boxplot_inner_fences,
     calculate_statistic,
     generate_colourbar,
     get_gridded_statistic,
@@ -485,8 +483,11 @@ class Report:
             # a "distribution-<stat>"/"histogram-<stat>" page is drawn over a
             # statistic's own per-station values, on a different scale to the
             # concentrations the ranges below are gathered in, so those pages
-            # need a range of their own - see update_station_statistic_range()
-            self.station_statistic_stats = self.get_station_statistic_stats()
+            # need a range of their own - see
+            # DensityPlot.update_station_statistic_range()
+            self.station_statistic_stats = (
+                self.plotting.distribution.get_station_statistic_stats()
+            )
             self.station_statistic_range_summary = {}
 
             # create variables to keep track of minimum and maximum data ranges across subsections
@@ -1628,10 +1629,10 @@ class Report:
                     self.stddev_max_summary[ns] = copy.deepcopy(
                         self.selected_station_stddev_max[ns]
                     )
-                self.update_histogram_bin_target(
+                self.plotting.histogram.update_histogram_bin_target(
                     ns, self.histogram_width_summary, self.histogram_fence_summary
                 )
-                self.update_station_statistic_range(ns)
+                self.plotting.distribution.update_station_statistic_range(ns)
 
         # if have no valid data across data labels (no observations or models), then set flag
         if not self.selected_station_data[networkspeci]:
@@ -1916,7 +1917,7 @@ class Report:
                 self.data_range_max_station[networkspeci] = copy.deepcopy(
                     self.selected_station_data_max[networkspeci]
                 )
-            self.update_histogram_bin_target(
+            self.plotting.histogram.update_histogram_bin_target(
                 networkspeci,
                 self.histogram_width_station,
                 self.histogram_fence_station,
@@ -2303,180 +2304,6 @@ class Report:
                     ][stat][data_label] = data_to_add
 
         return None
-
-    def update_histogram_bin_target(self, networkspeci, widths, fences):
-        """
-        Keep track of the widest bins any subsection of this section wants for
-        a networkspeci, and of how far up the axis its values reach.
-
-        Every page of a report is drawn with one set of bins, so that the
-        counts on them can be read against one another. The widest bins asked
-        for are taken rather than the narrowest, as bins fine enough for the
-        richest subsection would leave the sparsest as noise.
-
-        Parameters
-        ----------
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3)
-        widths : dict
-            Widest bin wanted so far, per networkspeci
-        fences : dict
-            Highest upper inner Tukey fence so far, per networkspeci
-        """
-
-        if not self.selected_station_data.get(networkspeci):
-            return None
-
-        width, fence = histogram_bin_target(
-            self.selected_station_data[networkspeci]["flat"].flatten()
-        )
-        if np.isfinite(width) and (width > widths[networkspeci]):
-            widths[networkspeci] = width
-        if np.isfinite(fence) and (fence > fences[networkspeci]):
-            fences[networkspeci] = fence
-
-        return None
-
-    def get_station_statistic_stats(self):
-        """
-        Get the statistics that "distribution-<stat>"/"histogram-<stat>" pages
-        of this section will be drawn over, e.g. "r" for "histogram-r_bias".
-
-        Returns
-        -------
-        list of str
-            Statistic names, without duplicates
-        """
-
-        stats = []
-        for plot_type in self.summary_plots_to_make:
-            base_plot_type = plot_type.split("_")[0]
-            if "-" not in base_plot_type:
-                continue
-            base, stat = base_plot_type.split("-", 1)
-            if (base in ["distribution", "histogram"]) and (stat not in stats):
-                stats.append(stat)
-
-        return stats
-
-    def update_station_statistic_range(self, networkspeci):
-        """
-        Keep track of the range each statistic's own per-station values cover
-        across the subsections of this section, how far up and down the axis
-        they reach, and the widest bins any subsection wants for them.
-
-        Gathered for the same reason the data ranges and bins of the raw pages
-        are (see update_histogram_bin_target()): a "distribution-<stat>"/
-        "histogram-<stat>" page following only its own subsection's values
-        would be drawn on its own axis, and the pages are meant to be read
-        against one another. The widest bins are taken rather than the
-        narrowest for that same reason - bins fine enough for a subsection
-        holding every station would leave one holding a handful as noise.
-
-        Parameters
-        ----------
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3)
-        """
-
-        if not self.selected_station_data.get(networkspeci):
-            return None
-
-        for stat in self.station_statistic_stats:
-            # a modbias stat (e.g. r, MB) compares a model against the
-            # observations, so it needs both to be loaded and paired - the
-            # page itself is not made without them either
-            if (stat in self.modbias_stats) and (
-                (not self.temporal_colocation) or (len(self.data_labels) == 1)
-            ):
-                continue
-
-            label_data = self.plotting._station_statistic_label_data(
-                networkspeci, self.data_labels, stat
-            )
-            values = np.concatenate(
-                [data for data in label_data.values() if data.size > 0]
-                or [np.array([], dtype=np.float32)]
-            )
-            if values.size == 0:
-                continue
-
-            width, fence = histogram_bin_target(values)
-            lower_fence, _ = boxplot_inner_fences(values)
-            (
-                current_min,
-                current_max,
-                current_lower_fence,
-                current_fence,
-                current_width,
-            ) = self.station_statistic_range_summary.get(
-                (networkspeci, stat), (np.inf, -np.inf, np.inf, -np.inf, 0)
-            )
-            if np.isfinite(lower_fence) and (lower_fence < current_lower_fence):
-                current_lower_fence = lower_fence
-            if np.isfinite(fence) and (fence > current_fence):
-                current_fence = fence
-            if np.isfinite(width) and (width > current_width):
-                current_width = width
-            self.station_statistic_range_summary[(networkspeci, stat)] = (
-                min(float(np.nanmin(values)), current_min),
-                max(float(np.nanmax(values)), current_max),
-                current_lower_fence,
-                current_fence,
-                current_width,
-            )
-
-        return None
-
-    def get_station_statistic_range(
-        self, plotting_paradigm, networkspeci, stat, trim=False
-    ):
-        """
-        Get the range gathered across subsections for a
-        "distribution-<stat>"/"histogram-<stat>" page, if there is one.
-
-        Parameters
-        ----------
-        plotting_paradigm : str
-            'summary' or 'station'
-        networkspeci : str
-            Current networkspeci (e.g. EBAS|sconco3)
-        stat : str or None
-            Statistic the page is drawn over, None for a raw-value page
-        trim : bool, default False
-            Hold both ends of the range back to the inner Tukey fences, as
-            the histogram does - the distribution covers the values as they
-            are, in every mode
-
-        Returns
-        -------
-        tuple of float or None
-            Minimum and maximum of the statistic's per-station values, and the
-            widest bins any subsection wanted for them. None where the page is
-            drawn over the raw values, or is a station page (drawn over a
-            single station, which has no spread across stations to show)
-        """
-
-        if (stat is None) or (plotting_paradigm != "summary"):
-            return None
-
-        stat_range = self.station_statistic_range_summary.get((networkspeci, stat))
-        if stat_range is None:
-            return None
-
-        range_min, range_max, lower_fence, fence, width = stat_range
-
-        # both ends of the axis are held back to where the values actually
-        # are - the concentration pages hold back only the top, as a species
-        # has its long tail there, where a statistic can have one at either
-        # end (see make_histogram())
-        if trim:
-            if range_min < fence < range_max:
-                range_max = fence
-            if range_min < lower_fence < range_max:
-                range_min = lower_fence
-
-        return range_min, range_max, width
 
     def make_plot(self, plotting_paradigm, plot_type, plot_options, networkspeci):
         """
@@ -3111,7 +2938,7 @@ class Report:
                     # and count stay as they are for where such a page falls
                     # back to the raw values (a station page, drawn for a
                     # single station)
-                    stat_range = self.get_station_statistic_range(
+                    stat_range = self.plotting.histogram.get_station_statistic_range(
                         plotting_paradigm,
                         networkspeci,
                         base_zstat if zstat else None,
@@ -3156,7 +2983,7 @@ class Report:
                 elif base_plot_type == "distribution":
                     # see the equivalent histogram comment above - a
                     # distribution has no bins, so only the range is taken
-                    stat_range = self.get_station_statistic_range(
+                    stat_range = self.plotting.distribution.get_station_statistic_range(
                         plotting_paradigm, networkspeci, base_zstat if zstat else None
                     )
 

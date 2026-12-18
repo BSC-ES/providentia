@@ -1,7 +1,6 @@
 """ HoverAnnotation: annotation shown when hovering over the points of the dashboard plots """
 
 import copy
-import datetime
 
 import numpy as np
 from PyQt5 import QtCore
@@ -9,8 +8,7 @@ from PyQt5.QtWidgets import QToolTip, QWidget
 
 from providentia.auxiliar import correct_plot_type_name
 from ..formatting import set_formatting
-from ...plotting.plot_aux import get_hex_code
-from .legend import Legend
+from ...plotting.plot_aux import get_point_hover_lines
 
 
 class HoverAnnotation(object):
@@ -295,6 +293,10 @@ class HoverAnnotation(object):
                                     annotation_index = {
                                         "ind": np.array([n_point], dtype=np.int32)
                                     }
+                                    # the dots of a statsummary row are one line, so the
+                                    # dot under the pointer is found from its x
+                                    if plot_type == "fairmode-statsummary":
+                                        annotation_index["xdata"] = event.xdata
                                 break
 
                     if is_contained:
@@ -314,882 +316,134 @@ class HoverAnnotation(object):
                     self.xdata = event.xdata
 
                     # update annotation and show vline
-                    func = getattr(
-                        self, "update_{}_annotation".format(correct_plot_type_name(plot_type))
-                    )
+                    if plot_type in ["timeseries", "distribution", "histogram"]:
+                        self.show_line_hover(plot_type, annotation_index)
+                        return None
                     if plot_type in ["periodic", "periodic-violin"]:
-                        func(annotation_index, resolution)
-                    elif plot_type in [
-                        "fairmode-target",
-                        "fairmode-statsummary",
+                        self.show_line_hover(plot_type, annotation_index, resolution)
+                        return None
+                    if plot_type == "map":
+                        self.show_point_hover(
+                            plot_type,
+                            annotation_index,
+                            self.canvas_instance.map_z_stat.currentText(),
+                        )
+                        return None
+                    if plot_type in [
                         "scatter",
                         "taylor",
+                        "fairmode-target",
+                        "fairmode-statsummary",
                     ]:
-                        func(annotation_index, data_label)
-                    else:
-                        func(annotation_index)
+                        self.show_point_hover(
+                            plot_type, annotation_index, data_label=data_label
+                        )
+                        return None
 
         return None
 
-    def update_map_annotation(self, annotation_index):
+    def show_line_hover(self, plot_type, annotation_index, resolution=None):
         """
-        Update the tooltip annotation for a hovered station on the map
+        Show the hover box of a plot with the vertical line: its title with the value under
+        the pointer, then one line per data label in its colour with its value, as the
+        get_hover_content of the plot describes it and with the values its get_hover_values
+        reads; and the vertical line under the pointer
 
         Parameters
         ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered station
-        """
-
-        # retrieve stations references and coordinates
-        station_name = self.canvas_instance.read_instance.station_names[
-            self.canvas_instance.read_instance.networkspeci
-        ][
-            self.canvas_instance.active_map_valid_station_inds[
-                annotation_index["ind"][0]
-            ]
-        ]
-        station_reference = self.canvas_instance.read_instance.station_references[
-            self.canvas_instance.read_instance.networkspeci
-        ][
-            self.canvas_instance.active_map_valid_station_inds[
-                annotation_index["ind"][0]
-            ]
-        ]
-        station_location = self.canvas_instance.plotting.stations_scatter.get_offsets()[
-            annotation_index["ind"][0]
-        ]
-        station_value = self.canvas_instance.z_statistic[annotation_index["ind"][0]]
-
-        # create annotation text
-        text_label = ("Station: {0}\n").format(station_name)
-        text_label += ("Reference: {0}\n").format(station_reference)
-        text_label += ("Longitude: {0:.2f}\n").format(station_location[0])
-        text_label += ("Latitude: {0:.2f}\n").format(station_location[1])
-        text_label += ("{0}: {1:.{2}f}").format(
-            self.canvas_instance.map_z_stat.currentText(),
-            station_value,
-            self.canvas_instance.plot_characteristics["map"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_timeseries_annotation(self, annotation_index):
-        """
-        Update the tooltip annotation for a hovered point on the timeseries
-
-        Parameters
-        ----------
+        plot_type : str
+            Plot hovered (e.g. timeseries)
         annotation_index : dict
             Dictionary containing the index of the hovered point
+        resolution : str, optional
+            Temporal resolution hovered, for the periodic plots (hour, dayofweek, month)
         """
 
-        # initialise annotation text
-        text_label = ""
+        # the object of the plot, e.g. plotting.periodic_violin for periodic-violin
+        plot = getattr(self.canvas_instance.plotting, correct_plot_type_name(plot_type))
+        plot_characteristics = self.canvas_instance.plot_characteristics[plot_type]
 
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["timeseries"]["active"] == "bias"
-                and data_label
-                == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
+        # the periodic plots' box depends on the temporal resolution hovered
+        if resolution is None:
+            annotation_values = plot.get_hover_values(annotation_index)
+        else:
+            annotation_values = plot.get_hover_values(annotation_index, resolution)
+        if annotation_values is None:
+            return None
+        data_labels, title_value, values = annotation_values
+        if resolution is None:
+            content = plot.get_hover_content(data_labels, plot_characteristics)
+        else:
+            content = plot.get_hover_content(data_labels, plot_characteristics, resolution)
+        # a time (the timeseries) is written with the format of its plot, a number (e.g. the
+        # concentration of the distribution) with the decimals of the values, and a text
+        # (e.g. the period of the periodic plots) is already written
+        if "title_format" in content:
+            title_value = title_value.strftime(content["title_format"])
+        elif not isinstance(title_value, str):
+            title_value = "{0:.{1}f}".format(title_value, content["rounding"])
 
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["timeseries"][
-                    self.canvas_instance.plot_elements["timeseries"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # retrieve time and concentration
-            line = self.canvas_instance.plot_elements["timeseries"][
-                self.canvas_instance.plot_elements["timeseries"]["active"]
-            ][data_label]["plot"][0]
-            time = line.get_xdata()[annotation_index["ind"][0]]
-            concentration = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # add time to annotation text
-                text_label += ("<p style='white-space:pre'><i>Time: {0}</i>").format(
-                    time.astype("datetime64[us]")
-                    .astype(datetime.datetime)
-                    .strftime("%d/%m/%Y %H:%M:%S")
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                concentration,
-                self.canvas_instance.plot_characteristics["timeseries"][
-                    "marker_annotate_rounding"
-                ],
+        text_label = "<p style='white-space:pre'><i>{0}: {1}</i>".format(
+            content["title"], title_value
+        )
+        for line, value in zip(content["lines"], values):
+            text_label += '<br><font color="{0}">{1}: {2:.{3}f}</font>'.format(
+                line["colour"], line["label"], value, content["rounding"]
             )
-
-        # end formatting of text label
         text_label += "</p>"
 
-        # update tooltip and show vline
+        self.update_hover_vline_position()
         self.canvas_instance.figure.canvas.setToolTip(text_label)
         self.canvas_instance.canvas_annotation_vline.show()
 
         return None
 
-    def update_scatter_annotation(self, annotation_index, data_label):
+    def show_point_hover(self, plot_type, annotation_index, zstat=None, data_label=None):
         """
-        Update the tooltip annotation for a hovered point on the scatter
+        Show the hover box of a plot whose points are hovered one at a time: its title and
+        colour if it has them, then one line per value, as the get_hover_content of the plot
+        describes it and with the values its get_hover_values reads
 
         Parameters
         ----------
+        plot_type : str
+            Plot hovered (e.g. map)
         annotation_index : dict
             Dictionary containing the index of the hovered point
-        data_label : str
-            Data label
+        zstat : str, optional
+            Name of the statistic shown, for the map
+        data_label : str, optional
+            Data label of the point hovered, for the plots whose box depends on it (e.g.
+            scatter)
         """
 
-        # initialise annotation text
-        text_label = ""
+        plot = getattr(self.canvas_instance.plotting, correct_plot_type_name(plot_type))
+        plot_characteristics = self.canvas_instance.plot_characteristics[plot_type]
 
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["scatter"][
-                self.canvas_instance.plot_elements["scatter"]["active"]
-            ].keys()
-        ):
+        # the box of the map depends on its statistic, the others on the data label hovered
+        if data_label is None:
+            values = plot.get_hover_values(annotation_index)
+            content = plot.get_hover_content(plot_characteristics, zstat)
+        else:
+            values = plot.get_hover_values(annotation_index, data_label)
+            content = plot.get_hover_content(data_label, plot_characteristics)
+        if values is None:
             return None
 
-        # retrieve concentrations in x and y axis
-        line = self.canvas_instance.plot_elements["scatter"][
-            self.canvas_instance.plot_elements["scatter"]["active"]
-        ][data_label]["plot"][0]
-        x = line.get_xdata()[annotation_index["ind"][0]]
-        y = line.get_ydata()[annotation_index["ind"][0]]
+        lines = get_point_hover_lines(content, values)
+        if content["title"] is not None:
+            lines.insert(0, content["title"])
 
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
+        text_label = "<br>".join(lines)
+        if content["colour"] is not None:
+            text_label = '<font color="{0}">{1}</font>'.format(content["colour"], text_label)
+        text_label = "<p style='white-space:pre'>{0}</p>".format(text_label)
 
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # add text label
-        text_label += ('<font color="{0}">{1}</font>').format(
-            hex_colour,
-            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-        )
-        # observations label
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "x",
-            x,
-            self.canvas_instance.plot_characteristics["scatter"][
-                "marker_annotate_rounding"
-            ],
-        )
-        # model label
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "y",
-            y,
-            self.canvas_instance.plot_characteristics["scatter"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
         self.canvas_instance.figure.canvas.setToolTip(text_label)
 
         return None
 
-    def update_fairmode_target_annotation(self, annotation_index, data_label):
-        """
-        Update the tooltip annotation for a hovered point on the FAIRMODE target plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        data_label : str
-            Data label
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["fairmode-target"][
-                self.canvas_instance.plot_elements["fairmode-target"]["active"]
-            ].keys()
-        ):
-            return None
-
-        # retrieve CRMSE / β·RMSᵤ and Mean Bias / β·RMSᵤ
-        point_ind = annotation_index["ind"][0]
-        line = self.canvas_instance.plot_elements["fairmode-target"][
-            self.canvas_instance.plot_elements["fairmode-target"]["active"]
-        ][data_label]["plot"][point_ind]
-        x = line.get_xdata()[0]
-        y = line.get_ydata()[0]
-
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
-
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # each point is one station - name it first, as on the map
-        (
-            station_names,
-            station_references,
-            area_classifications,
-            station_type_classifications,
-        ) = getattr(
-            self.canvas_instance, "fairmode_target_stations", ([], [], [], [])
-        )
-        if point_ind < len(station_names):
-            text_label += ('<font color="{0}">Station: {1}</font><br>').format(
-                hex_colour, station_names[point_ind]
-            )
-            text_label += ('<font color="{0}">Reference: {1}</font><br>').format(
-                hex_colour, station_references[point_ind]
-            )
-            if point_ind < len(area_classifications):
-                classification = area_classifications[point_ind]
-                if isinstance(classification, str) and (
-                    classification.lower() != "nan"
-                ):
-                    text_label += (
-                        '<font color="{0}">Area type: {1}</font><br>'
-                    ).format(hex_colour, classification)
-            if point_ind < len(station_type_classifications):
-                classification = station_type_classifications[point_ind]
-                if isinstance(classification, str) and (
-                    classification.lower() != "nan"
-                ):
-                    text_label += (
-                        '<font color="{0}">Station type: {1}</font><br>'
-                    ).format(hex_colour, classification)
-
-        # add text label
-        text_label += ('<font color="{0}">{1}</font>').format(
-            hex_colour,
-            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-        )
-        # CRMSE
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "CRMSE / β·RMSᵤ",
-            x,
-            self.canvas_instance.plot_characteristics["fairmode-target"][
-                "marker_annotate_rounding"
-            ],
-        )
-        # MB
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "MB / β·RMSᵤ",
-            y,
-            self.canvas_instance.plot_characteristics["fairmode-target"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_fairmode_statsummary_annotation(self, annotation_index, data_label):
-        """
-        Update the tooltip annotation for a hovered point on the FAIRMODE statistics summary plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        data_label : str
-            Data label
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["fairmode-statsummary"][
-                self.canvas_instance.plot_elements["fairmode-statsummary"]["active"]
-            ].keys()
-        ):
-            return None
-
-        # retrieve CRMSE / β·RMSᵤ and Mean Bias / β·RMSᵤ
-        point_ind = annotation_index["ind"][0]
-        line = self.canvas_instance.plot_elements["fairmode-statsummary"][
-            self.canvas_instance.plot_elements["fairmode-statsummary"]["active"]
-        ][data_label]["plot"][point_ind]
-
-        # get closest value to the point currently hovered
-        x = line.get_xdata()
-        closest_ind = int(np.argmin(np.abs(np.asarray(x) - self.xdata)))
-        closest_value = x[closest_ind]
-
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
-
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # only the middle-zone row keeps a station behind each point -
-        # the collapsed "_left"/"_right" dots can stand for more than one
-        row_titles = getattr(
-            self.canvas_instance.plotting, "fairmode_statsummary_row_titles", {}
-        ).get(data_label, [])
-        row = row_titles[point_ind] if point_ind < len(row_titles) else None
-        row_station_indices = getattr(
-            self.canvas_instance, "fairmode_statsummary_row_station_indices", {}
-        )
-        if (data_label, row) in row_station_indices:
-            station_inds = row_station_indices[(data_label, row)]
-            if closest_ind < len(station_inds):
-                (
-                    station_names,
-                    station_references,
-                    area_classifications,
-                    station_type_classifications,
-                ) = getattr(
-                    self.canvas_instance,
-                    "fairmode_statsummary_stations",
-                    ([], [], [], []),
-                )
-                station_idx = station_inds[closest_ind]
-                if station_idx < len(station_names):
-                    text_label += (
-                        '<font color="{0}">Station: {1}</font><br>'
-                    ).format(hex_colour, station_names[station_idx])
-                    text_label += (
-                        '<font color="{0}">Reference: {1}</font><br>'
-                    ).format(hex_colour, station_references[station_idx])
-                    if station_idx < len(area_classifications):
-                        classification = area_classifications[station_idx]
-                        if isinstance(classification, str) and (
-                            classification.lower() != "nan"
-                        ):
-                            text_label += (
-                                '<font color="{0}">Area type: {1}</font><br>'
-                            ).format(hex_colour, classification)
-                    if station_idx < len(station_type_classifications):
-                        classification = station_type_classifications[station_idx]
-                        if isinstance(classification, str) and (
-                            classification.lower() != "nan"
-                        ):
-                            text_label += (
-                                '<font color="{0}">Station type: {1}</font><br>'
-                            ).format(hex_colour, classification)
-
-        # add text label
-        display_label = Legend.get_display_label(
-            self.canvas_instance.read_instance, data_label
-        )
-        text_label += f'<font color="{hex_colour}">{display_label}</font>'
-
-        # CRMSE
-        rounding = self.canvas_instance.plot_characteristics["fairmode-statsummary"][
-            "marker_annotate_rounding"
-        ]
-        text_label += (
-            f'<br><font color="{hex_colour}">x: {closest_value:.{rounding}f}</font>'
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_distribution_annotation(self, annotation_index):
-        """
-        Update the tooltip annotation for a hovered point on the distribution plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["distribution"]["active"] == "bias"
-            ) and (
-                data_label == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["distribution"][
-                    self.canvas_instance.plot_elements["distribution"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # retrieve concentration and density
-            line = self.canvas_instance.plot_elements["distribution"][
-                self.canvas_instance.plot_elements["distribution"]["active"]
-            ][data_label]["plot"][0]
-            concentration = line.get_xdata()[annotation_index["ind"][0]]
-            density = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # "Station statistic" x-axis is the stat's own label, not the species
-                station_statistic = self.canvas_instance.plot_characteristics[
-                    "distribution"
-                ].get("station_statistic")
-                if station_statistic not in (None, "", "None"):
-                    stats_dict = {
-                        **self.canvas_instance.read_instance.basic_stats,
-                        **self.canvas_instance.read_instance.modbias_stats,
-                    }
-                    x_label = stats_dict[station_statistic]["label"]
-                else:
-                    x_label = self.canvas_instance.read_instance.species[0]
-
-                # create annotation text
-                text_label += (
-                    "<p style='white-space:pre'><i>{0}: {1:.{2}f}</i>"
-                ).format(
-                    x_label,
-                    concentration,
-                    self.canvas_instance.plot_characteristics["distribution"][
-                        "marker_annotate_rounding"
-                    ],
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                density,
-                self.canvas_instance.plot_characteristics["distribution"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
-
-        return None
-
-    def update_histogram_annotation(self, annotation_index):
-        """
-        Update the tooltip annotation for a hovered bin on the histogram plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["histogram"]["active"] == "bias"
-            ) and (
-                data_label == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["histogram"][
-                    self.canvas_instance.plot_elements["histogram"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # the picked vertex is a bin edge, not its centre - convert;
-            # the last vertex just repeats the final edge, fold it back
-            line = self.canvas_instance.plot_elements["histogram"][
-                self.canvas_instance.plot_elements["histogram"]["active"]
-            ][data_label]["plot"][0]
-            edges = line.get_xdata()
-            bin_ind = min(annotation_index["ind"][0], len(edges) - 2)
-            concentration = (edges[bin_ind] + edges[bin_ind + 1]) / 2.0
-            density = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # "Station statistic" x-axis is the stat's own label, not the species
-                station_statistic = self.canvas_instance.plot_characteristics[
-                    "histogram"
-                ].get("station_statistic")
-                if station_statistic not in (None, "", "None"):
-                    stats_dict = {
-                        **self.canvas_instance.read_instance.basic_stats,
-                        **self.canvas_instance.read_instance.modbias_stats,
-                    }
-                    x_label = stats_dict[station_statistic]["label"]
-                else:
-                    x_label = self.canvas_instance.read_instance.species[0]
-
-                # create annotation text
-                text_label += (
-                    "<p style='white-space:pre'><i>{0}: {1:.{2}f}</i>"
-                ).format(
-                    x_label,
-                    concentration,
-                    self.canvas_instance.plot_characteristics["histogram"][
-                        "marker_annotate_rounding"
-                    ],
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                density,
-                self.canvas_instance.plot_characteristics["histogram"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
-
-        return None
-
-    def update_taylor_annotation(self, annotation_index, data_label):
-        """
-        Update the tooltip annotation for a hovered point on the Taylor diagram plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["taylor"][
-                self.canvas_instance.plot_elements["taylor"]["active"]
-            ].keys()
-        ):
-            return None
-
-        # retrieve time and concentration
-        line = self.canvas_instance.plot_elements["taylor"][
-            self.canvas_instance.plot_elements["taylor"]["active"]
-        ][data_label]["plot"][0]
-        point_ind = annotation_index["ind"][0]
-        corr_stat = line.get_xdata()[point_ind]
-        stddev = line.get_ydata()[point_ind]
-
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
-
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # in "perstation" mode each point is one station, so name it first -
-        # in the default aggregated mode a point pools every selected
-        # station, so there is no single station to name
-        perstation_stations = getattr(
-            self.canvas_instance, "taylor_perstation_stations", {}
-        )
-        if data_label in perstation_stations:
-            station_names, station_references = perstation_stations[data_label]
-            if point_ind < len(station_names):
-                text_label += ('<font color="{0}">Station: {1}</font><br>').format(
-                    hex_colour, station_names[point_ind]
-                )
-                text_label += (
-                    '<font color="{0}">Reference: {1}</font><br>'
-                ).format(hex_colour, station_references[point_ind])
-
-        # add text label
-        text_label += ('<font color="{0}">{1}</font>').format(
-            hex_colour,
-            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-        )
-        # corr stat
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            self.canvas_instance.taylor_corr_stat.currentText(),
-            np.cos(corr_stat),
-            self.canvas_instance.plot_characteristics["taylor"][
-                "marker_annotate_rounding"
-            ],
-        )
-        # stddev
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "StdDev",
-            stddev,
-            self.canvas_instance.plot_characteristics["taylor"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_periodic_annotation(self, annotation_index, resolution):
-        """
-        Update the tooltip annotation for a hovered point on the periodic plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        resolution : str
-            Temporal resolution
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["periodic"]["active"] == "bias"
-                and data_label
-                == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["periodic"][
-                    self.canvas_instance.plot_elements["periodic"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # retrieve time and concentration
-            line = self.canvas_instance.plot_elements["periodic"][
-                self.canvas_instance.plot_elements["periodic"]["active"]
-            ][data_label]["plot_" + resolution][0]
-            time = line.get_xdata()[annotation_index["ind"][0]]
-            concentration = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # create annotation text
-                if resolution == "hour":
-                    resolution_text = "Hour"
-                    time_text = time
-                else:
-                    time_options = [
-                        self.canvas_instance.temporal_axis_mapping_dict["long"][
-                            resolution
-                        ][xtick]
-                        for xtick in self.canvas_instance.periodic_xticks[resolution]
-                    ]
-                    if resolution == "dayofweek":
-                        time_text = time_options[time]
-                        resolution_text = "Day"
-                    elif resolution == "month":
-                        time_text = time_options[time - 1]
-                        resolution_text = "Month"
-                text_label += ("<p style='white-space:pre'><i>{0}: {1}</i>").format(
-                    resolution_text, time_text
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                concentration,
-                self.canvas_instance.plot_characteristics["periodic"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
-
-        return None
-
-    def update_periodic_violin_annotation(self, annotation_index, resolution):
-        """
-        Update the tooltip annotation for a hovered point on the periodic violin plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        resolution : str
-            Temporal resolution
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # iterate through active data labels
-        for data_label in self.canvas_instance.plot_elements["data_labels_active"]:
-            # skip observations for bias plot
-            if (
-                self.canvas_instance.plot_elements["periodic-violin"]["active"]
-                == "bias"
-                and data_label
-                == self.canvas_instance.read_instance.observations_data_label
-            ):
-                continue
-
-            # do not annotate if plot is cleared
-            if (
-                data_label
-                not in self.canvas_instance.plot_elements["periodic-violin"][
-                    self.canvas_instance.plot_elements["periodic-violin"]["active"]
-                ].keys()
-            ):
-                continue
-
-            # retrieve time and concentration
-            line = self.canvas_instance.plot_elements["periodic-violin"][
-                self.canvas_instance.plot_elements["periodic-violin"]["active"]
-            ][data_label]["Median_plot_" + resolution][0]
-            time = line.get_xdata()[annotation_index["ind"][0]]
-            concentration = line.get_ydata()[annotation_index["ind"][0]]
-
-            # first valid data label?
-            if not text_label:
-                # update vline position
-                self.update_vline_position()
-
-                # create annotation text
-                if resolution == "hour":
-                    resolution_text = "Hour"
-                    time_text = time
-                else:
-                    time_options = [
-                        self.canvas_instance.temporal_axis_mapping_dict["long"][
-                            resolution
-                        ][xtick]
-                        for xtick in self.canvas_instance.periodic_xticks[resolution]
-                    ]
-                    if resolution == "dayofweek":
-                        time_text = time_options[time]
-                        resolution_text = "Day"
-                    elif resolution == "month":
-                        time_text = time_options[time - 1]
-                        resolution_text = "Month"
-                text_label += ("<p style='white-space:pre'><i>{0}: {1}</i>").format(
-                    resolution_text, time_text
-                )
-
-            # get colour for data label
-            colour = self.canvas_instance.read_instance.plotting_params[data_label][
-                "colour"
-            ]
-
-            # convert data label colour to hex code
-            hex_colour = get_hex_code(colour)
-
-            # add text label
-            text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-                hex_colour,
-                Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-                concentration,
-                self.canvas_instance.plot_characteristics["periodic-violin"][
-                    "marker_annotate_rounding"
-                ],
-            )
-
-        # update tooltip and show vline
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-        self.canvas_instance.canvas_annotation_vline.show()
-
-        return None
-
-    def update_vline_position(self):
+    def update_hover_vline_position(self):
         """
         Update the position of the vertical line on hover
         """

@@ -1,6 +1,8 @@
 import warnings
-from .aux_functions import plot
+from .aux_functions import check_hover_content, plot
 import providentia as prv
+from providentia.dashboard.components.legend import Legend
+from providentia.plotting.plot_aux import get_hex_code
 import pytest
 
 
@@ -89,15 +91,27 @@ def test_make_timeseries(inst, statistic_mode, network_type):
         ["annotate", "smooth"],
     )
 
+    # hover box of the dashboard, with the time as its title
+    content = check_hover_content(inst, "timeseries")
+    assert content["title"] == "Time"
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_distribution(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "distribution", ["annotate"])
+    
+    # hover box of the dashboard, with the species as its title
+    content = check_hover_content(inst, "distribution")
+    assert content["title"] == inst.species[0]
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_histogram(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "histogram", ["annotate"])
+
+    # hover box of the dashboard, with the species as its title
+    content = check_hover_content(inst, "histogram")
+    assert content["title"] == inst.species[0]
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -110,11 +124,45 @@ def test_make_statsummary(inst, statistic_mode, network_type):
 def test_make_map(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "map-Median", ["domain"])
 
+    # hover box of the dashboard: the station, then the statistic with the decimals of the
+    # plot characteristics
+    plot_characteristics = inst.plotting.map.plot_characteristics
+    content = inst.plotting.map.get_hover_content(plot_characteristics, "Median")
+    assert content["title"] is None
+    assert content["colour"] is None
+    assert content["lines"] == [
+        {"label": "Station", "rounding": None},
+        {"label": "Reference", "rounding": None},
+        {"label": "Longitude", "rounding": 2},
+        {"label": "Latitude", "rounding": 2},
+        {"label": "Median", "rounding": plot_characteristics.get("marker_annotate_rounding", 2)},
+    ]
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_taylor(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "taylor-r", ["annotate"])
     plot(inst, statistic_mode, network_type, "taylor-r2", ["annotate"])
+
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the station (only in "perstation" mode), the statistic last drawn and the standard
+    # deviation with the decimals of the plot characteristics
+    plot_characteristics = inst.plotting.taylor.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        content = inst.plotting.taylor.get_hover_content(data_label, plot_characteristics)
+        assert content == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": "r2", "rounding": rounding},
+                {"label": "StdDev", "rounding": rounding},
+            ],
+        }
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -131,15 +179,43 @@ def test_make_table(inst, statistic_mode, network_type):
 def test_make_periodic(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "periodic-r")
 
+    # hover box of the dashboard, with the temporal resolution as its title
+    for resolution in inst.periodic_relevant_temporal_resolutions:
+        content = check_hover_content(inst, "periodic", resolution)
+        assert content["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
+            resolution
+        ]
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_periodic_violin(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "periodic-violin")
 
+    # hover box of the dashboard, with the temporal resolution as its title
+    for resolution in inst.periodic_relevant_temporal_resolutions:
+        content = check_hover_content(inst, "periodic-violin", resolution)
+        assert content["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
+            resolution
+        ]
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_scatter(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "scatter", ["regression"])
+
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the observations (x) and the model (y) with the decimals of the plot characteristics
+    plot_characteristics = inst.plotting.scatter.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        content = inst.plotting.scatter.get_hover_content(data_label, plot_characteristics)
+        assert content == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [{"label": "x", "rounding": rounding}, {"label": "y", "rounding": rounding}],
+        }
 
 
 # FAIRMODE target plot cannot be created for od550aero
@@ -147,11 +223,57 @@ def test_make_scatter(inst, statistic_mode, network_type):
 def test_make_fairmode_target(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "fairmode-target")
 
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the station of the point and its position on the target with the decimals of the plot
+    # characteristics
+    plot_characteristics = inst.plotting.fairmode_target.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        content = inst.plotting.fairmode_target.get_hover_content(
+            data_label, plot_characteristics
+        )
+        assert content == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": "Area type", "rounding": None},
+                {"label": "Station type", "rounding": None},
+                {"label": "CRMSE / β·RMSᵤ", "rounding": rounding},
+                {"label": "MB / β·RMSᵤ", "rounding": rounding},
+            ],
+        }
+
 
 # FAIRMODE statsummary plot cannot be created for od550aero
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities[0:3])
 def test_make_fairmode_statsummary(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "fairmode-statsummary")
+
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the station of the dot and its x with the decimals of the plot characteristics
+    plot_characteristics = inst.plotting.fairmode_statsummary.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        content = inst.plotting.fairmode_statsummary.get_hover_content(
+            data_label, plot_characteristics
+        )
+        assert content == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": "Area type", "rounding": None},
+                {"label": "Station type", "rounding": None},
+                {"label": "x", "rounding": rounding},
+            ],
+        }
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
