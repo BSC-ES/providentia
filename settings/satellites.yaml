@@ -1,0 +1,8 @@
+# Satellite observation sensors available to the Providentia interpolation.
+# Structure: per-sensor top-level key with
+#   subpaths: subpaths below the satellite observations root,
+#   species_root_map: Providentia species (e.g. 'sconcno2') -> satellite product directory,
+tropomi:
+  subpaths: s5p/tropomi
+  species_root_map:
+    sconcno2: NO2
