@@ -206,6 +206,11 @@ class ProvArgumentParser(object):
                 help="alias for observations data label",
             )
             self.parser.add_argument(
+                "--processing_level",
+                dest="processing_level",
+                help="processing level of satellite observations: L1, L2 or L3",
+            )
+            self.parser.add_argument(
                 "--experiments", dest="experiments", help="models to read"
             )
             self.parser.add_argument(
