@@ -81,13 +81,13 @@ For each temporal resolution you are wishing to interpolate to, Providentia will
 
 The downsampling or upsampling of the model data that Providentia performs can be controlled via a few variables.
 
-The statistic for the downsampling of model data to a coarser observational resolution can be set via the `interp_model_downsampling` variable. The valid options are: `mean` and `median`, with the default being `mean`.
+The statistic for the downsampling of model data to a coarser observational resolution can be set via the `interp_model_downsampling` variable. The valid options are: `mean` and `median`, with the default being `mean`. Any other value stops the run.
 
 ```
 interp_model_downsampling = mean
 ```
 
-The method for the upsampling of model data to a finer observational resolution can be set via the `interp_model_upsampling` variable. The valid options are: `fill` and `gaps`, with the default being `fill`. `fill` repeats each model value until the next model time step, and `gaps` sets NaN values for the times the model does not have.
+The method for the upsampling of model data to a finer observational resolution can be set via the `interp_model_upsampling` variable. The valid options are: `fill` and `gaps`, with the default being `fill`. `fill` repeats each model value until the next model time step, and `gaps` sets NaN values for the times the model does not have. Any other value stops the run.
 
 ```
 interp_model_upsampling = fill
@@ -137,6 +137,8 @@ To check the status/output of an interpolation job, the following log files are 
 Observational data is read from the directories defined in `settings/data_paths.yaml`, with `ghost_root` for GHOST observations and `nonghost_root` for non-GHOST observations.
 
 If no network can be located under `ghost_root` or `nonghost_root`, the interpolation will fail during submission.
+
+The `processing_level` of satellite observations (`L1`, `L2` or `L3`, see [Configuration fields](Configuration-fields)) is passed on to every interpolation task. Interpolating against satellite observations is not implemented yet.
 
 ### Model data
 

@@ -117,8 +117,8 @@ These parameters are used only in the [Interpolation mode](Interpolation). All o
 | `interp_cleanup` | Cleanup by removing non-interpolated model files after interpolation is complete | `False` |
 | `interp_multiprocessing` | Use multiprocessing instead of Greasy on HPC systems | `False` |
 | `interp_spinup_timesteps` | Number of initial timesteps skipped for model spin-up | `0` |
-| `interp_model_downsampling` | Statistic for the downsampling of the model resolution to the observational resolution: `mean`, `median`. | `mean` |
-| `interp_model_upsampling` | Method for the upsampling of the model resolution to the observational resolution: `fill`, `gaps`. `fill` repeats each model value until the next model time step, and `gaps` sets NaN values for the times the model does not have. | `fill` |
+| `interp_model_downsampling` | Statistic for the downsampling of the model resolution to the observational resolution: `mean`, `median`. Any other value stops the run. | `mean` |
+| `interp_model_upsampling` | Method for the upsampling of the model resolution to the observational resolution: `fill`, `gaps`. `fill` repeats each model value until the next model time step, and `gaps` sets NaN values for the times the model does not have. Any other value stops the run. | `fill` |
 | `network_type` | Determines whether to use all GHOST or all non-GHOST networks when the `observations` field uses the `*` wildcard.  | — |
 | `model_resolution` | Model resolution if different from observations. | Same as `resolution` |
 
