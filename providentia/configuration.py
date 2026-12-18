@@ -2032,6 +2032,29 @@ class ProvConfiguration:
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
 
+        # processing level of satellite observations: optional, but only L1, L2 or L3
+        processing_level = self.read_instance.processing_level
+        if processing_level not in [None, ""] and processing_level not in ["L1", "L2", "L3"]:
+            error = (f"Error: processing_level '{processing_level}' is not valid. "
+                     "It must be one of: L1, L2, L3.")
+            self.read_instance.logger.error(error)
+            sys.exit(1)
+
+        # satellite observations without a processing level are ignored, and a processing level
+        # with station observations is ignored
+        if self.read_instance.network and self.read_instance.reading_satellite and processing_level in [None, ""]:
+            msg = (f"{', '.join(dict.fromkeys(self.read_instance.network))} ignored: "
+                   "set processing_level (L1, L2, L3) to use satellite observations.")
+            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
+                         deactivate=deactivate_warning)
+            self.read_instance.network = []
+            self.read_instance.obs_active = False
+            self.read_instance.reading_satellite = False
+        elif self.read_instance.network and not self.read_instance.reading_satellite and processing_level not in [None, ""]:
+            msg = "processing_level is only used with satellite observations, so it is ignored."
+            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
+                         deactivate=deactivate_warning)
+
         # satellite observations are accepted, but only interpolation goes on with them for now
         if self.read_instance.network and self.read_instance.reading_satellite and self.read_instance.mode != "interpolation":
             error = f"Error: Satellite observations ({', '.join(self.read_instance.network)}) cannot be read yet."
