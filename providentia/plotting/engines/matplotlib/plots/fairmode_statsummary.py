@@ -367,3 +367,61 @@ class FairmodeStatsummaryMatplotlib(FairmodeStatsummaryPlot):
                     **self.plot_characteristics["auxiliar"]["separator"],
                     transform=self.ax[i * 4 + 0].transAxes,
                 )
+
+    def get_annotation_values(self, annotation_index, data_label):
+        """
+        Values of the hover box of the dashboard's FAIRMODE statsummary at the hovered dot of
+        a data label, read from its row drawn: the dots of a row are one line, so the dot
+        hovered is the one closest to the pointer's x. Only a dot of the middle zone is one
+        station; the dots of the left and right zones can stand for more than one, so they
+        name none.
+
+        Parameters
+        ----------
+        annotation_index : dict
+            "ind": the position of the hovered row in the lines of the data label; "xdata":
+            the x of the pointer
+        data_label : str
+            Data label of the dot hovered
+
+        Returns
+        -------
+        list or None
+            Station name, reference, area type and station type (str, or None for a dot
+            that is not one station and for a classification that is nan), then the x of
+            the dot (float), in the order of the lines of get_annotation, or None when the
+            data label is cleared from the plot
+        """
+
+        canvas_instance = self.plotting.canvas_instance
+        plot_elements = canvas_instance.plot_elements["fairmode-statsummary"]
+        active_elements = plot_elements[plot_elements["active"]]
+
+        # do not annotate if plot is cleared
+        if data_label not in active_elements:
+            return None
+
+        # the dot of the hovered row closest to the pointer
+        point_ind = annotation_index["ind"][0]
+        line = active_elements[data_label]["plot"][point_ind]
+        x = np.asarray(line.get_xdata())
+        closest_ind = int(np.argmin(np.abs(x - annotation_index["xdata"])))
+
+        # name, reference, area and station type of the station of a middle-zone dot; a
+        # classification that is nan is left out
+        station_values = [None, None, None, None]
+        row_titles = self.plotting.fairmode_statsummary_row_titles.get(data_label, [])
+        row = row_titles[point_ind] if point_ind < len(row_titles) else None
+        station_inds = canvas_instance.fairmode_statsummary_row_station_indices.get(
+            (data_label, row), []
+        )
+        if closest_ind < len(station_inds):
+            station_idx = station_inds[closest_ind]
+            for n_field, station_field in enumerate(
+                canvas_instance.fairmode_statsummary_stations
+            ):
+                value = station_field[station_idx] if station_idx < len(station_field) else None
+                if isinstance(value, str) and (value.lower() != "nan"):
+                    station_values[n_field] = value
+
+        return station_values + [x[closest_ind]]

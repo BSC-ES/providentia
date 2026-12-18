@@ -144,6 +144,26 @@ def test_make_taylor(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "taylor-r", ["annotate"])
     plot(inst, statistic_mode, network_type, "taylor-r2", ["annotate"])
 
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the station (only in "perstation" mode), the statistic last drawn and the standard
+    # deviation with the decimals of the plot characteristics
+    plot_characteristics = inst.plotting.taylor.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        annotation = inst.plotting.taylor.get_annotation(data_label, plot_characteristics)
+        assert annotation == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": "r2", "rounding": rounding},
+                {"label": "StdDev", "rounding": rounding},
+            ],
+        }
+
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_make_heatmap(inst, statistic_mode, network_type):
@@ -203,11 +223,57 @@ def test_make_scatter(inst, statistic_mode, network_type):
 def test_make_fairmode_target(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "fairmode-target")
 
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the station of the point and its position on the target with the decimals of the plot
+    # characteristics
+    plot_characteristics = inst.plotting.fairmode_target.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        annotation = inst.plotting.fairmode_target.get_annotation(
+            data_label, plot_characteristics
+        )
+        assert annotation == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": "Area type", "rounding": None},
+                {"label": "Station type", "rounding": None},
+                {"label": "CRMSE / β·RMSᵤ", "rounding": rounding},
+                {"label": "MB / β·RMSᵤ", "rounding": rounding},
+            ],
+        }
+
 
 # FAIRMODE statsummary plot cannot be created for od550aero
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities[0:3])
 def test_make_fairmode_statsummary(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "fairmode-statsummary")
+
+    # hover box of the dashboard: the display label of the model hovered, in its colour, then
+    # the station of the dot and its x with the decimals of the plot characteristics
+    plot_characteristics = inst.plotting.fairmode_statsummary.plot_characteristics
+    rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+    for data_label in inst.data_labels:
+        if data_label == inst.observations_data_label:
+            continue
+        annotation = inst.plotting.fairmode_statsummary.get_annotation(
+            data_label, plot_characteristics
+        )
+        assert annotation == {
+            "title": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": "Area type", "rounding": None},
+                {"label": "Station type", "rounding": None},
+                {"label": "x", "rounding": rounding},
+            ],
+        }
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)

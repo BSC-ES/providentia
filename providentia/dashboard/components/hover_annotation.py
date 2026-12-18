@@ -8,8 +8,7 @@ from PyQt5.QtWidgets import QToolTip, QWidget
 
 from providentia.auxiliar import correct_plot_type_name
 from ..formatting import set_formatting
-from ...plotting.plot_aux import get_hex_code, get_point_annotation_lines
-from .legend import Legend
+from ...plotting.plot_aux import get_point_annotation_lines
 
 
 class HoverAnnotation(object):
@@ -294,6 +293,10 @@ class HoverAnnotation(object):
                                     annotation_index = {
                                         "ind": np.array([n_point], dtype=np.int32)
                                     }
+                                    # the dots of a statsummary row are one line, so the
+                                    # dot under the pointer is found from its x
+                                    if plot_type == "fairmode-statsummary":
+                                        annotation_index["xdata"] = event.xdata
                                 break
 
                     if is_contained:
@@ -326,314 +329,16 @@ class HoverAnnotation(object):
                             self.canvas_instance.map_z_stat.currentText(),
                         )
                         return None
-                    if plot_type == "scatter":
+                    if plot_type in [
+                        "scatter",
+                        "taylor",
+                        "fairmode-target",
+                        "fairmode-statsummary",
+                    ]:
                         self.show_point_annotation(
                             plot_type, annotation_index, data_label=data_label
                         )
                         return None
-                    func = getattr(
-                        self, "update_{}_annotation".format(correct_plot_type_name(plot_type))
-                    )
-                    if plot_type in [
-                        "fairmode-target",
-                        "fairmode-statsummary",
-                        "taylor",
-                    ]:
-                        func(annotation_index, data_label)
-
-        return None
-
-    def update_fairmode_target_annotation(self, annotation_index, data_label):
-        """
-        Update the tooltip annotation for a hovered point on the FAIRMODE target plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        data_label : str
-            Data label
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["fairmode-target"][
-                self.canvas_instance.plot_elements["fairmode-target"]["active"]
-            ].keys()
-        ):
-            return None
-
-        # retrieve CRMSE / β·RMSᵤ and Mean Bias / β·RMSᵤ
-        point_ind = annotation_index["ind"][0]
-        line = self.canvas_instance.plot_elements["fairmode-target"][
-            self.canvas_instance.plot_elements["fairmode-target"]["active"]
-        ][data_label]["plot"][point_ind]
-        x = line.get_xdata()[0]
-        y = line.get_ydata()[0]
-
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
-
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # each point is one station - name it first, as on the map
-        (
-            station_names,
-            station_references,
-            area_classifications,
-            station_type_classifications,
-        ) = getattr(
-            self.canvas_instance, "fairmode_target_stations", ([], [], [], [])
-        )
-        if point_ind < len(station_names):
-            text_label += ('<font color="{0}">Station: {1}</font><br>').format(
-                hex_colour, station_names[point_ind]
-            )
-            text_label += ('<font color="{0}">Reference: {1}</font><br>').format(
-                hex_colour, station_references[point_ind]
-            )
-            if point_ind < len(area_classifications):
-                classification = area_classifications[point_ind]
-                if isinstance(classification, str) and (
-                    classification.lower() != "nan"
-                ):
-                    text_label += (
-                        '<font color="{0}">Area type: {1}</font><br>'
-                    ).format(hex_colour, classification)
-            if point_ind < len(station_type_classifications):
-                classification = station_type_classifications[point_ind]
-                if isinstance(classification, str) and (
-                    classification.lower() != "nan"
-                ):
-                    text_label += (
-                        '<font color="{0}">Station type: {1}</font><br>'
-                    ).format(hex_colour, classification)
-
-        # add text label
-        text_label += ('<font color="{0}">{1}</font>').format(
-            hex_colour,
-            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-        )
-        # CRMSE
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "CRMSE / β·RMSᵤ",
-            x,
-            self.canvas_instance.plot_characteristics["fairmode-target"][
-                "marker_annotate_rounding"
-            ],
-        )
-        # MB
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "MB / β·RMSᵤ",
-            y,
-            self.canvas_instance.plot_characteristics["fairmode-target"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_fairmode_statsummary_annotation(self, annotation_index, data_label):
-        """
-        Update the tooltip annotation for a hovered point on the FAIRMODE statistics summary plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        data_label : str
-            Data label
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["fairmode-statsummary"][
-                self.canvas_instance.plot_elements["fairmode-statsummary"]["active"]
-            ].keys()
-        ):
-            return None
-
-        # retrieve CRMSE / β·RMSᵤ and Mean Bias / β·RMSᵤ
-        point_ind = annotation_index["ind"][0]
-        line = self.canvas_instance.plot_elements["fairmode-statsummary"][
-            self.canvas_instance.plot_elements["fairmode-statsummary"]["active"]
-        ][data_label]["plot"][point_ind]
-
-        # get closest value to the point currently hovered
-        x = line.get_xdata()
-        closest_ind = int(np.argmin(np.abs(np.asarray(x) - self.xdata)))
-        closest_value = x[closest_ind]
-
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
-
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # only the middle-zone row keeps a station behind each point -
-        # the collapsed "_left"/"_right" dots can stand for more than one
-        row_titles = getattr(
-            self.canvas_instance.plotting, "fairmode_statsummary_row_titles", {}
-        ).get(data_label, [])
-        row = row_titles[point_ind] if point_ind < len(row_titles) else None
-        row_station_indices = getattr(
-            self.canvas_instance, "fairmode_statsummary_row_station_indices", {}
-        )
-        if (data_label, row) in row_station_indices:
-            station_inds = row_station_indices[(data_label, row)]
-            if closest_ind < len(station_inds):
-                (
-                    station_names,
-                    station_references,
-                    area_classifications,
-                    station_type_classifications,
-                ) = getattr(
-                    self.canvas_instance,
-                    "fairmode_statsummary_stations",
-                    ([], [], [], []),
-                )
-                station_idx = station_inds[closest_ind]
-                if station_idx < len(station_names):
-                    text_label += (
-                        '<font color="{0}">Station: {1}</font><br>'
-                    ).format(hex_colour, station_names[station_idx])
-                    text_label += (
-                        '<font color="{0}">Reference: {1}</font><br>'
-                    ).format(hex_colour, station_references[station_idx])
-                    if station_idx < len(area_classifications):
-                        classification = area_classifications[station_idx]
-                        if isinstance(classification, str) and (
-                            classification.lower() != "nan"
-                        ):
-                            text_label += (
-                                '<font color="{0}">Area type: {1}</font><br>'
-                            ).format(hex_colour, classification)
-                    if station_idx < len(station_type_classifications):
-                        classification = station_type_classifications[station_idx]
-                        if isinstance(classification, str) and (
-                            classification.lower() != "nan"
-                        ):
-                            text_label += (
-                                '<font color="{0}">Station type: {1}</font><br>'
-                            ).format(hex_colour, classification)
-
-        # add text label
-        display_label = Legend.get_display_label(
-            self.canvas_instance.read_instance, data_label
-        )
-        text_label += f'<font color="{hex_colour}">{display_label}</font>'
-
-        # CRMSE
-        rounding = self.canvas_instance.plot_characteristics["fairmode-statsummary"][
-            "marker_annotate_rounding"
-        ]
-        text_label += (
-            f'<br><font color="{hex_colour}">x: {closest_value:.{rounding}f}</font>'
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
-
-        return None
-
-    def update_taylor_annotation(self, annotation_index, data_label):
-        """
-        Update the tooltip annotation for a hovered point on the Taylor diagram plot
-
-        Parameters
-        ----------
-        annotation_index : dict
-            Dictionary containing the index of the hovered point
-        """
-
-        # initialise annotation text
-        text_label = ""
-
-        # do not annotate if plot is cleared
-        if (
-            data_label
-            not in self.canvas_instance.plot_elements["taylor"][
-                self.canvas_instance.plot_elements["taylor"]["active"]
-            ].keys()
-        ):
-            return None
-
-        # retrieve time and concentration
-        line = self.canvas_instance.plot_elements["taylor"][
-            self.canvas_instance.plot_elements["taylor"]["active"]
-        ][data_label]["plot"][0]
-        point_ind = annotation_index["ind"][0]
-        corr_stat = line.get_xdata()[point_ind]
-        stddev = line.get_ydata()[point_ind]
-
-        # get colour for data label
-        colour = self.canvas_instance.read_instance.plotting_params[data_label][
-            "colour"
-        ]
-
-        # convert data label colour to hex code
-        hex_colour = get_hex_code(colour)
-
-        # in "perstation" mode each point is one station, so name it first -
-        # in the default aggregated mode a point pools every selected
-        # station, so there is no single station to name
-        perstation_stations = getattr(
-            self.canvas_instance, "taylor_perstation_stations", {}
-        )
-        if data_label in perstation_stations:
-            station_names, station_references = perstation_stations[data_label]
-            if point_ind < len(station_names):
-                text_label += ('<font color="{0}">Station: {1}</font><br>').format(
-                    hex_colour, station_names[point_ind]
-                )
-                text_label += (
-                    '<font color="{0}">Reference: {1}</font><br>'
-                ).format(hex_colour, station_references[point_ind])
-
-        # add text label
-        text_label += ('<font color="{0}">{1}</font>').format(
-            hex_colour,
-            Legend.get_display_label(self.canvas_instance.read_instance, data_label),
-        )
-        # corr stat
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            self.canvas_instance.taylor_corr_stat.currentText(),
-            np.cos(corr_stat),
-            self.canvas_instance.plot_characteristics["taylor"][
-                "marker_annotate_rounding"
-            ],
-        )
-        # stddev
-        text_label += ('<br><font color="{0}">{1}: {2:.{3}f}</font>').format(
-            hex_colour,
-            "StdDev",
-            stddev,
-            self.canvas_instance.plot_characteristics["taylor"][
-                "marker_annotate_rounding"
-            ],
-        )
-
-        # update tooltip
-        self.canvas_instance.figure.canvas.setToolTip(text_label)
 
         return None
 

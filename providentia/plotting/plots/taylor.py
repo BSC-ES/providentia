@@ -4,8 +4,9 @@ import copy
 import numpy as np
 import pandas as pd
 
+from ...dashboard.components.legend import Legend
 from ...statistics import calculate_statistic
-from ..plot_aux import get_deterministic_subsample
+from ..plot_aux import get_deterministic_subsample, get_hex_code
 
 
 class TaylorPlot:
@@ -189,3 +190,41 @@ class TaylorPlot:
         stats_df = pd.DataFrame(data=stats_dict, index=data_labels, dtype=np.float64)
 
         return stats_df, perstation_data, stddev_max
+
+    def get_annotation(self, data_label, plot_characteristics):
+        """
+        What the hover box of a point of the Taylor diagram says, the same for every engine:
+        the display label of its data label as title, in its colour, then the station's name
+        and reference (only in "perstation" mode, where each point is one station), the
+        correlation statistic the diagram was drawn with (zstat, kept by the drawing method)
+        and the standard deviation, each with its decimals. Each engine puts the values in
+        and shows it.
+
+        Parameters
+        ----------
+        data_label : str
+            Data label of the point hovered.
+        plot_characteristics : dict
+            Plot characteristics, with the decimals of the values (marker_annotate_rounding),
+            which only the dashboard has, so 2 when they are not given.
+
+        Returns
+        -------
+        dict
+            "title" (str), "colour" (str, a hex code) and "lines" (list of dict with "label"
+            and "rounding", the decimals of the value, None for a value written as it is).
+        """
+
+        read_instance = self.plotting.read_instance
+        rounding = plot_characteristics.get("marker_annotate_rounding", 2)
+
+        return {
+            "title": Legend.get_display_label(read_instance, data_label),
+            "colour": get_hex_code(read_instance.plotting_params[data_label]["colour"]),
+            "lines": [
+                {"label": "Station", "rounding": None},
+                {"label": "Reference", "rounding": None},
+                {"label": self.zstat, "rounding": rounding},
+                {"label": "StdDev", "rounding": rounding},
+            ],
+        }
