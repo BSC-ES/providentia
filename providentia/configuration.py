@@ -1814,17 +1814,14 @@ class ProvConfiguration:
                     sys.exit(1)
 
             # check downsampling and upsampling
-            elif field == "interp_model_downsampling" and current_value not in [
-                "mean",
-                "median",
-            ]:
-                setattr(self.read_instance, field, default)
-
-            elif field == "interp_model_upsampling" and current_value not in [
-                "fill",
-                "gaps",
-            ]:
-                setattr(self.read_instance, field, default)
+            elif field in ["interp_model_downsampling", "interp_model_upsampling"]:
+                valid_values = {"interp_model_downsampling": ["mean", "median"],
+                                "interp_model_upsampling": ["fill", "gaps"]}[field]
+                if current_value not in valid_values:
+                    error = (f"Error: {field} '{current_value}' is not valid. "
+                             f"It must be one of: {', '.join(valid_values)}.")
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
 
             # statistic each plot starts with: a basic or model bias statistic, otherwise
             # the first basic statistic, with a warning
