@@ -251,7 +251,7 @@ class TimeseriesPlot:
 
         return timeseries_data
 
-    def get_annotation(self, data_labels, plot_characteristics):
+    def get_hover_content(self, data_labels, plot_characteristics):
         """
         What the hover box of the timeseries says, the same for every engine: the time as its
         title, then one line per data label, with its display label in its colour. Each engine

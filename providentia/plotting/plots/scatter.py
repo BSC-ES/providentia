@@ -109,7 +109,7 @@ class ScatterPlot:
 
         return pairs
 
-    def get_annotation(self, data_label, plot_characteristics):
+    def get_hover_content(self, data_label, plot_characteristics):
         """
         What the hover box of a point of the scatter says, the same for every engine: the
         display label of its data label as title, in its colour, then the observations (x)

@@ -278,7 +278,7 @@ class FairmodeTargetPlot(FairmodePlot):
 
         return annotate_text, annotate_colour
 
-    def get_annotation(self, data_label, plot_characteristics):
+    def get_hover_content(self, data_label, plot_characteristics):
         """
         What the hover box of a point of the FAIRMODE target says, the same for every engine:
         the display label of its data label as title, in its colour, then the station the

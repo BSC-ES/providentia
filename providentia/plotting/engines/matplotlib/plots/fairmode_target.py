@@ -221,7 +221,7 @@ class FairmodeTargetMatplotlib(FairmodeTargetPlot):
             handles=legend_elements, **plot_characteristics["markers"]["legend"]
         )
 
-    def get_annotation_values(self, annotation_index, data_label):
+    def get_hover_values(self, annotation_index, data_label):
         """
         Values of the hover box of the dashboard's FAIRMODE target at the hovered point of a
         data label, read from its marker drawn: the station the point is for (name,
@@ -240,7 +240,7 @@ class FairmodeTargetMatplotlib(FairmodeTargetPlot):
         list or None
             Station name, reference, area type and station type (str or None), then
             CRMSE / β·RMSᵤ and MB / β·RMSᵤ (float), in the order of the lines of
-            get_annotation, or None when the data label is cleared from the plot
+            get_hover_content, or None when the data label is cleared from the plot
         """
 
         canvas_instance = self.plotting.canvas_instance

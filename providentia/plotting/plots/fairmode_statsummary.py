@@ -172,7 +172,7 @@ class FairmodeStatsummaryPlot(FairmodePlot):
 
         return cut_data_labels, statistics, subplots, stations, settings["exc_threshold"]
 
-    def get_annotation(self, data_label, plot_characteristics):
+    def get_hover_content(self, data_label, plot_characteristics):
         """
         What the hover box of a dot of the FAIRMODE statsummary says, the same for every
         engine: the display label of its data label as title, in its colour, then the station

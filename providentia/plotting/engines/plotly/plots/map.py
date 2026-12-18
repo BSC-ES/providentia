@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 import yaml
 
 from providentia.auxiliar import PROVIDENTIA_ROOT, join, get_map_colours
-from ....plot_aux import get_point_annotation_lines, map_markers
+from ....plot_aux import get_point_hover_lines, map_markers
 from ....plots.map import MapPlot
 from .....statistics import generate_colourbar_detail
 
@@ -299,12 +299,12 @@ class MapPlotly(MapPlot):
 
             # hover box with the lines of the dashboard, and the grid value if there is one
             # (none for a station outside the grid)
-            annotation = self.get_annotation(self.plot_characteristics, zstat, grid=plot_grid)
+            content = self.get_hover_content(self.plot_characteristics, zstat, grid=plot_grid)
             hover_texts = []
             for station_ii in np.flatnonzero(shown):
                 grid_value = station_grid[station_ii]
-                lines = get_point_annotation_lines(
-                    annotation,
+                lines = get_point_hover_lines(
+                    content,
                     [
                         station_names[station_ii],
                         station_references[station_ii],

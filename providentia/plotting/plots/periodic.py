@@ -57,7 +57,7 @@ class PeriodicPlot:
 
         return cut_data_labels
 
-    def get_period_text(self, period, resolution):
+    def get_hover_period_text(self, period, resolution):
         """
         A period as the hover box writes it: the hour as it is, the name of the day of the
         week or of the month otherwise.
@@ -88,7 +88,7 @@ class PeriodicPlot:
         # months start at 1
         return period_names[period - 1]
 
-    def get_annotation(self, data_labels, plot_characteristics, resolution):
+    def get_hover_content(self, data_labels, plot_characteristics, resolution):
         """
         What the hover box of a periodic plot says, the same for every engine: the temporal
         resolution hovered as its title, then one line per data label, with its display label

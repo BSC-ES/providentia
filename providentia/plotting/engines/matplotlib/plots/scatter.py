@@ -112,7 +112,7 @@ class ScatterMatplotlib(ScatterPlot):
                     data_label, "scatter", "plot", self.plotting.scatter_plot, bias=False
                 )
 
-    def get_annotation_values(self, annotation_index, data_label):
+    def get_hover_values(self, annotation_index, data_label):
         """
         Values of the hover box of the dashboard's scatter at the hovered point of a data
         label, read from its line drawn: the observations (x) and the model (y).
@@ -128,7 +128,7 @@ class ScatterMatplotlib(ScatterPlot):
         -------
         list or None
             Observations (float) and model (float) of the point, in the order of the lines of
-            get_annotation, or None when the data label is cleared from the plot
+            get_hover_content, or None when the data label is cleared from the plot
         """
 
         plot_elements = self.plotting.canvas_instance.plot_elements["scatter"]

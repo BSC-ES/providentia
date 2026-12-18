@@ -295,7 +295,7 @@ class MapPlot:
             )
         )
 
-    def get_annotation(self, plot_characteristics, zstat, grid=False):
+    def get_hover_content(self, plot_characteristics, zstat, grid=False):
         """
         What the hover box of a station on the map says, the same for every engine: no title
         and no colour, then the station's name, reference, longitude and latitude, and the

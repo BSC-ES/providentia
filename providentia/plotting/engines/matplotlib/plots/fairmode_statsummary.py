@@ -368,7 +368,7 @@ class FairmodeStatsummaryMatplotlib(FairmodeStatsummaryPlot):
                     transform=self.ax[i * 4 + 0].transAxes,
                 )
 
-    def get_annotation_values(self, annotation_index, data_label):
+    def get_hover_values(self, annotation_index, data_label):
         """
         Values of the hover box of the dashboard's FAIRMODE statsummary at the hovered dot of
         a data label, read from its row drawn: the dots of a row are one line, so the dot
@@ -389,7 +389,7 @@ class FairmodeStatsummaryMatplotlib(FairmodeStatsummaryPlot):
         list or None
             Station name, reference, area type and station type (str, or None for a dot
             that is not one station and for a classification that is nan), then the x of
-            the dot (float), in the order of the lines of get_annotation, or None when the
+            the dot (float), in the order of the lines of get_hover_content, or None when the
             data label is cleared from the plot
         """
 

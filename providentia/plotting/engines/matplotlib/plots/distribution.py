@@ -111,7 +111,7 @@ class DistributionMatplotlib(DistributionPlot):
                     bias=bias,
                 )
 
-    def get_annotation_values(self, annotation_index):
+    def get_hover_values(self, annotation_index):
         """
         Values of the hover box of the dashboard's distribution at the hovered point, read
         from the lines drawn: the data labels shown, the value on the x axis and the density
@@ -129,7 +129,7 @@ class DistributionMatplotlib(DistributionPlot):
             label), or None when no line is shown
         """
 
-        annotation_values = self.plotting.get_line_annotation_values(
+        annotation_values = self.plotting.get_line_hover_values(
             "distribution", "plot", annotation_index
         )
         if annotation_values is None:

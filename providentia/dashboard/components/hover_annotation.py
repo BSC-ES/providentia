@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import QToolTip, QWidget
 
 from providentia.auxiliar import correct_plot_type_name
 from ..formatting import set_formatting
-from ...plotting.plot_aux import get_point_annotation_lines
+from ...plotting.plot_aux import get_point_hover_lines
 
 
 class HoverAnnotation(object):
@@ -317,13 +317,13 @@ class HoverAnnotation(object):
 
                     # update annotation and show vline
                     if plot_type in ["timeseries", "distribution", "histogram"]:
-                        self.show_line_annotation(plot_type, annotation_index)
+                        self.show_line_hover(plot_type, annotation_index)
                         return None
                     if plot_type in ["periodic", "periodic-violin"]:
-                        self.show_line_annotation(plot_type, annotation_index, resolution)
+                        self.show_line_hover(plot_type, annotation_index, resolution)
                         return None
                     if plot_type == "map":
-                        self.show_point_annotation(
+                        self.show_point_hover(
                             plot_type,
                             annotation_index,
                             self.canvas_instance.map_z_stat.currentText(),
@@ -335,18 +335,18 @@ class HoverAnnotation(object):
                         "fairmode-target",
                         "fairmode-statsummary",
                     ]:
-                        self.show_point_annotation(
+                        self.show_point_hover(
                             plot_type, annotation_index, data_label=data_label
                         )
                         return None
 
         return None
 
-    def show_line_annotation(self, plot_type, annotation_index, resolution=None):
+    def show_line_hover(self, plot_type, annotation_index, resolution=None):
         """
         Show the hover box of a plot with the vertical line: its title with the value under
         the pointer, then one line per data label in its colour with its value, as the
-        get_annotation of the plot describes it and with the values its get_annotation_values
+        get_hover_content of the plot describes it and with the values its get_hover_values
         reads; and the vertical line under the pointer
 
         Parameters
@@ -365,44 +365,44 @@ class HoverAnnotation(object):
 
         # the periodic plots' box depends on the temporal resolution hovered
         if resolution is None:
-            annotation_values = plot.get_annotation_values(annotation_index)
+            annotation_values = plot.get_hover_values(annotation_index)
         else:
-            annotation_values = plot.get_annotation_values(annotation_index, resolution)
+            annotation_values = plot.get_hover_values(annotation_index, resolution)
         if annotation_values is None:
             return None
         data_labels, title_value, values = annotation_values
         if resolution is None:
-            annotation = plot.get_annotation(data_labels, plot_characteristics)
+            content = plot.get_hover_content(data_labels, plot_characteristics)
         else:
-            annotation = plot.get_annotation(data_labels, plot_characteristics, resolution)
+            content = plot.get_hover_content(data_labels, plot_characteristics, resolution)
         # a time (the timeseries) is written with the format of its plot, a number (e.g. the
         # concentration of the distribution) with the decimals of the values, and a text
         # (e.g. the period of the periodic plots) is already written
-        if "title_format" in annotation:
-            title_value = title_value.strftime(annotation["title_format"])
+        if "title_format" in content:
+            title_value = title_value.strftime(content["title_format"])
         elif not isinstance(title_value, str):
-            title_value = "{0:.{1}f}".format(title_value, annotation["rounding"])
+            title_value = "{0:.{1}f}".format(title_value, content["rounding"])
 
         text_label = "<p style='white-space:pre'><i>{0}: {1}</i>".format(
-            annotation["title"], title_value
+            content["title"], title_value
         )
-        for line, value in zip(annotation["lines"], values):
+        for line, value in zip(content["lines"], values):
             text_label += '<br><font color="{0}">{1}: {2:.{3}f}</font>'.format(
-                line["colour"], line["label"], value, annotation["rounding"]
+                line["colour"], line["label"], value, content["rounding"]
             )
         text_label += "</p>"
 
-        self.update_vline_position()
+        self.update_hover_vline_position()
         self.canvas_instance.figure.canvas.setToolTip(text_label)
         self.canvas_instance.canvas_annotation_vline.show()
 
         return None
 
-    def show_point_annotation(self, plot_type, annotation_index, zstat=None, data_label=None):
+    def show_point_hover(self, plot_type, annotation_index, zstat=None, data_label=None):
         """
         Show the hover box of a plot whose points are hovered one at a time: its title and
-        colour if it has them, then one line per value, as the get_annotation of the plot
-        describes it and with the values its get_annotation_values reads
+        colour if it has them, then one line per value, as the get_hover_content of the plot
+        describes it and with the values its get_hover_values reads
 
         Parameters
         ----------
@@ -422,28 +422,28 @@ class HoverAnnotation(object):
 
         # the box of the map depends on its statistic, the others on the data label hovered
         if data_label is None:
-            values = plot.get_annotation_values(annotation_index)
-            annotation = plot.get_annotation(plot_characteristics, zstat)
+            values = plot.get_hover_values(annotation_index)
+            content = plot.get_hover_content(plot_characteristics, zstat)
         else:
-            values = plot.get_annotation_values(annotation_index, data_label)
-            annotation = plot.get_annotation(data_label, plot_characteristics)
+            values = plot.get_hover_values(annotation_index, data_label)
+            content = plot.get_hover_content(data_label, plot_characteristics)
         if values is None:
             return None
 
-        lines = get_point_annotation_lines(annotation, values)
-        if annotation["title"] is not None:
-            lines.insert(0, annotation["title"])
+        lines = get_point_hover_lines(content, values)
+        if content["title"] is not None:
+            lines.insert(0, content["title"])
 
         text_label = "<br>".join(lines)
-        if annotation["colour"] is not None:
-            text_label = '<font color="{0}">{1}</font>'.format(annotation["colour"], text_label)
+        if content["colour"] is not None:
+            text_label = '<font color="{0}">{1}</font>'.format(content["colour"], text_label)
         text_label = "<p style='white-space:pre'>{0}</p>".format(text_label)
 
         self.canvas_instance.figure.canvas.setToolTip(text_label)
 
         return None
 
-    def update_vline_position(self):
+    def update_hover_vline_position(self):
         """
         Update the position of the vertical line on hover
         """

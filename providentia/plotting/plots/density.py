@@ -448,7 +448,7 @@ class DensityPlot:
 
         return range_min, range_max, width
 
-    def get_annotation(self, data_labels, plot_characteristics, zstat=None):
+    def get_hover_content(self, data_labels, plot_characteristics, zstat=None):
         """
         What the hover box of the distribution or the histogram says, the same for every
         engine: what the x axis holds as its title (the statistic of a "distribution-<stat>"

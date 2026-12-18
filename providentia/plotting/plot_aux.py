@@ -414,18 +414,18 @@ def get_hex_code(colour):
     return hex_colour
 
 
-def get_point_annotation_lines(annotation, values):
+def get_point_hover_lines(content, values):
     """
     Lines of the hover box of a point, the same for every engine: one "label: value" per
-    line of the get_annotation of the plot, the value written with its decimals, or as it is
+    line of the get_hover_content of the plot, the value written with its decimals, or as it is
     (e.g. the station's name) when the line has none; a line without a value (None, e.g. the
     grid under a station outside it) is left out. Each engine adds the title, the colour
     and its own markup.
 
     Parameters
     ----------
-    annotation : dict
-        What the hover box says, as the get_annotation of the plot gives it, with "lines"
+    content : dict
+        What the hover box says, as the get_hover_content of the plot gives it, with "lines"
         (list of dict with "label" and "rounding", None for a value written as it is).
     values : list
         Value of each line, in its order, None for a line left out.
@@ -437,7 +437,7 @@ def get_point_annotation_lines(annotation, values):
     """
 
     lines = []
-    for line, value in zip(annotation["lines"], values):
+    for line, value in zip(content["lines"], values):
         if value is None:
             continue
         if line["rounding"] is None:

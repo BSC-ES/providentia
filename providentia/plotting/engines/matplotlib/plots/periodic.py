@@ -49,7 +49,7 @@ class PeriodicMatplotlib(PeriodicPlot):
 
         return relevant_sub_axes
 
-    def get_annotation_values(self, annotation_index, resolution):
+    def get_hover_values(self, annotation_index, resolution):
         """
         Values of the hover box of the dashboard's periodic plot at the hovered point, read
         from the lines drawn (plot_type and line_name, set by the plot's class): the data labels
@@ -69,7 +69,7 @@ class PeriodicMatplotlib(PeriodicPlot):
             when no line is shown
         """
 
-        annotation_values = self.plotting.get_line_annotation_values(
+        annotation_values = self.plotting.get_line_hover_values(
             self.plot_type, self.line_name.format(resolution), annotation_index
         )
         if annotation_values is None:
@@ -79,4 +79,4 @@ class PeriodicMatplotlib(PeriodicPlot):
         # the period of the first line is the title
         period = first_line.get_xdata()[annotation_index["ind"][0]]
 
-        return data_labels, self.get_period_text(period, resolution), values
+        return data_labels, self.get_hover_period_text(period, resolution), values

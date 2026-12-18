@@ -81,10 +81,10 @@ class TimeseriesPlotly(TimeseriesPlot):
             add_bias_line(self.fig, self.plot_characteristics["bias_line"], bias_line_y)
 
         # what the hover box says, the same as on the dashboard: one line per data label drawn
-        annotation = self.get_annotation(list(timeseries), self.plot_characteristics)
+        content = self.get_hover_content(list(timeseries), self.plot_characteristics)
 
         # iterate through data labels
-        for line, (data_label, ts) in zip(annotation["lines"], timeseries.items()):
+        for line, (data_label, ts) in zip(content["lines"], timeseries.items()):
             # drop missing values, otherwise plotly fits the time axis to the whole period
             # (matplotlib skips them when autoscaling)
             ts_valid = ts.dropna()
@@ -100,7 +100,7 @@ class TimeseriesPlotly(TimeseriesPlot):
                     # display label and value in the colour of the data label; <extra></extra>
                     # hides the trace name that plotly adds by default
                     hovertemplate='<span style="color:{0}">{1}: %{{y:.{2}f}}</span><extra></extra>'.format(
-                        line["colour"], line["label"], annotation["rounding"]
+                        line["colour"], line["label"], content["rounding"]
                     ),
                 )
             )
@@ -108,6 +108,6 @@ class TimeseriesPlotly(TimeseriesPlot):
         # title of the unified hover box: the time of the hovered point
         self.fig.update_xaxes(
             unifiedhovertitle={
-                "text": "<i>{0}: %{{x|{1}}}</i>".format(annotation["title"], annotation["title_format"])
+                "text": "<i>{0}: %{{x|{1}}}</i>".format(content["title"], content["title_format"])
             }
         )

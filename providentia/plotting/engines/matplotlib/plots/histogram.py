@@ -135,7 +135,7 @@ class HistogramMatplotlib(HistogramPlot):
 
         return None
 
-    def get_annotation_values(self, annotation_index):
+    def get_hover_values(self, annotation_index):
         """
         Values of the hover box of the dashboard's histogram at the hovered point, read from
         the steps drawn: the data labels shown, the centre of the hovered bin and the density
@@ -153,7 +153,7 @@ class HistogramMatplotlib(HistogramPlot):
             data label), or None when no step is shown
         """
 
-        annotation_values = self.plotting.get_line_annotation_values(
+        annotation_values = self.plotting.get_line_hover_values(
             "histogram", "plot", annotation_index
         )
         if annotation_values is None:

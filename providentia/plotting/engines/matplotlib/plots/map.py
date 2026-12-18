@@ -468,7 +468,7 @@ class MapMatplotlib(MapPlot):
 
         return None
 
-    def get_annotation_values(self, annotation_index):
+    def get_hover_values(self, annotation_index):
         """
         Values of the hover box of a station on the dashboard's map: its name, reference,
         longitude, latitude and statistic.
@@ -482,7 +482,7 @@ class MapMatplotlib(MapPlot):
         -------
         list
             Name (str), reference (str), longitude (float), latitude (float) and statistic
-            (float) of the station, in the order of the lines of get_annotation
+            (float) of the station, in the order of the lines of get_hover_content
         """
 
         read_instance = self.plotting.read_instance

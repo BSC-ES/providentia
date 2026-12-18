@@ -1,5 +1,5 @@
 import warnings
-from .aux_functions import check_annotation, plot
+from .aux_functions import check_hover_content, plot
 import providentia as prv
 from providentia.dashboard.components.legend import Legend
 from providentia.plotting.plot_aux import get_hex_code
@@ -92,8 +92,8 @@ def test_make_timeseries(inst, statistic_mode, network_type):
     )
 
     # hover box of the dashboard, with the time as its title
-    annotation = check_annotation(inst, "timeseries")
-    assert annotation["title"] == "Time"
+    content = check_hover_content(inst, "timeseries")
+    assert content["title"] == "Time"
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -101,8 +101,8 @@ def test_make_distribution(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "distribution", ["annotate"])
     
     # hover box of the dashboard, with the species as its title
-    annotation = check_annotation(inst, "distribution")
-    assert annotation["title"] == inst.species[0]
+    content = check_hover_content(inst, "distribution")
+    assert content["title"] == inst.species[0]
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -110,8 +110,8 @@ def test_make_histogram(inst, statistic_mode, network_type):
     plot(inst, statistic_mode, network_type, "histogram", ["annotate"])
 
     # hover box of the dashboard, with the species as its title
-    annotation = check_annotation(inst, "histogram")
-    assert annotation["title"] == inst.species[0]
+    content = check_hover_content(inst, "histogram")
+    assert content["title"] == inst.species[0]
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -127,10 +127,10 @@ def test_make_map(inst, statistic_mode, network_type):
     # hover box of the dashboard: the station, then the statistic with the decimals of the
     # plot characteristics
     plot_characteristics = inst.plotting.map.plot_characteristics
-    annotation = inst.plotting.map.get_annotation(plot_characteristics, "Median")
-    assert annotation["title"] is None
-    assert annotation["colour"] is None
-    assert annotation["lines"] == [
+    content = inst.plotting.map.get_hover_content(plot_characteristics, "Median")
+    assert content["title"] is None
+    assert content["colour"] is None
+    assert content["lines"] == [
         {"label": "Station", "rounding": None},
         {"label": "Reference", "rounding": None},
         {"label": "Longitude", "rounding": 2},
@@ -152,8 +152,8 @@ def test_make_taylor(inst, statistic_mode, network_type):
     for data_label in inst.data_labels:
         if data_label == inst.observations_data_label:
             continue
-        annotation = inst.plotting.taylor.get_annotation(data_label, plot_characteristics)
-        assert annotation == {
+        content = inst.plotting.taylor.get_hover_content(data_label, plot_characteristics)
+        assert content == {
             "title": Legend.get_display_label(inst, data_label),
             "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
             "lines": [
@@ -181,8 +181,8 @@ def test_make_periodic(inst, statistic_mode, network_type):
 
     # hover box of the dashboard, with the temporal resolution as its title
     for resolution in inst.periodic_relevant_temporal_resolutions:
-        annotation = check_annotation(inst, "periodic", resolution)
-        assert annotation["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
+        content = check_hover_content(inst, "periodic", resolution)
+        assert content["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
             resolution
         ]
 
@@ -193,8 +193,8 @@ def test_make_periodic_violin(inst, statistic_mode, network_type):
 
     # hover box of the dashboard, with the temporal resolution as its title
     for resolution in inst.periodic_relevant_temporal_resolutions:
-        annotation = check_annotation(inst, "periodic-violin", resolution)
-        assert annotation["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
+        content = check_hover_content(inst, "periodic-violin", resolution)
+        assert content["title"] == {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[
             resolution
         ]
 
@@ -210,8 +210,8 @@ def test_make_scatter(inst, statistic_mode, network_type):
     for data_label in inst.data_labels:
         if data_label == inst.observations_data_label:
             continue
-        annotation = inst.plotting.scatter.get_annotation(data_label, plot_characteristics)
-        assert annotation == {
+        content = inst.plotting.scatter.get_hover_content(data_label, plot_characteristics)
+        assert content == {
             "title": Legend.get_display_label(inst, data_label),
             "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
             "lines": [{"label": "x", "rounding": rounding}, {"label": "y", "rounding": rounding}],
@@ -231,10 +231,10 @@ def test_make_fairmode_target(inst, statistic_mode, network_type):
     for data_label in inst.data_labels:
         if data_label == inst.observations_data_label:
             continue
-        annotation = inst.plotting.fairmode_target.get_annotation(
+        content = inst.plotting.fairmode_target.get_hover_content(
             data_label, plot_characteristics
         )
-        assert annotation == {
+        assert content == {
             "title": Legend.get_display_label(inst, data_label),
             "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
             "lines": [
@@ -260,10 +260,10 @@ def test_make_fairmode_statsummary(inst, statistic_mode, network_type):
     for data_label in inst.data_labels:
         if data_label == inst.observations_data_label:
             continue
-        annotation = inst.plotting.fairmode_statsummary.get_annotation(
+        content = inst.plotting.fairmode_statsummary.get_hover_content(
             data_label, plot_characteristics
         )
-        assert annotation == {
+        assert content == {
             "title": Legend.get_display_label(inst, data_label),
             "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
             "lines": [

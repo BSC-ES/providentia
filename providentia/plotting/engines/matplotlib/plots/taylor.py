@@ -410,7 +410,7 @@ class TaylorMatplotlib(TaylorPlot):
 
         return tmin, tmax, smin, smax, gl1, tf1
 
-    def get_annotation_values(self, annotation_index, data_label):
+    def get_hover_values(self, annotation_index, data_label):
         """
         Values of the hover box of the dashboard's Taylor diagram at the hovered point of a
         data label, read from its line drawn: the station's name and reference in
@@ -429,7 +429,7 @@ class TaylorMatplotlib(TaylorPlot):
         list or None
             Station name (str or None), station reference (str or None), correlation
             statistic (float) and standard deviation (float), in the order of the lines of
-            get_annotation, or None when the data label is cleared from the plot
+            get_hover_content, or None when the data label is cleared from the plot
         """
 
         canvas_instance = self.plotting.canvas_instance

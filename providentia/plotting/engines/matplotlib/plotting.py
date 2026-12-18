@@ -1122,7 +1122,7 @@ class PlottingMatplotlib(Plotting):
 
         return None
 
-    def get_line_annotation_values(self, plot_type, line_name, annotation_index):
+    def get_line_hover_values(self, plot_type, line_name, annotation_index):
         """
         Values of the dashboard's hover box of a plot drawn as lines, at the hovered point:
         the data labels shown (not the observations of a bias plot, nor a cleared label), the
