@@ -174,7 +174,7 @@ class ContingencyTable:
         # get input and output units
         standard_parameter_speci = self.plotting.read_instance.parameter_dictionary[speci]
         initial_units = limits_units
-        final_units = self.plotting.read_instance.measurement_units[speci]
+        final_units = self.plotting.read_instance.measurement_units[networkspeci]
 
         # convert units using conversion factor
         conversion_factor = get_conversion_factor(

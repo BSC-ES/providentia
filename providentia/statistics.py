@@ -2331,7 +2331,7 @@ def generate_colourbar_detail(
             stats_dict = modbias_stats[base_zstat]
         label_units = stats_dict["units"]
         if label_units == "[measurement_units]":
-            label_units = read_instance.measurement_units[speci]
+            label_units = read_instance.measurement_units[networkspeci]
     else:
         stats_dict = {"label": speci}
         z_statistic_sign = "absolute"
@@ -2961,7 +2961,7 @@ def exceedance_lim(read_instance, networkspeci):
     if limit is not np.nan:
         # get output units
         standard_parameter_speci = read_instance.parameter_dictionary[speci]
-        final_units = read_instance.measurement_units[speci]
+        final_units = read_instance.measurement_units[networkspeci]
 
         # convert units using conversion factor
         conversion_factor = get_conversion_factor(

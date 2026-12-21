@@ -1142,16 +1142,16 @@ def get_default_bounds(instance, networkspeci):
 
     # without data of the species (e.g. no network) there are no units to convert to
     measurement_units = getattr(instance, "measurement_units", {})
-    if speci not in measurement_units:
+    if networkspeci not in measurement_units:
         return lower_bound, upper_bound
 
     initial_units = standard_parameter_speci["standard_units"]
-    final_units = measurement_units[speci]
+    final_units = measurement_units[networkspeci]
     conversion_factor = get_conversion_factor(
         initial_units, final_units, standard_parameter_speci
     )
     if isinstance(conversion_factor, str) or np.isnan(conversion_factor):
-        msg = (f"The default bounds of {speci} cannot be converted from {initial_units} "
+        msg = (f"The default bounds of {networkspeci} cannot be converted from {initial_units} "
                f"to {final_units}, so no default bounds are applied.")
         show_message(instance, msg)
         return np.float32(np.nan), np.float32(np.nan)
@@ -1188,11 +1188,12 @@ def get_minimum_resolution(instance, networkspeci):
 
     # without data of the species (e.g. no network) there are no units to convert to
     measurement_units = getattr(instance, "measurement_units", {})
-    if speci not in measurement_units:
+    if networkspeci not in measurement_units:
         return minimum_resolution
 
     conversion_factor = get_conversion_factor(
-        standard_parameter_speci["standard_units"], measurement_units[speci], standard_parameter_speci
+        standard_parameter_speci["standard_units"], measurement_units[networkspeci],
+        standard_parameter_speci
     )
     if isinstance(conversion_factor, str) or np.isnan(conversion_factor):
         return None

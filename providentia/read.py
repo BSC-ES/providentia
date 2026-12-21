@@ -582,13 +582,14 @@ class DataReader:
             # read data
             self.read_data(yearmonths_to_read, self.read_instance.data_labels)
 
-            # update measurement units for all species (take standard units for each speci from parameter dictionary)
-            # non-GHOST
+            # update measurement units per network and species, as two networks of a species
+            # can have their data in different units
+            # non-GHOST: the units of the files, written in standard format
             if not self.read_instance.reading_ghost:
-                # convert non-GHOST units to standard format
-                nonghost_standard_units = {}
-                for speci in self.read_instance.nonghost_units.keys():
-                    input_units = self.read_instance.nonghost_units[speci]
+                self.read_instance.measurement_units = {}
+                for networkspeci in self.read_instance.networkspecies:
+                    speci = networkspeci.split("|")[1]
+                    input_units = self.read_instance.nonghost_units[networkspeci]
                     standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
                     standard_input_units = get_standard_units(
                         input_units, standard_parameter_speci
@@ -596,18 +597,14 @@ class DataReader:
                     if "Error:" in standard_input_units:
                         self.read_instance.logger.error(standard_input_units)
                         sys.exit(1)
-                    nonghost_standard_units[speci] = standard_input_units
-                self.read_instance.measurement_units = {
-                    speci.split("|")[1]: nonghost_standard_units[speci.split("|")[1]]
-                    for speci in self.read_instance.networkspecies
-                }
-            # GHOST
+                    self.read_instance.measurement_units[networkspeci] = standard_input_units
+            # GHOST: the standard units of each species, from the parameter dictionary
             else:
                 self.read_instance.measurement_units = {
-                    speci.split("|")[1]: self.read_instance.parameter_dictionary[
-                        speci.split("|")[1]
+                    networkspeci: self.read_instance.parameter_dictionary[
+                        networkspeci.split("|")[1]
                     ]["standard_units"]
-                    for speci in self.read_instance.networkspecies
+                    for networkspeci in self.read_instance.networkspecies
                 }
 
             # update plotting parameters colours, zorder and model grid edges
@@ -1598,7 +1595,7 @@ class DataReader:
 
                 # get non-GHOST measurement units (take from first relevant file)
                 ncdf_root = Dataset(relevant_files[0])
-                self.read_instance.nonghost_units[speci] = ncdf_root[speci].units
+                self.read_instance.nonghost_units[networkspeci] = ncdf_root[speci].units
 
                 # get list of nonghost variables to read (subset of full GHOST variables)
                 for ghost_metadata_var in list(
@@ -3634,7 +3631,11 @@ class DataReader:
         if len(timesteps_to_read_intersect) == 0:
             return None
 
-        obs_units = self.read_instance.measurement_units[speci]
+        # units of the first network of the species
+        obs_units = next(
+            units for networkspeci, units in self.read_instance.measurement_units.items()
+            if networkspeci.split("|")[1] == speci
+        )
         standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
 
         # get start of first day of the period, to get the day of each timestep
@@ -3791,7 +3792,11 @@ class DataReader:
         if gridded_data is None:
             return None, None
 
-        obs_units = self.read_instance.measurement_units[speci]
+        # units of the first network of the species
+        obs_units = next(
+            units for networkspeci, units in self.read_instance.measurement_units.items()
+            if networkspeci.split("|")[1] == speci
+        )
         standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
 
         grid_sum, grid_count = None, None

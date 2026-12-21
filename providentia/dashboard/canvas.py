@@ -1718,6 +1718,12 @@ class Canvas(FigureCanvas):
                 # get options defined to configure plot
                 plot_options = copy.deepcopy(self.current_plot_options[plot_type])
 
+                # network and species the plot shows, whose units go in the axis labels
+                # (the first one in multispecies plots)
+                label_networkspeci = self.get_plot_networkspeci(plot_type)
+                if isinstance(label_networkspeci, list):
+                    label_networkspeci = label_networkspeci[0]
+
                 # get plotting function for specific plot
                 if plot_type in ["fairmode-target", "fairmode-statsummary"]:
                     func = getattr(
@@ -1780,9 +1786,7 @@ class Canvas(FigureCanvas):
                             "units"
                         ]
                     if ylabel_units == "[measurement_units]":
-                        ylabel_units = self.read_instance.measurement_units[
-                            self.read_instance.species[0]
-                        ]
+                        ylabel_units = self.read_instance.measurement_units[label_networkspeci]
                     if ylabel_units != "":
                         ylabel += " [{}]".format(ylabel_units)
                     xlabel = ""
@@ -1821,9 +1825,7 @@ class Canvas(FigureCanvas):
                         xlabel = stat_settings["label"]
                         stat_units = stat_settings["units"]
                         if stat_units == "[measurement_units]":
-                            stat_units = self.read_instance.measurement_units[
-                                self.read_instance.species[0]
-                            ]
+                            stat_units = self.read_instance.measurement_units[label_networkspeci]
                         if stat_units:
                             xlabel += " [{}]".format(stat_units)
                     # set new xlabel
@@ -1835,9 +1837,7 @@ class Canvas(FigureCanvas):
                             xlabel = xlabel.replace(
                                 "[measurement_units]",
                                 "[{}]".format(
-                                    self.read_instance.measurement_units[
-                                        self.read_instance.species[0]
-                                    ]
+                                    self.read_instance.measurement_units[label_networkspeci]
                                 ),
                             )
                     else:
@@ -1852,9 +1852,7 @@ class Canvas(FigureCanvas):
                             ylabel = ylabel.replace(
                                 "[measurement_units]",
                                 "[{}]".format(
-                                    self.read_instance.measurement_units[
-                                        self.read_instance.species[0]
-                                    ]
+                                    self.read_instance.measurement_units[label_networkspeci]
                                 ),
                             )
                     else:

@@ -469,7 +469,7 @@ def get_multispecies_conversion_factor(read_instance, networkspeci):
     # get input and output units
     speci = networkspeci.split("|")[1]
     standard_parameter_speci = read_instance.parameter_dictionary[speci]
-    initial_units = read_instance.measurement_units[speci]
+    initial_units = read_instance.measurement_units[networkspeci]
     final_units = read_instance.multispecies_units
 
     # do not convert if units do not change

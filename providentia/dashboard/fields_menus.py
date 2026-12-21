@@ -234,8 +234,7 @@ def update_bounds_fields(instance, reset=False):
     init_bounds(instance)
     rangeboxes = instance.bounds_menu["rangeboxes"]
     for networkspeci in instance.networkspecies:
-        speci = networkspeci.split("|")[1]
-        units = instance.measurement_units.get(speci, "")
+        units = instance.measurement_units.get(networkspeci, "")
         default_lower, default_upper = get_default_bounds(instance, networkspeci)
         if (not reset) and (networkspeci in previous_bounds) and (
             previous_bounds[networkspeci][0] == units

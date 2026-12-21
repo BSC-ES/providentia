@@ -823,7 +823,7 @@ class Providentia:
             show_message(self, msg)
             if self.multispecies_units in [None, ""]:
                 msg = "Please specify the units in your configuration file by adding 'multispecies_units'. "
-                msg += f"Units for each species are: {self.measurement_units}."
+                msg += f"Units for each network and species are: {self.measurement_units}."
                 show_message(self, msg)
                 return
 
@@ -1601,7 +1601,7 @@ class Providentia:
                     ylabel = self.modbias_stats[base_zstat]["label"]
                     ylabel_units = self.modbias_stats[base_zstat]["units"]
                 if ylabel_units == "[measurement_units]":
-                    ylabel_units = self.measurement_units[speci]
+                    ylabel_units = self.measurement_units[networkspeci]
                 if ylabel_units != "":
                     ylabel += " [{}]".format(ylabel_units)
 
@@ -1624,7 +1624,7 @@ class Providentia:
                     xlabel = stat_settings["label"]
                     stat_units = stat_settings["units"]
                     if stat_units == "[measurement_units]":
-                        stat_units = self.measurement_units[speci]
+                        stat_units = self.measurement_units[networkspeci]
                     if stat_units:
                         xlabel += " [{}]".format(stat_units)
                 elif "xlabel" in self.plot_characteristics[plot_type]:
@@ -1632,7 +1632,7 @@ class Providentia:
                     if "[measurement_units]" in xlabel:
                         xlabel = xlabel.replace(
                             "[measurement_units]",
-                            "[{}]".format(self.measurement_units[speci]),
+                            "[{}]".format(self.measurement_units[networkspeci]),
                         )
 
             if not ylabel:
@@ -1641,7 +1641,7 @@ class Providentia:
                     if "[measurement_units]" in ylabel:
                         ylabel = ylabel.replace(
                             "[measurement_units]",
-                            "[{}]".format(self.measurement_units[speci]),
+                            "[{}]".format(self.measurement_units[networkspeci]),
                         )
 
         # set title

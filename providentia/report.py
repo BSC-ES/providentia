@@ -364,7 +364,7 @@ class Report:
                 show_message(self, msg)
                 if self.multispecies_units in [None, ""]:
                     error = "Please specify the units in your configuration file by adding 'multispecies_units'. "
-                    error += f"Units for each species are: {self.measurement_units}."
+                    error += f"Units for each network and species are: {self.measurement_units}."
                     sys.exit(error)
 
             # set plot characteristics for all plot types (summary, station)
@@ -2840,9 +2840,7 @@ class Report:
                         xlabel = stat_settings["label"]
                         stat_units = stat_settings["units"]
                         if stat_units == "[measurement_units]":
-                            stat_units = self.measurement_units[
-                                networkspeci.split("|")[-1]
-                            ]
+                            stat_units = self.measurement_units[networkspeci]
                         if stat_units:
                             xlabel += " [{}]".format(stat_units)
                     elif "xlabel" in self.plot_characteristics[plot_type]:
@@ -2853,7 +2851,7 @@ class Report:
                             xlabel = xlabel.replace(
                                 "[measurement_units]",
                                 "[{}]".format(
-                                    self.measurement_units[networkspeci.split("|")[-1]]
+                                    self.measurement_units[networkspeci]
                                 ),
                             )
                     else:
@@ -2881,9 +2879,7 @@ class Report:
                             ylabel = self.modbias_stats[base_zstat]["label"]
                             ylabel_units = self.modbias_stats[base_zstat]["units"]
                         if ylabel_units == "[measurement_units]":
-                            ylabel_units = self.measurement_units[
-                                networkspeci.split("|")[-1]
-                            ]
+                            ylabel_units = self.measurement_units[networkspeci]
                         if ylabel_units != "":
                             ylabel += " [{}]".format(ylabel_units)
                     else:
@@ -2895,9 +2891,7 @@ class Report:
                                 ylabel = ylabel.replace(
                                     "[measurement_units]",
                                     "[{}]".format(
-                                        self.measurement_units[
-                                            networkspeci.split("|")[-1]
-                                        ]
+                                        self.measurement_units[networkspeci]
                                     ),
                                 )
                         else:

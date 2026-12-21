@@ -525,7 +525,7 @@ def export_netcdf(prv, fname, input_dialogue=False, set_in_memory=False, xarray=
         var.standard_name = data_format_dict[speci]["standard_name"]
         var.long_name = data_format_dict[speci]["long_name"]
         # the units the values are in: the units of the files for non-GHOST data
-        var.units = prv.measurement_units.get(speci, data_format_dict[speci]["units"])
+        var.units = prv.measurement_units.get(networkspeci, data_format_dict[speci]["units"])
         var.description = data_format_dict[speci]["description"]
         var.resolution = str(prv.resolution)
         var.resampling_resolution = str(prv.resampling_resolution)
