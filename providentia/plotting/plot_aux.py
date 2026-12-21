@@ -448,7 +448,7 @@ def get_point_hover_lines(content, values):
     return lines
 
 
-def get_multispecies_conversion_factor(read_instance, speci):
+def get_multispecies_conversion_factor(read_instance, networkspeci):
     """
     Get conversion factor from original data units to multispecies units defined in configuration
     given a species
@@ -457,8 +457,8 @@ def get_multispecies_conversion_factor(read_instance, speci):
     ----------
     read_instance : object
         Instance of class Dashboard or Report.
-    speci : str
-        Speci to plot.
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3).
 
     Returns
     -------
@@ -467,8 +467,9 @@ def get_multispecies_conversion_factor(read_instance, speci):
     """
 
     # get input and output units
+    speci = networkspeci.split("|")[1]
     standard_parameter_speci = read_instance.parameter_dictionary[speci]
-    initial_units = read_instance.measurement_units[speci]
+    initial_units = read_instance.measurement_units[networkspeci]
     final_units = read_instance.multispecies_units
 
     # do not convert if units do not change

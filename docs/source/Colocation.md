@@ -32,9 +32,9 @@ On the dashboard it can be toggled by using the temporal coloction checkbox on t
 
 ## Spatial colocation
 
-When loading more than one species you may want to ensure that the available stations measure data for all species that are to be loaded. To do this, we need to activate spatial colocation.
+When loading more than one network or species you may want to ensure that the available stations measure data for all networks and species that are to be loaded. To do this, we need to activate spatial colocation.
 
-After activating spatial colocation, any stations that do not have valid data for any of the loaded species are dropped.
+After activating spatial colocation, any stations that do not have valid data for any of the loaded networks and species are dropped.
 
 Spatial colocation can be set in the configuration file by setting a boolean as follows, by default it is **True**:
 
@@ -42,7 +42,9 @@ Spatial colocation can be set in the configuration file by setting a boolean as 
 spatial_colocation = False
 ```
 
-On the dashboard, only one species is allowed to be loaded at once, so in theory it should not be possible to use spatial colocation. However there is a workaround using **filter_species** if loading the dashboard from a configuration file or set under the **SPECIES** button on the menu bar if not. If we filter the one loaded species with one or multiple filter species as follows, not filtering by any data range, then the resultant stations will be same as when loading multiple species with spatial colocation active: 
+In the dashboard, spatial colocation is always active, as the stations selected on the map are the ones shown in the plots of every network and species. A configuration file with `spatial_colocation = False` is read with it active, with a message. If the loaded networks and species share no station, they are not read, and they need to be read separately.
+
+To keep only the stations that also measure other species, without loading them, use **filter_species**, in a configuration file or under the **SPECIES** button on the menu bar of the dashboard. If we filter the loaded species with one or multiple filter species as follows, not filtering by any data range, then the resultant stations will be the same as when loading those species too with spatial colocation active: 
 
 ```
 observations = EBAS
@@ -51,7 +53,7 @@ filter_species = EBAS:sconcno2 (:, :, nan)
 spatial_colocation = True
 ```
 
-See [here](Multispecies-filtering) for more information on multispecies filtering. `spatial_colocation` must also be set to be **True** for this to work.
+See [here](Multispecies-filtering) for more information on multispecies filtering. `spatial_colocation` must also be set to be **True** for this to work (it is always **True** in the dashboard).
 
 **Without spatial colocation:**
 

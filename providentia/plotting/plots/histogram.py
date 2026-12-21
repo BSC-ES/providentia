@@ -1,8 +1,7 @@
 """ Data of the histogram """
 import numpy as np
-import pandas as pd
 
-from ...read_aux import drop_nans
+from ...read_aux import drop_nans, get_minimum_resolution
 from ...statistics import boxplot_inner_fences
 from ...warnings_prv import show_message
 from .density import DensityPlot
@@ -161,18 +160,15 @@ class HistogramPlot(DensityPlot):
                 show_message(self.plotting.read_instance, msg)
                 return None
 
-        # the resolution the species is reported to, used to square the bins up
-        # with the values that can actually be reported - see DistributionPlot.get_data(),
-        # which floors its bandwidth against the same number. Not meaningful
-        # for a statistic's own values, which are not reported at that
-        # resolution themselves
+        # the resolution the species is reported to, in the units of the data, used
+        # to square the bins up with the values that can actually be reported - see
+        # DistributionPlot.get_data(), which floors its bandwidth against the same
+        # number. Not meaningful for a statistic's own values, which are not
+        # reported at that resolution themselves
         if station_statistic_active:
             min_resolution = None
         else:
-            minimum_resolution = self.plotting.read_instance.parameter_dictionary[
-                networkspeci.split("|")[1]
-            ]["minimum_resolution"]
-            min_resolution = None if pd.isnull(minimum_resolution) else minimum_resolution
+            min_resolution = get_minimum_resolution(self.plotting.read_instance, networkspeci)
 
         # every page of a report drawn over the same data range shares one set
         # of bins, worked out for the first of them: bins that followed each

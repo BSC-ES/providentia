@@ -364,7 +364,7 @@ class Report:
                 show_message(self, msg)
                 if self.multispecies_units in [None, ""]:
                     error = "Please specify the units in your configuration file by adding 'multispecies_units'. "
-                    error += f"Units for each species are: {self.measurement_units}."
+                    error += f"Units for each network and species are: {self.measurement_units}."
                     sys.exit(error)
 
             # set plot characteristics for all plot types (summary, station)
@@ -693,7 +693,7 @@ class Report:
                                 cb_axs,
                                 zstat,
                                 self.plot_characteristics[plot_type],
-                                networkspeci.split("|")[-1],
+                                networkspeci,
                             )
 
                         # harmonise xy limits for plot paradigm
@@ -2593,13 +2593,12 @@ class Report:
 
                 # get gridded statistic for all loaded period (if there is grid data),
                 # not in bias maps, as the grid is an absolute field
-                speci = networkspeci.split('|')[1]
                 grid_data, grid_lat, grid_lon = None, None, None
                 grid_lead_days = None
                 if z2_label == "":
                     grid_lead_days = get_map_grid_forecast_lead_days(self, z1_label)
                     grid_data, grid_lat, grid_lon = get_gridded_statistic(
-                        self, speci, zstat, data_label=z1_label, lead_days=grid_lead_days
+                        self, networkspeci, zstat, data_label=z1_label, lead_days=grid_lead_days
                     )
 
                 # set axis title
@@ -2840,9 +2839,7 @@ class Report:
                         xlabel = stat_settings["label"]
                         stat_units = stat_settings["units"]
                         if stat_units == "[measurement_units]":
-                            stat_units = self.measurement_units[
-                                networkspeci.split("|")[-1]
-                            ]
+                            stat_units = self.measurement_units[networkspeci]
                         if stat_units:
                             xlabel += " [{}]".format(stat_units)
                     elif "xlabel" in self.plot_characteristics[plot_type]:
@@ -2853,7 +2850,7 @@ class Report:
                             xlabel = xlabel.replace(
                                 "[measurement_units]",
                                 "[{}]".format(
-                                    self.measurement_units[networkspeci.split("|")[-1]]
+                                    self.measurement_units[networkspeci]
                                 ),
                             )
                     else:
@@ -2881,9 +2878,7 @@ class Report:
                             ylabel = self.modbias_stats[base_zstat]["label"]
                             ylabel_units = self.modbias_stats[base_zstat]["units"]
                         if ylabel_units == "[measurement_units]":
-                            ylabel_units = self.measurement_units[
-                                networkspeci.split("|")[-1]
-                            ]
+                            ylabel_units = self.measurement_units[networkspeci]
                         if ylabel_units != "":
                             ylabel += " [{}]".format(ylabel_units)
                     else:
@@ -2895,9 +2890,7 @@ class Report:
                                 ylabel = ylabel.replace(
                                     "[measurement_units]",
                                     "[{}]".format(
-                                        self.measurement_units[
-                                            networkspeci.split("|")[-1]
-                                        ]
+                                        self.measurement_units[networkspeci]
                                     ),
                                 )
                         else:

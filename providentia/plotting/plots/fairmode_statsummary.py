@@ -71,8 +71,7 @@ class FairmodeStatsummaryPlot(FairmodePlot):
         observations_data = data[0, :, :]
 
         # get settings
-        speci = networkspeci.split("|")[1]
-        settings = self.get_settings(speci)
+        settings = self.get_settings(networkspeci)
 
         # get station metadata without nans
         (

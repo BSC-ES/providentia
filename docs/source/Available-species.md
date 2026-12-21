@@ -4,7 +4,7 @@ The species Providentia can read are those of its species reference, `settings/s
 
 The reference is generated from the GHOST 1.6 standards, and `tests/test_species.py` checks that its GHOST species keep the values of GHOST 1.6. A species that is not in GHOST can be added to it with the same fields.
 
-The GHOST version is only used for GHOST observations and for the folder of interpolated models. When GHOST observations are read, the units, chemical formula, extreme limits, minimum resolution and long name of each species are those of the selected GHOST version, if it has the species, so that they describe its data as stored and the results of a version do not change; the matrix is always the reference's. Interpolation against GHOST observations uses the same fields. Whether a species has data depends on the network, the GHOST version and the dates.
+The GHOST version is only used for GHOST observations and for the folder of interpolated models. When GHOST observations are read, the units, chemical formula, extreme limits, minimum resolution and long name of each species are those of the selected GHOST version, if it has the species, so that they describe its data as stored and the results of a version do not change; the matrix is always the reference's. Interpolation against GHOST observations uses the same fields. Data that is not from GHOST keeps the units of its files, so the default bounds (extreme limits) and the minimum resolution, used by the distribution and histogram plots, are converted to those units. Whether a species has data depends on the network, the GHOST version and the dates.
 
 For a full description of GHOST and its standards, see the [GHOST reference paper](https://essd.copernicus.org/articles/16/4417/2024/).
 

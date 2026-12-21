@@ -2333,6 +2333,20 @@ class ProvConfiguration:
                 for invalid_filter_speci in invalid_filter_species:
                     del self.read_instance.filter_species[invalid_filter_speci]
 
+            # the dashboard always colocates spatially, as its station selection and plots take
+            # the same stations in every network and species
+            if (self.read_instance.mode == "dashboard") and (
+                not self.read_instance.spatial_colocation
+            ):
+                self.read_instance.spatial_colocation = True
+                msg = "Spatial colocation (spatial_colocation) is always active in the dashboard."
+                show_message(
+                    self.read_instance,
+                    msg,
+                    from_conf=self.read_instance.from_conf,
+                    deactivate=deactivate_warning,
+                )
+
             # if filter_species is active, and spatial_colocation is not active, then cannot filter by species
             # set filter_species to empty dict and advise user of this
             if (self.read_instance.filter_species) and (
@@ -2349,96 +2363,81 @@ class ProvConfiguration:
 
             # create variable for all unique species (plus filter species)
             # if are interpolating between species keep only observational species 
-            filter_species = []
             species_plus_filter_species = [speci.split('@')[1] if '@' in speci else speci for speci in self.read_instance.species]
             if self.read_instance.filter_species:
                 for networkspeci in self.read_instance.filter_species:
                     speci = networkspeci.split("|")[1]
                     if speci not in self.read_instance.species:
-                        filter_species.append(speci)
                         species_plus_filter_species.append(speci)
 
-            # set lower_bound and upper_bound as dicts with limits per species (including filter species)
-            # if type is dict then set bound using GHOST extreme limits per species
+            # set lower_bound and upper_bound as dicts with the limits given per network and species
+            # (including filter networks and species), in the units of the data, so that a species
+            # read from several networks has a limit per network; those with no limit given are
+            # left out, and get the species reference limits, converted to the units of the data,
+            # when the data are filtered (get_default_bounds), as only then are those units known
+            # (one limit per "observations" / "species" pair, keyed as networkspecies)
+            bound_networkspecies = [
+                "{}|{}".format(network, speci)
+                for network, speci in zip(self.read_instance.network, self.read_instance.species)
+            ]
+            bound_networkspecies_plus_filter = bound_networkspecies + [
+                networkspeci
+                for networkspeci in (self.read_instance.filter_species or {})
+                if networkspeci not in bound_networkspecies
+            ]
 
             # lower_bound
-            # type is dict, then set as default limit per species using GHOST limits
+            # type is dict, then every network and species takes the default limit
             if isinstance(self.read_instance.lower_bound, dict):
-                self.read_instance.lower_bound = {
-                    speci: np.float32(
-                        self.read_instance.parameter_dictionary[speci][
-                            "extreme_lower_limit"
-                        ]
-                    )
-                    for speci in species_plus_filter_species
-                }
-            # otherwise set list values to dict, saving limits per species
-            # if have just 1 limit apply for all read species, but if have multiple, set limits per species
+                self.read_instance.lower_bound = {}
+            # otherwise set list values to dict, saving limits per network and species
+            # if have just 1 limit apply for all read networks and species, but if have multiple,
+            # set limits per network and species
             # throw error if have multiple lower bounds, but not equal to number of species to read
             else:
                 lower_bound_dict = {}
                 if len(self.read_instance.lower_bound) == 1:
-                    for speci in species_plus_filter_species:
-                        lower_bound_dict[speci] = self.read_instance.lower_bound[0]
+                    for networkspeci in bound_networkspecies_plus_filter:
+                        lower_bound_dict[networkspeci] = self.read_instance.lower_bound[0]
                 elif len(self.read_instance.lower_bound) > 1:
                     if len(self.read_instance.species) != len(
                         self.read_instance.lower_bound
                     ):
-                        error = 'Error: "lower_bound" variable must be same length as number of species read.'
+                        error = 'Error: "lower_bound" variable must be same length as number of network and species pairs read.'
                         self.read_instance.logger.error(error)
                         sys.exit(1)
                     else:
-                        for speci_ii, speci in enumerate(self.read_instance.species):
-                            lower_bound_dict[speci] = self.read_instance.lower_bound[
-                                speci_ii
+                        for networkspeci_ii, networkspeci in enumerate(bound_networkspecies):
+                            lower_bound_dict[networkspeci] = self.read_instance.lower_bound[
+                                networkspeci_ii
                             ]
-                        # add filter_species (using GHOST limits)
-                        for speci in filter_species:
-                            lower_bound_dict[speci] = np.float32(
-                                self.read_instance.parameter_dictionary[speci][
-                                    "extreme_lower_limit"
-                                ]
-                            )
                 self.read_instance.lower_bound = lower_bound_dict
 
             # upper_bound
-            # type is dict, then set as default limit per species using GHOST limits
+            # type is dict, then every network and species takes the default limit
             if isinstance(self.read_instance.upper_bound, dict):
-                self.read_instance.upper_bound = {
-                    speci: np.float32(
-                        self.read_instance.parameter_dictionary[speci][
-                            "extreme_upper_limit"
-                        ]
-                    )
-                    for speci in species_plus_filter_species
-                }
-            # otherwise set list values to dict, saving limits per species
-            # if have just 1 limit apply for all read species, but if have multiple, set limits per species
+                self.read_instance.upper_bound = {}
+            # otherwise set list values to dict, saving limits per network and species
+            # if have just 1 limit apply for all read networks and species, but if have multiple,
+            # set limits per network and species
             # throw error if have multiple upper bounds, but not equal to number of species to read
             else:
                 upper_bound_dict = {}
                 if len(self.read_instance.upper_bound) == 1:
-                    for speci in species_plus_filter_species:
-                        upper_bound_dict[speci] = self.read_instance.upper_bound[0]
+                    for networkspeci in bound_networkspecies_plus_filter:
+                        upper_bound_dict[networkspeci] = self.read_instance.upper_bound[0]
                 elif len(self.read_instance.upper_bound) > 1:
                     if len(self.read_instance.species) != len(
                         self.read_instance.upper_bound
                     ):
-                        error = 'Error: "upper_bound" variable must be same length as number of species read.'
+                        error = 'Error: "upper_bound" variable must be same length as number of network and species pairs read.'
                         self.read_instance.logger.error(error)
                         sys.exit(1)
                     else:
-                        for speci_ii, speci in enumerate(self.read_instance.species):
-                            upper_bound_dict[speci] = self.read_instance.upper_bound[
-                                speci_ii
+                        for networkspeci_ii, networkspeci in enumerate(bound_networkspecies):
+                            upper_bound_dict[networkspeci] = self.read_instance.upper_bound[
+                                networkspeci_ii
                             ]
-                        # add filter_species (using GHOST limits)
-                        for speci in filter_species:
-                            upper_bound_dict[speci] = np.float32(
-                                self.read_instance.parameter_dictionary[speci][
-                                    "extreme_upper_limit"
-                                ]
-                            )
                 self.read_instance.upper_bound = upper_bound_dict
 
             # check bounds inside filter_species

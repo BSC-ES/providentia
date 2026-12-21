@@ -366,7 +366,20 @@ class PopUpWindow(QtWidgets.QWidget):
                     "height"
                 ]
                 grid_vertical_spacing = 3
+                # a menu without apply_selected (e.g. bounds, which are always applied)
+                # has no apply checkbox in its rows
                 if ("current_lower" in current_menu_keys) & (
+                    "current_upper" in current_menu_keys
+                ) & ("apply_selected" not in current_menu_keys):
+                    format_type = ["popup_lineedit_rangebox", "popup_lineedit_rangebox"]
+                    self.page_memory["rangeboxes"] = {
+                        "current_lower": [],
+                        "current_upper": [],
+                        "n_column_consumed": 3,
+                        "ordered_elements": ["current_lower", "current_upper"],
+                        "widget": [QtWidgets.QLineEdit, QtWidgets.QLineEdit],
+                    }
+                elif ("current_lower" in current_menu_keys) & (
                     "current_upper" in current_menu_keys
                 ):
                     format_type = [
@@ -948,6 +961,11 @@ class PopUpWindow(QtWidgets.QWidget):
                         "models": ["Interpolated", "Gridded", "Interpolation"]}
         if menu_type not in header_texts:
             return None
+        # rangeboxes without an apply checkbox (e.g. bounds) have no "A" column
+        if (menu_type == "rangeboxes") and (
+            "apply_selected" not in self.page_memory["rangeboxes"]["ordered_elements"]
+        ):
+            header_texts["rangeboxes"] = ["Min", "Max"]
 
         grid_info = self.grids[menu_type]
         for column_number in np.arange(
