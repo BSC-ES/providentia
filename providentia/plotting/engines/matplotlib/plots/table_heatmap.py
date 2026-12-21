@@ -191,7 +191,7 @@ class TableHeatmapMatplotlib(TableHeatmapPlot):
             [cb_ax],
             get_z_statistic_comboboxes(zstat, bias=bias),
             self.plot_characteristics,
-            networkspeci.split("|")[-1],
+            networkspeci,
         )
 
     def set_ticklabels(self, stats_df, subsections, networkspecies, plot_options, plotting_paradigm):

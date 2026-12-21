@@ -1363,7 +1363,7 @@ class Canvas(FigureCanvas):
                 [self.plot_axes["cb"]],
                 zstat,
                 self.plot_characteristics["map"],
-                speci,
+                networkspeci,
                 cmap_override=getattr(self.read_instance, "map_colourmap_override", None),
                 vmin_override=getattr(self.read_instance, "map_vmin_override", None),
                 vmax_override=getattr(self.read_instance, "map_vmax_override", None),

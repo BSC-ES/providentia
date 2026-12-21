@@ -693,7 +693,7 @@ class Report:
                                 cb_axs,
                                 zstat,
                                 self.plot_characteristics[plot_type],
-                                networkspeci.split("|")[-1],
+                                networkspeci,
                             )
 
                         # harmonise xy limits for plot paradigm

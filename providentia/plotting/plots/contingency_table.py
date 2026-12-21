@@ -66,7 +66,7 @@ class ContingencyTable:
 
         # get limits, a species without limits in settings/contingency.yaml cannot be made
         speci = networkspeci.split("|")[1]
-        limits = self.get_limits(speci)
+        limits = self.get_limits(networkspeci)
         if limits is None:
             return
 
@@ -146,15 +146,15 @@ class ContingencyTable:
 
         return pd.DataFrame(data.T).rolling(window=24, min_periods=18).mean().to_numpy().T
 
-    def get_limits(self, speci):
+    def get_limits(self, networkspeci):
         """
         Gets the category limits of the species from settings/contingency.yaml,
         converted to the units of the data.
 
         Parameters
         ----------
-        speci : str
-            Current species (e.g. sconco3).
+        networkspeci : str
+            Network and species (e.g. EBAS|sconco3).
 
         Returns
         -------
@@ -163,6 +163,7 @@ class ContingencyTable:
             in settings/contingency.yaml (a message is shown).
         """
 
+        speci = networkspeci.split("|")[1]
         if speci not in contingency_settings:
             msg = f"Contingency table cannot be made for {speci}, it has no limits in settings/contingency.yaml."
             show_message(self.plotting.read_instance, msg)

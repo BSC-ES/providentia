@@ -2245,7 +2245,7 @@ def generate_colourbar_detail(
     plotted_min,
     plotted_max,
     plot_characteristics,
-    speci,
+    networkspeci,
     only_label=False,
     label_units=None,
     cmap_override=None,
@@ -2270,8 +2270,8 @@ def generate_colourbar_detail(
         The maximum data value currently present in the plot.
     plot_characteristics : dict
         A dictionary containing default plotting parameters from configuration files.
-    speci : str
-        The species name, used for species-specific overrides.
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3); its species is used for species-specific overrides.
     only_label : bool, optional
         If True, only the generated label string is returned (default is False).
     cmap_override : str, optional
@@ -2311,6 +2311,8 @@ def generate_colourbar_detail(
     n_ticks : int
         The number of ticks to display on the colourbar.
     """
+
+    speci = networkspeci.split("|")[1]
 
     # get zstat information
     if zstat is not None:
@@ -2553,7 +2555,7 @@ def generate_colourbar(
     cb_axs,
     zstat,
     plot_characteristics,
-    speci, 
+    networkspeci,
     label_units=None,
     cmap_override=None,
     vmin_override=None,
@@ -2577,8 +2579,8 @@ def generate_colourbar(
         The statistic identifier used to determine colourbar styling.
     plot_characteristics : dict
         Configuration dictionary defining orientation, labels, and tick parameters.
-    speci : str
-        The species identifier for species-specific scaling.
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3), for species-specific scaling.
     cmap_override : str, optional
         If given, used as the colourmap name instead of the default resolved
         for the statistic/species/configuration (default is None).
@@ -2630,7 +2632,7 @@ def generate_colourbar(
         plotted_min,
         plotted_max,
         plot_characteristics,
-        speci, 
+        networkspeci,
         label_units=label_units,
         cmap_override=cmap_override,
         vmin_override=vmin_override,

@@ -81,8 +81,7 @@ class FairmodeTargetPlot(FairmodePlot):
         observations_data = data[0, :, :]
 
         # get settings
-        speci = networkspeci.split("|")[1]
-        settings = self.get_settings(speci)
+        settings = self.get_settings(networkspeci)
 
         # get metadata without nans
         (
@@ -195,8 +194,7 @@ class FairmodeTargetPlot(FairmodePlot):
             The colour of each part.
         """
 
-        speci = networkspeci.split("|")[1]
-        settings = self.get_settings(speci)
+        settings = self.get_settings(networkspeci)
         annotate_options = plot_characteristics["annotate_options"]
 
         # the stations of get_data, in the order of each model's MQI

@@ -1656,7 +1656,7 @@ class Providentia:
                             0,
                             1,
                             self.plot_characteristics[plot_type],
-                            speci,
+                            networkspeci,
                             only_label=True,
                         )
                         if "[" in stat_label:
@@ -1740,7 +1740,6 @@ class Providentia:
             set_obs_legend=set_obs_legend,
             cb=cb,
             zstat=zstat,
-            speci=speci,
             labela=labela,
             map_extent=map_extent,
             chunk_stat=chunk_stat,
@@ -1780,7 +1779,7 @@ class Providentia:
         else:
             plt.show()
 
-    def colourbar(self, fig, plot_ax, stat, speci, plot_type):
+    def colourbar(self, fig, plot_ax, stat, networkspeci, plot_type):
         """
         Wrapper method to make a colourbar.
 
@@ -1792,8 +1791,8 @@ class Providentia:
             Axis for the main plot.
         stat : str
             Statistic to display in the colourbar.
-        speci : str
-            Species for which the colourbar applies.
+        networkspeci : str
+            Network and species (e.g. EBAS|sconco3) for which the colourbar applies.
         plot_type : str
             Plot type, used to fetch plot characteristics.
 
@@ -1809,7 +1808,7 @@ class Providentia:
 
         # generate colourbar
         generate_colourbar(
-            self, [plot_ax], [cb_ax], stat, self.plot_characteristics[plot_type], speci
+            self, [plot_ax], [cb_ax], stat, self.plot_characteristics[plot_type], networkspeci
         )
 
         return cb_ax

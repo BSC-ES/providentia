@@ -104,7 +104,6 @@ class MapPlotly(MapPlot):
 
         projection = self.plotting.canvas_instance.plotcrs
         datacrs = self.plotting.canvas_instance.datacrs
-        speci = networkspeci.split("|")[1]
         map_template = self.plotting.canvas_instance.plot_characteristics_templates["map"]
         # decimals of the values on hover: only the dashboard has them in its characteristics
         # (2), so the same number is used when they are not given
@@ -443,7 +442,7 @@ class MapPlotly(MapPlot):
                 np.nanmin(plotted_values),
                 np.nanmax(plotted_values),
                 self.plot_characteristics,
-                speci,
+                networkspeci,
             )
             color_palettes = yaml.safe_load(
                 open(join(PROVIDENTIA_ROOT, "settings/color_palettes.yaml"))

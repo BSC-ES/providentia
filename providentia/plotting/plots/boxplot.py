@@ -180,9 +180,8 @@ class BoxplotPlot:
                     and self.plotting.read_instance.multispecies_units is not None
                 ):
                     # get input and output units
-                    speci = ns.split("|")[1]
                     conversion_factor = get_multispecies_conversion_factor(
-                        self.plotting.read_instance, speci
+                        self.plotting.read_instance, ns
                     )
                     if conversion_factor is not None:
                         msg = f"Converting units of {ns} for {data_label} to {self.plotting.read_instance.multispecies_units}."

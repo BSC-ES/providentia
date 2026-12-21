@@ -185,7 +185,6 @@ class PlottingMatplotlib(Plotting):
         set_obs_legend=True,
         cb=True,
         zstat=None,
-        speci=None,
         labela="",
         map_extent=None,
         chunk_stat=None,
@@ -230,8 +229,6 @@ class PlottingMatplotlib(Plotting):
             Indicates if colourbar appears on plot.
         zstat : str, optional
             Statistic of the plot.
-        speci : str, optional
-            Current species.
         labela : str, optional
             Label of first dataset.
         map_extent : list, optional
@@ -329,7 +326,7 @@ class PlottingMatplotlib(Plotting):
 
         # make colourbar (embedded on plot axis)
         if "cb" in plot_characteristics:
-            cb_ax = self.canvas_instance.colourbar(fig, relevant_ax, zstat, speci, plot_type)
+            cb_ax = self.canvas_instance.colourbar(fig, relevant_ax, zstat, networkspeci, plot_type)
             # hide colourbar if requested, we still need to create it to get the correct cmap / bounds in the maps
             if not cb:
                 cb_ax.set_visible(False)

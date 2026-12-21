@@ -27,15 +27,15 @@ class FairmodePlot:
 
         self.plotting = plotting
 
-    def get_settings(self, speci):
+    def get_settings(self, networkspeci):
         """
         Gets the FAIRMODE settings of a species (settings/fairmode.yaml), with the
         reference value and the exceedance threshold converted to the units of the data.
 
         Parameters
         ----------
-        speci : str
-            Species (e.g. sconco3).
+        networkspeci : str
+            Network and species (e.g. EBAS|sconco3).
 
         Returns
         -------
@@ -45,6 +45,7 @@ class FairmodePlot:
             the species does not have.
         """
 
+        speci = networkspeci.split("|")[1]
         settings = {
             key: fairmode_settings[speci].get(key)
             for key in [
@@ -61,19 +62,19 @@ class FairmodePlot:
 
         # get RV and exceedance threshold per units
         settings["RV"], settings["exc_threshold"] = self.convert_units(
-            speci, settings["RV"], settings["exc_threshold"], settings["units"]
+            networkspeci, settings["RV"], settings["exc_threshold"], settings["units"]
         )
 
         return settings
 
-    def convert_units(self, speci, RV, exc_threshold, units):
+    def convert_units(self, networkspeci, RV, exc_threshold, units):
         """
         Convert standard GHOST units of RV and exceedances to actual ones
 
         Parameters
         ----------
-        speci : str
-            Speci to plot.
+        networkspeci : str
+            Network and species (e.g. EBAS|sconco3).
         RV : float
             Reference value.
         exc_threshold : float
@@ -90,6 +91,7 @@ class FairmodePlot:
         """
 
         # get input and output units
+        speci = networkspeci.split("|")[1]
         standard_parameter_speci = self.plotting.read_instance.parameter_dictionary[speci]
         initial_units = units
         final_units = self.plotting.read_instance.measurement_units[speci]
@@ -128,7 +130,7 @@ class FairmodePlot:
 
         # get coverage
         speci = networkspeci.split("|")[1]
-        coverage = self.get_settings(speci)["coverage"]
+        coverage = self.get_settings(networkspeci)["coverage"]
 
         # get data per station, cut immediately for relevant stations
         # (slicing to the selected stations first avoids allocating a full-size
