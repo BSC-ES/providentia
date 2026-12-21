@@ -84,6 +84,8 @@ In [6]: latitude = obs['metadata']['latitude']
 
 resolution, start_date, end_date, temporal_colocation, spatial_colocation, filter_species and ghost_version are stored as attributes of [network]-[species]_data.
 
+The `units` attribute of [network]-[species]_data are the units the values are in: the GHOST standard units for GHOST data, and the units of the files read for non-GHOST data.
+
 #### Loading the data
 
 You can read these files as you would usually do, typically using the library netCDF4:
