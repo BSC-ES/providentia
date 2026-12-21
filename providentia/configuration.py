@@ -2356,60 +2356,73 @@ class ProvConfiguration:
                     if speci not in self.read_instance.species:
                         species_plus_filter_species.append(speci)
 
-            # set lower_bound and upper_bound as dicts with the limits given per species (including
-            # filter species), in the units of the data; species with no limit given are left out,
-            # and get the species reference limits, converted to the units of the data, when
-            # the data are filtered (get_default_bounds), as only then are those units known
+            # set lower_bound and upper_bound as dicts with the limits given per network and species
+            # (including filter networks and species), in the units of the data, so that a species
+            # read from several networks has a limit per network; those with no limit given are
+            # left out, and get the species reference limits, converted to the units of the data,
+            # when the data are filtered (get_default_bounds), as only then are those units known
+            # (one limit per "observations" / "species" pair, keyed as networkspecies)
+            bound_networkspecies = [
+                "{}|{}".format(network, speci)
+                for network, speci in zip(self.read_instance.network, self.read_instance.species)
+            ]
+            bound_networkspecies_plus_filter = bound_networkspecies + [
+                networkspeci
+                for networkspeci in (self.read_instance.filter_species or {})
+                if networkspeci not in bound_networkspecies
+            ]
 
             # lower_bound
-            # type is dict, then every species takes the default limit
+            # type is dict, then every network and species takes the default limit
             if isinstance(self.read_instance.lower_bound, dict):
                 self.read_instance.lower_bound = {}
-            # otherwise set list values to dict, saving limits per species
-            # if have just 1 limit apply for all read species, but if have multiple, set limits per species
+            # otherwise set list values to dict, saving limits per network and species
+            # if have just 1 limit apply for all read networks and species, but if have multiple,
+            # set limits per network and species
             # throw error if have multiple lower bounds, but not equal to number of species to read
             else:
                 lower_bound_dict = {}
                 if len(self.read_instance.lower_bound) == 1:
-                    for speci in species_plus_filter_species:
-                        lower_bound_dict[speci] = self.read_instance.lower_bound[0]
+                    for networkspeci in bound_networkspecies_plus_filter:
+                        lower_bound_dict[networkspeci] = self.read_instance.lower_bound[0]
                 elif len(self.read_instance.lower_bound) > 1:
                     if len(self.read_instance.species) != len(
                         self.read_instance.lower_bound
                     ):
-                        error = 'Error: "lower_bound" variable must be same length as number of species read.'
+                        error = 'Error: "lower_bound" variable must be same length as number of network and species pairs read.'
                         self.read_instance.logger.error(error)
                         sys.exit(1)
                     else:
-                        for speci_ii, speci in enumerate(self.read_instance.species):
-                            lower_bound_dict[speci] = self.read_instance.lower_bound[
-                                speci_ii
+                        for networkspeci_ii, networkspeci in enumerate(bound_networkspecies):
+                            lower_bound_dict[networkspeci] = self.read_instance.lower_bound[
+                                networkspeci_ii
                             ]
                 self.read_instance.lower_bound = lower_bound_dict
 
             # upper_bound
-            # type is dict, then every species takes the default limit
+            # type is dict, then every network and species takes the default limit
             if isinstance(self.read_instance.upper_bound, dict):
                 self.read_instance.upper_bound = {}
-            # otherwise set list values to dict, saving limits per species
-            # if have just 1 limit apply for all read species, but if have multiple, set limits per species
+            # otherwise set list values to dict, saving limits per network and species
+            # if have just 1 limit apply for all read networks and species, but if have multiple,
+            # set limits per network and species
             # throw error if have multiple upper bounds, but not equal to number of species to read
             else:
                 upper_bound_dict = {}
                 if len(self.read_instance.upper_bound) == 1:
-                    for speci in species_plus_filter_species:
-                        upper_bound_dict[speci] = self.read_instance.upper_bound[0]
+                    for networkspeci in bound_networkspecies_plus_filter:
+                        upper_bound_dict[networkspeci] = self.read_instance.upper_bound[0]
                 elif len(self.read_instance.upper_bound) > 1:
                     if len(self.read_instance.species) != len(
                         self.read_instance.upper_bound
                     ):
-                        error = 'Error: "upper_bound" variable must be same length as number of species read.'
+                        error = 'Error: "upper_bound" variable must be same length as number of network and species pairs read.'
                         self.read_instance.logger.error(error)
                         sys.exit(1)
                     else:
-                        for speci_ii, speci in enumerate(self.read_instance.species):
-                            upper_bound_dict[speci] = self.read_instance.upper_bound[
-                                speci_ii
+                        for networkspeci_ii, networkspeci in enumerate(bound_networkspecies):
+                            upper_bound_dict[networkspeci] = self.read_instance.upper_bound[
+                                networkspeci_ii
                             ]
                 self.read_instance.upper_bound = upper_bound_dict
 

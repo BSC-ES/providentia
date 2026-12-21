@@ -361,17 +361,17 @@ class DataFilter:
             # get speci str
             speci = networkspeci.split("|")[1]
 
-            # get lower/upper data bounds, in the units of the data: a species with no bound
-            # given takes the species reference limits, converted to those units
+            # get lower/upper data bounds per network and species, in the units of the data: one
+            # with no bound given takes the species reference limits, converted to those units
             if self.read_instance.mode in ["report", "library"]:
-                if (speci not in self.read_instance.lower_bound) or (
-                    speci not in self.read_instance.upper_bound
+                if (networkspeci not in self.read_instance.lower_bound) or (
+                    networkspeci not in self.read_instance.upper_bound
                 ):
                     default_lower, default_upper = get_default_bounds(self.read_instance, speci)
-                    self.read_instance.lower_bound.setdefault(speci, default_lower)
-                    self.read_instance.upper_bound.setdefault(speci, default_upper)
-                lower_bound = self.read_instance.lower_bound[speci]
-                upper_bound = self.read_instance.upper_bound[speci]
+                    self.read_instance.lower_bound.setdefault(networkspeci, default_lower)
+                    self.read_instance.upper_bound.setdefault(networkspeci, default_upper)
+                lower_bound = self.read_instance.lower_bound[networkspeci]
+                upper_bound = self.read_instance.upper_bound[networkspeci]
             # in the dashboard, from the network and species' row of the bounds menu
             else:
                 rangeboxes = self.read_instance.bounds_menu["rangeboxes"]

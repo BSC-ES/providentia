@@ -929,30 +929,37 @@ def export_configuration(prv, cname, separator="||"):
         if period_str:
             options["section"]["period"] = period_str
 
-    # bounds (only set if have one species), left out when they are the defaults (the species
-    # reference limits converted to the units of the data; NaN when they cannot be converted)
-    if len(prv.species) == 1:
-        speci = prv.species[0]
-        default_lower, default_upper = get_default_bounds(prv, speci)
+    # bounds, one per network and species pair (one value when all pairs have the same), left
+    # out when they are all the defaults (the species reference limits converted to the units
+    # of the data; NaN when they cannot be converted)
+    # in the dashboard, from the rows of the bounds menu (one per network and species)
+    if prv.mode in ["report", "library"]:
+        bound_networkspecies = prv.networkspecies
+    else:
+        rangeboxes = prv.bounds_menu["rangeboxes"]
+        bound_networkspecies = rangeboxes["map_vars"]
+    bounds = {"lower_bound": [], "upper_bound": []}
+    defaults = {"lower_bound": [], "upper_bound": []}
+    for networkspeci_ii, networkspeci in enumerate(bound_networkspecies):
+        default_lower, default_upper = get_default_bounds(prv, networkspeci.split("|")[1])
+        defaults["lower_bound"].append(default_lower)
+        defaults["upper_bound"].append(default_upper)
         if prv.mode in ["report", "library"]:
-            lower_bound = prv.lower_bound.get(speci, default_lower)
-            upper_bound = prv.upper_bound.get(speci, default_upper)
+            bounds["lower_bound"].append(prv.lower_bound.get(networkspeci, default_lower))
+            bounds["upper_bound"].append(prv.upper_bound.get(networkspeci, default_upper))
         else:
-            # the first row of the species (the configuration file holds one bound per species)
-            rangeboxes = prv.bounds_menu["rangeboxes"]
-            speci_ii = [
-                networkspeci.split("|")[1] for networkspeci in rangeboxes["map_vars"]
-            ].index(speci)
-            lower_bound = rangeboxes["current_lower"][speci_ii]
-            upper_bound = rangeboxes["current_upper"][speci_ii]
+            bounds["lower_bound"].append(rangeboxes["current_lower"][networkspeci_ii])
+            bounds["upper_bound"].append(rangeboxes["current_upper"][networkspeci_ii])
 
-        for field, value, default in (
-            ("lower_bound", lower_bound, default_lower),
-            ("upper_bound", upper_bound, default_upper),
-        ):
+    for field in ("lower_bound", "upper_bound"):
+        is_default = True
+        for value, default in zip(bounds[field], defaults[field]):
             value_float = np.float32(value)
             if (value_float != default) and not (np.isnan(value_float) and np.isnan(default)):
-                options["section"][field] = value
+                is_default = False
+        if not is_default:
+            values = [str(value) for value in bounds[field]]
+            options["section"][field] = values[0] if len(set(values)) == 1 else ", ".join(values)
 
     # metadata
     for menu_type in prv.metadata_types:

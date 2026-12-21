@@ -302,13 +302,13 @@ class Providentia:
             do_filter = True
             if lower is not None:
                 self.lower_bound = {
-                    speci: np.float32(lower)
-                    for speci in self.species
+                    networkspeci: np.float32(lower)
+                    for networkspeci in self.networkspecies
                 }
             if upper is not None:
                 self.upper_bound = {
-                    speci: np.float32(upper)
-                    for speci in self.species
+                    networkspeci: np.float32(upper)
+                    for networkspeci in self.networkspecies
                 }
         
         # fields is a metadata field?

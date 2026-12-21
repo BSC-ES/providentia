@@ -242,8 +242,8 @@ def update_bounds_fields(instance, reset=False):
         ):
             lower, upper = previous_bounds[networkspeci][1:]
         elif (not reset) and instance.first_read:
-            lower = str(instance.lower_bound.get(speci, default_lower))
-            upper = str(instance.upper_bound.get(speci, default_upper))
+            lower = str(instance.lower_bound.get(networkspeci, default_lower))
+            upper = str(instance.upper_bound.get(networkspeci, default_upper))
         else:
             lower, upper = str(default_lower), str(default_upper)
 
