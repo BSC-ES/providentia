@@ -932,24 +932,35 @@ def export_configuration(prv, cname, separator="||"):
     # bounds, one per network and species pair (one value when all pairs have the same), left
     # out when they are all the defaults (the species reference limits converted to the units
     # of the data; NaN when they cannot be converted)
+    # the pairs are in the order the configuration file pairs "observations" and "species" when
+    # read again (a single network or species repeated for each of the others), as the
+    # dashboard's networkspecies come from sets, in an order that can change between runs
+    bound_networks = list(prv.network)
+    bound_species = list(prv.species)
+    if len(bound_networks) == 1:
+        bound_networks = bound_networks * len(bound_species)
+    elif len(bound_species) == 1:
+        bound_species = bound_species * len(bound_networks)
     # in the dashboard, from the rows of the bounds menu (one per network and species)
-    if prv.mode in ["report", "library"]:
-        bound_networkspecies = prv.networkspecies
-    else:
+    if prv.mode not in ["report", "library"]:
         rangeboxes = prv.bounds_menu["rangeboxes"]
-        bound_networkspecies = rangeboxes["map_vars"]
     bounds = {"lower_bound": [], "upper_bound": []}
     defaults = {"lower_bound": [], "upper_bound": []}
-    for networkspeci_ii, networkspeci in enumerate(bound_networkspecies):
-        default_lower, default_upper = get_default_bounds(prv, networkspeci.split("|")[1])
+    for network, speci in zip(bound_networks, bound_species):
+        networkspeci = "{}|{}".format(network, speci)
+        default_lower, default_upper = get_default_bounds(prv, speci)
         defaults["lower_bound"].append(default_lower)
         defaults["upper_bound"].append(default_upper)
         if prv.mode in ["report", "library"]:
             bounds["lower_bound"].append(prv.lower_bound.get(networkspeci, default_lower))
             bounds["upper_bound"].append(prv.upper_bound.get(networkspeci, default_upper))
-        else:
+        elif networkspeci in rangeboxes["map_vars"]:
+            networkspeci_ii = rangeboxes["map_vars"].index(networkspeci)
             bounds["lower_bound"].append(rangeboxes["current_lower"][networkspeci_ii])
             bounds["upper_bound"].append(rangeboxes["current_upper"][networkspeci_ii])
+        else:
+            bounds["lower_bound"].append(default_lower)
+            bounds["upper_bound"].append(default_upper)
 
     for field in ("lower_bound", "upper_bound"):
         is_default = True
