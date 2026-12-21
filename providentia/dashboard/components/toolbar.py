@@ -504,10 +504,8 @@ class NavigationToolbar(NavigationToolbar2QT):
         Validates data presence before triggering the standard dialogue to save the current plot as an image.
         """
 
-        if (
-            self.read_instance.le_minimum_value.text() == ""
-            and self.read_instance.le_minimum_value.text() == ""
-        ):
+        # with no data read, the bounds menu has no species
+        if len(self.read_instance.bounds_menu["rangeboxes"]["map_vars"]) == 0:
             # control that data was read
             msg = "The figure could not be created. Read the data first."
             show_message(self.read_instance, msg)

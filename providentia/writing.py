@@ -761,9 +761,9 @@ def export_configuration(prv, cname, separator="||"):
         Returns True upon successful writing of the configuration file.
     """
 
-    # if no data was loaded on dashboard, there won't be any maximum nor minimum value
+    # if no data was loaded on dashboard, the bounds menu has no species
     if prv.mode not in ["report", "library"]:
-        if prv.le_minimum_value.text() == "" and prv.le_minimum_value.text() == "":
+        if len(prv.bounds_menu["rangeboxes"]["map_vars"]) == 0:
             raise Exception(
                 "Error: No data available for writing. Please click on READ before trying to save any file."
             )
@@ -938,8 +938,13 @@ def export_configuration(prv, cname, separator="||"):
             lower_bound = prv.lower_bound.get(speci, default_lower)
             upper_bound = prv.upper_bound.get(speci, default_upper)
         else:
-            lower_bound = prv.le_minimum_value.text()
-            upper_bound = prv.le_maximum_value.text()
+            # the first row of the species (the configuration file holds one bound per species)
+            rangeboxes = prv.bounds_menu["rangeboxes"]
+            speci_ii = [
+                networkspeci.split("|")[1] for networkspeci in rangeboxes["map_vars"]
+            ].index(speci)
+            lower_bound = rangeboxes["current_lower"][speci_ii]
+            upper_bound = rangeboxes["current_upper"][speci_ii]
 
         for field, value, default in (
             ("lower_bound", lower_bound, default_lower),

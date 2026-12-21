@@ -171,7 +171,7 @@ species = sconco3, pm2p5, pm10
 lower_bound = 10, 20, 30
 upper_bound = 1000, 2000, 3000
 ```
-On the dashboard these bounds can be set through the lower and upper bounds rangeboxes on the menu bar, also in the units of the data read.
+On the dashboard these bounds can be set per species in the pop-up menu opened by the **BOUNDS** button, also in the units of the data read.
 
 ## Calibration factor
 

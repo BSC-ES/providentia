@@ -372,9 +372,12 @@ class DataFilter:
                     self.read_instance.upper_bound.setdefault(speci, default_upper)
                 lower_bound = self.read_instance.lower_bound[speci]
                 upper_bound = self.read_instance.upper_bound[speci]
+            # in the dashboard, from the network and species' row of the bounds menu
             else:
-                lower_bound = self.read_instance.le_minimum_value.text()
-                upper_bound = self.read_instance.le_maximum_value.text()
+                rangeboxes = self.read_instance.bounds_menu["rangeboxes"]
+                networkspeci_ii = rangeboxes["map_vars"].index(networkspeci)
+                lower_bound = rangeboxes["current_lower"][networkspeci_ii]
+                upper_bound = rangeboxes["current_upper"][networkspeci_ii]
 
             # check selected lower/upper bounds are numbers
             try:
@@ -382,7 +385,7 @@ class DataFilter:
                 upper_bound = np.float32(upper_bound)
             # if any of the fields are not numbers, return from function
             except ValueError:
-                msg = "Data limit fields must be numeric."
+                msg = f"The bounds of {networkspeci} must be numeric (nan for no bound)."
                 show_message(
                     self.read_instance, msg, from_conf=self.read_instance.from_conf
                 )
