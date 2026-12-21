@@ -123,9 +123,7 @@ class DistributionPlot(DensityPlot):
         # of the data, used to size the KDE grid and to floor the KDE bandwidth so
         # it can never smooth less than that resolution (see kde_fft()'s
         # min_bandwidth - below it, rounded observations produce ringing on the curve)
-        min_bandwidth = get_minimum_resolution(
-            self.plotting.read_instance, networkspeci.split("|")[1]
-        )
+        min_bandwidth = get_minimum_resolution(self.plotting.read_instance, networkspeci)
 
         # set xgrid for calculating distribution
         # if calculating for period n_samples is set to pdf_min_samples

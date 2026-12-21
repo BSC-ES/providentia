@@ -1115,7 +1115,7 @@ def apply_ghost_version_fields(instance):
                 fields[field] = source[field]
 
 
-def get_default_bounds(instance, speci):
+def get_default_bounds(instance, networkspeci):
     """
     Get the default lower and upper bounds of a species in the units of its data: the extreme
     limits of the species reference, converted from its standard units to the measurement units
@@ -1126,8 +1126,8 @@ def get_default_bounds(instance, speci):
     ----------
     instance : object
         Instance with the parameter dictionary and, once data are read, the measurement units.
-    speci : str
-        Species (e.g. sconco3).
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3).
 
     Returns
     -------
@@ -1135,6 +1135,7 @@ def get_default_bounds(instance, speci):
         Lower and upper bounds, NaN (no bound) when the units cannot be converted.
     """
 
+    speci = networkspeci.split("|")[1]
     standard_parameter_speci = instance.parameter_dictionary[speci]
     lower_bound = np.float32(standard_parameter_speci["extreme_lower_limit"])
     upper_bound = np.float32(standard_parameter_speci["extreme_upper_limit"])
@@ -1158,7 +1159,7 @@ def get_default_bounds(instance, speci):
     return np.float32(lower_bound * conversion_factor), np.float32(upper_bound * conversion_factor)
 
 
-def get_minimum_resolution(instance, speci):
+def get_minimum_resolution(instance, networkspeci):
     """
     Get the minimum resolution of a species (the smallest step between its reported values,
     one value per species in the species reference) in the units of its data: converted from
@@ -1169,8 +1170,8 @@ def get_minimum_resolution(instance, speci):
     ----------
     instance : object
         Instance with the parameter dictionary and, once data are read, the measurement units.
-    speci : str
-        Species (e.g. sconco3).
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3).
 
     Returns
     -------
@@ -1179,6 +1180,7 @@ def get_minimum_resolution(instance, speci):
         (the bounds of the species already say so at the read).
     """
 
+    speci = networkspeci.split("|")[1]
     standard_parameter_speci = instance.parameter_dictionary[speci]
     minimum_resolution = standard_parameter_speci["minimum_resolution"]
     if pd.isnull(minimum_resolution):

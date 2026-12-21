@@ -358,16 +358,13 @@ class DataFilter:
 
         # iterate through networkspecies
         for networkspeci in self.read_instance.networkspecies:
-            # get speci str
-            speci = networkspeci.split("|")[1]
-
             # get lower/upper data bounds per network and species, in the units of the data: one
             # with no bound given takes the species reference limits, converted to those units
             if self.read_instance.mode in ["report", "library"]:
                 if (networkspeci not in self.read_instance.lower_bound) or (
                     networkspeci not in self.read_instance.upper_bound
                 ):
-                    default_lower, default_upper = get_default_bounds(self.read_instance, speci)
+                    default_lower, default_upper = get_default_bounds(self.read_instance, networkspeci)
                     self.read_instance.lower_bound.setdefault(networkspeci, default_lower)
                     self.read_instance.upper_bound.setdefault(networkspeci, default_upper)
                 lower_bound = self.read_instance.lower_bound[networkspeci]

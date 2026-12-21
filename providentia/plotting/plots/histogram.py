@@ -168,9 +168,7 @@ class HistogramPlot(DensityPlot):
         if station_statistic_active:
             min_resolution = None
         else:
-            min_resolution = get_minimum_resolution(
-                self.plotting.read_instance, networkspeci.split("|")[1]
-            )
+            min_resolution = get_minimum_resolution(self.plotting.read_instance, networkspeci)
 
         # every page of a report drawn over the same data range shares one set
         # of bins, worked out for the first of them: bins that followed each

@@ -949,7 +949,7 @@ def export_configuration(prv, cname, separator="||"):
     defaults = {"lower_bound": [], "upper_bound": []}
     for network, speci in zip(bound_networks, bound_species):
         networkspeci = "{}|{}".format(network, speci)
-        default_lower, default_upper = get_default_bounds(prv, speci)
+        default_lower, default_upper = get_default_bounds(prv, networkspeci)
         defaults["lower_bound"].append(default_lower)
         defaults["upper_bound"].append(default_upper)
         if prv.mode in ["report", "library"]:
