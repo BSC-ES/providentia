@@ -2349,29 +2349,22 @@ class ProvConfiguration:
 
             # create variable for all unique species (plus filter species)
             # if are interpolating between species keep only observational species 
-            filter_species = []
             species_plus_filter_species = [speci.split('@')[1] if '@' in speci else speci for speci in self.read_instance.species]
             if self.read_instance.filter_species:
                 for networkspeci in self.read_instance.filter_species:
                     speci = networkspeci.split("|")[1]
                     if speci not in self.read_instance.species:
-                        filter_species.append(speci)
                         species_plus_filter_species.append(speci)
 
-            # set lower_bound and upper_bound as dicts with limits per species (including filter species)
-            # if type is dict then set bound using GHOST extreme limits per species
+            # set lower_bound and upper_bound as dicts with the limits given per species (including
+            # filter species), in the units of the data; species with no limit given are left out,
+            # and get the species reference limits, converted to the units of the data, when
+            # the data are filtered (get_default_bounds), as only then are those units known
 
             # lower_bound
-            # type is dict, then set as default limit per species using GHOST limits
+            # type is dict, then every species takes the default limit
             if isinstance(self.read_instance.lower_bound, dict):
-                self.read_instance.lower_bound = {
-                    speci: np.float32(
-                        self.read_instance.parameter_dictionary[speci][
-                            "extreme_lower_limit"
-                        ]
-                    )
-                    for speci in species_plus_filter_species
-                }
+                self.read_instance.lower_bound = {}
             # otherwise set list values to dict, saving limits per species
             # if have just 1 limit apply for all read species, but if have multiple, set limits per species
             # throw error if have multiple lower bounds, but not equal to number of species to read
@@ -2392,26 +2385,12 @@ class ProvConfiguration:
                             lower_bound_dict[speci] = self.read_instance.lower_bound[
                                 speci_ii
                             ]
-                        # add filter_species (using GHOST limits)
-                        for speci in filter_species:
-                            lower_bound_dict[speci] = np.float32(
-                                self.read_instance.parameter_dictionary[speci][
-                                    "extreme_lower_limit"
-                                ]
-                            )
                 self.read_instance.lower_bound = lower_bound_dict
 
             # upper_bound
-            # type is dict, then set as default limit per species using GHOST limits
+            # type is dict, then every species takes the default limit
             if isinstance(self.read_instance.upper_bound, dict):
-                self.read_instance.upper_bound = {
-                    speci: np.float32(
-                        self.read_instance.parameter_dictionary[speci][
-                            "extreme_upper_limit"
-                        ]
-                    )
-                    for speci in species_plus_filter_species
-                }
+                self.read_instance.upper_bound = {}
             # otherwise set list values to dict, saving limits per species
             # if have just 1 limit apply for all read species, but if have multiple, set limits per species
             # throw error if have multiple upper bounds, but not equal to number of species to read
@@ -2432,13 +2411,6 @@ class ProvConfiguration:
                             upper_bound_dict[speci] = self.read_instance.upper_bound[
                                 speci_ii
                             ]
-                        # add filter_species (using GHOST limits)
-                        for speci in filter_species:
-                            upper_bound_dict[speci] = np.float32(
-                                self.read_instance.parameter_dictionary[speci][
-                                    "extreme_upper_limit"
-                                ]
-                            )
                 self.read_instance.upper_bound = upper_bound_dict
 
             # check bounds inside filter_species

@@ -155,9 +155,9 @@ On the dashboard the period fields to keep or remove can be accessed via the **P
 
 ## Bounds
 
-Often it is desired to remove values which exceed certain extreme bounds, as it is known that data should appear at such extremes. These bounds will be by default active in Providentia, with extreme bounds associated with a given species taken from definitions in GHOST.
+Often it is desired to remove values which exceed certain extreme bounds, as it is known that data should appear at such extremes. These bounds will be by default active in Providentia, with the extreme lower and upper limits of each species taken from the species reference (`settings/species.yaml`, see [Available species](Available-species)), or from the GHOST version when reading GHOST data. The default bounds are converted to the units of the data read: these are the units of the species reference for GHOST data, and the units of the files for non-GHOST data (e.g. `ug m-3` for `eea/eionet` ozone, while the species reference gives `nmol mol-1`).
 
-These bounds can also be modified in the configuration file as follows:
+These bounds can also be modified in the configuration file, always in the units of the data read (they are not converted), as follows:
 
 ```
 lower_bound = 10
@@ -171,7 +171,7 @@ species = sconco3, pm2p5, pm10
 lower_bound = 10, 20, 30
 upper_bound = 1000, 2000, 3000
 ```
-On the dashboard these bounds can be set through the lower and upper bounds rangeboxes on the menu bar.
+On the dashboard these bounds can be set through the lower and upper bounds rangeboxes on the menu bar, also in the units of the data read.
 
 ## Calibration factor
 

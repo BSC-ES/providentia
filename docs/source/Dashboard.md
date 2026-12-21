@@ -74,7 +74,7 @@ After having selected or modified any filters in this section, simply click the 
 
 #### Bounds
 
-Often it is desired to remove values which exceed certain extreme bounds, as it is known that data should appear at such extremes. These bounds will be by default set on the dashboard, taken from definitions per species in GHOST. These can be revised up or down as the user sees fit.
+Often it is desired to remove values which exceed certain extreme bounds, as it is known that data should appear at such extremes. These bounds will be by default set on the dashboard, taken from the extreme limits of each species in the species reference (or the GHOST version when reading GHOST data), converted to the units of the data read: the units of the files for non-GHOST data. These can be revised up or down as the user sees fit, in the units of the data read.
 
 ##### COVERAGE
 

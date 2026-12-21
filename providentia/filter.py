@@ -11,13 +11,12 @@ import yaml
 from providentia.auxiliar import (
     CURRENT_PATH,
     join,
-    get_conversion_factor,
 )
 from .calculate import Stats, ModBias
 from .configuration import split_options
 from .dashboard.fields_menus import update_metadata_fields
 from .plotting.plot_aux import update_plotting_parameters
-from .read_aux import remove_forecast_suffix, replace_forecast_suffix
+from .read_aux import get_default_bounds, remove_forecast_suffix, replace_forecast_suffix
 from .statistics import merge_forecast_days, get_z_statistic_info, exceedance_lim
 from .warnings_prv import show_message
 
@@ -362,8 +361,15 @@ class DataFilter:
             # get speci str
             speci = networkspeci.split("|")[1]
 
-            # get lower/upper data bounds
+            # get lower/upper data bounds, in the units of the data: a species with no bound
+            # given takes the species reference limits, converted to those units
             if self.read_instance.mode in ["report", "library"]:
+                if (speci not in self.read_instance.lower_bound) or (
+                    speci not in self.read_instance.upper_bound
+                ):
+                    default_lower, default_upper = get_default_bounds(self.read_instance, speci)
+                    self.read_instance.lower_bound.setdefault(speci, default_lower)
+                    self.read_instance.upper_bound.setdefault(speci, default_upper)
                 lower_bound = self.read_instance.lower_bound[speci]
                 upper_bound = self.read_instance.upper_bound[speci]
             else:
@@ -381,19 +387,6 @@ class DataFilter:
                     self.read_instance, msg, from_conf=self.read_instance.from_conf
                 )
                 return
-
-            # convert units of bounds from standard to actual before filtering
-            standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
-            initial_units = standard_parameter_speci["standard_units"]
-            final_units = self.read_instance.measurement_units[speci]
-            conversion_factor = get_conversion_factor(
-                initial_units, final_units, standard_parameter_speci
-            )
-            if isinstance(conversion_factor, str):
-                self.read_instance.logger.error(conversion_factor)
-                sys.exit(1)
-            lower_bound *= conversion_factor
-            upper_bound *= conversion_factor
 
             # filter all observational/model data out of bounds of lower/upper limits
             arr = self.read_instance.data_in_memory_filtered[networkspeci]

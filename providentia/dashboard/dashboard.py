@@ -52,6 +52,7 @@ from .components.pop_up_window import PopUpWindow
 from ..read import DataReader
 from ..read_aux import (
     check_for_ghost,
+    get_default_bounds,
     get_default_qa,
     generate_file_trees,
     get_model_id,
@@ -3166,17 +3167,16 @@ class Dashboard(QtWidgets.QWidget):
 
             # if species has changed, or first read, update species specific lower/upper limits
             if (self.first_read) or (self.species != self.previous_species):
-                # on first read set bounds on boxes, but do not update from parameter_dictionary again 
-                # they might have been updated in a configuration file
+                # on first read set bounds on boxes, but do not update from parameter_dictionary again
+                # they might have been updated in a configuration file; a species with no bound
+                # given takes the species reference limits, converted to the units of the data
+                # TODO: Set bounds per species
+                default_lower, default_upper = get_default_bounds(self, self.species[0])
                 if self.species != self.previous_species:
-                    # get default GHOST limits
-                    # TODO: Set bounds per species
-                    self.lower_bound[self.species[0]] = np.float32(
-                        self.parameter_dictionary[self.species[0]]["extreme_lower_limit"]
-                    )
-                    self.upper_bound[self.species[0]] = np.float32(
-                        self.parameter_dictionary[self.species[0]]["extreme_upper_limit"]
-                    )
+                    self.lower_bound[self.species[0]] = default_lower
+                    self.upper_bound[self.species[0]] = default_upper
+                self.lower_bound.setdefault(self.species[0], default_lower)
+                self.upper_bound.setdefault(self.species[0], default_upper)
                 self.le_minimum_value.setText(str(self.lower_bound[self.species[0]]))
                 self.le_maximum_value.setText(str(self.upper_bound[self.species[0]]))
 
@@ -3337,13 +3337,8 @@ class Dashboard(QtWidgets.QWidget):
 
         update_metadata_fields(self)
 
-        # reset bounds
-        species_lower_limit = np.float32(
-            self.parameter_dictionary[self.species[0]]["extreme_lower_limit"]
-        )
-        species_upper_limit = np.float32(
-            self.parameter_dictionary[self.species[0]]["extreme_upper_limit"]
-        )
+        # reset bounds to the species reference limits, converted to the units of the data
+        species_lower_limit, species_upper_limit = get_default_bounds(self, self.species[0])
 
         # set default limits
         self.le_minimum_value.setText(str(species_lower_limit))
