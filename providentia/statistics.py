@@ -549,19 +549,20 @@ def get_date_range_mask(read_instance, time_index, date_range):
 
 
 def get_gridded_statistic(
-    read_instance, speci, zstat, date_range=None, date=None, hour=None, data_label=None,
+    read_instance, networkspeci, zstat, date_range=None, date=None, hour=None, data_label=None,
     lead_days=None
 ):
     """
     Get gridded model data to plot on map from gridded data read in read_setup,
-    either for a specific timestep (date and hour) or a statistic over a period
+    either for a specific timestep (date and hour) or a statistic over a period,
+    in the units of the data of the network and species on the map
 
     Parameters
     ----------
     read_instance : object
         Instance with gridded_var_data (dashboard, report or library)
-    speci : str
-        Current speci (e.g. sconco3)
+    networkspeci : str
+        Network and species on the map (e.g. EBAS|sconco3)
     zstat : str
         Statistic (only Mean accepted)
     date_range : tuple, optional
@@ -592,6 +593,7 @@ def get_gridded_statistic(
     grid_stat, grid_lat, grid_lon = None, None, None
 
     # Get read gridded data for this species
+    speci = networkspeci.split("|")[1]
     gridded_data = read_instance.gridded_var_data.get(speci)
     if gridded_data is None:
         return grid_stat, grid_lat, grid_lon
@@ -681,6 +683,21 @@ def get_gridded_statistic(
     if (total_count is not None) and (total_count > 0).any():
         grid_stat = np.full(total_sum.shape, np.nan)
         np.divide(total_sum, total_count, out=grid_stat, where=total_count > 0)
+
+        # the grid is read in the standard units of the species: convert it to the units
+        # of the data of the network on the map, so it matches the stations drawn over it
+        standard_parameter_speci = read_instance.parameter_dictionary[speci]
+        initial_units = standard_parameter_speci["standard_units"]
+        final_units = read_instance.measurement_units[networkspeci]
+        conversion_factor = get_conversion_factor(
+            initial_units, final_units, standard_parameter_speci
+        )
+        if isinstance(conversion_factor, str) or np.isnan(conversion_factor):
+            msg = (f"The gridded data of {speci} cannot be converted from {initial_units} "
+                   f"to {final_units} (the units of {networkspeci}), so the grid is not drawn.")
+            show_message(read_instance, msg)
+            return None, None, None
+        grid_stat *= conversion_factor
 
     return grid_stat, grid_lat, grid_lon
 

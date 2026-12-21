@@ -1205,9 +1205,8 @@ class Canvas(FigureCanvas):
         self.plotting.remove_axis_elements(self.plot_axes["map"], "map")
         self.plotting.remove_axis_elements(self.plot_axes["cb"], "cb")
         
-        # get speci
+        # get network and species on the map
         networkspeci = self.get_plot_networkspeci('map')
-        speci = networkspeci.split('|')[1]
 
         # check if labels that have set for map exist in current data labels
         # if not then reset map plot
@@ -1256,7 +1255,7 @@ class Canvas(FigureCanvas):
         grid_stat, grid_lat, grid_lon = None, None, None
         if (self.map_z2.currentText() == "") and (grid_lead_days is None or grid_lead_days):
             grid_stat, grid_lat, grid_lon = get_gridded_statistic(
-                self.read_instance, speci, zstat, date_range=date_range, date=date, hour=hour,
+                self.read_instance, networkspeci, zstat, date_range=date_range, date=date, hour=hour,
                 lead_days=grid_lead_days
             )
 

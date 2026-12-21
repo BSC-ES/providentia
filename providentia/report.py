@@ -2593,13 +2593,12 @@ class Report:
 
                 # get gridded statistic for all loaded period (if there is grid data),
                 # not in bias maps, as the grid is an absolute field
-                speci = networkspeci.split('|')[1]
                 grid_data, grid_lat, grid_lon = None, None, None
                 grid_lead_days = None
                 if z2_label == "":
                     grid_lead_days = get_map_grid_forecast_lead_days(self, z1_label)
                     grid_data, grid_lat, grid_lon = get_gridded_statistic(
-                        self, speci, zstat, data_label=z1_label, lead_days=grid_lead_days
+                        self, networkspeci, zstat, data_label=z1_label, lead_days=grid_lead_days
                     )
 
                 # set axis title

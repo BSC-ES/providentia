@@ -1224,7 +1224,7 @@ class Providentia:
             if labelb == "":
                 grid_lead_days = get_map_grid_forecast_lead_days(self, labela)
                 grid_data, grid_lat, grid_lon = get_gridded_statistic(
-                    self, speci, zstat, data_label=labela, lead_days=grid_lead_days
+                    self, networkspeci, zstat, data_label=labela, lead_days=grid_lead_days
                 )
 
             func(

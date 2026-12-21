@@ -3443,7 +3443,7 @@ class DataReader:
 
         return True
 
-    def read_model_dataset(self, ds, speci, obs_units, standard_parameter_speci, time_indices, 
+    def read_model_dataset(self, ds, speci, units, standard_parameter_speci, time_indices, 
                            first_file=True):
         """
         Read model dataset
@@ -3454,8 +3454,8 @@ class DataReader:
             Opened model gridded dataset
         speci : str
             Speci
-        obs_units : str
-            Measurement units of observations (and interpolated model)
+        units : str
+            Units to convert the model data to
         standard_parameter_speci : dict
             GHOST standard parameters dictionary
         time_indices : np.ndarray
@@ -3507,10 +3507,10 @@ class DataReader:
         else:
             read_data = speci_object[time_indices]
 
-        # convert model units to observational units
+        # convert model units to the wanted units
         mod_speci_units = speci_object.units
         conversion_factor = get_conversion_factor(
-            mod_speci_units, obs_units, standard_parameter_speci
+            mod_speci_units, units, standard_parameter_speci
         )
         read_data = read_data * conversion_factor
 
@@ -3631,12 +3631,10 @@ class DataReader:
         if len(timesteps_to_read_intersect) == 0:
             return None
 
-        # units of the first network of the species
-        obs_units = next(
-            units for networkspeci, units in self.read_instance.measurement_units.items()
-            if networkspeci.split("|")[1] == speci
-        )
+        # keep the grid in the standard units of the species, as networks of the species can
+        # have their data in other units: it is converted to them when the map draws it
         standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
+        standard_units = standard_parameter_speci["standard_units"]
 
         # get start of first day of the period, to get the day of each timestep
         first_day = start.floor("D")
@@ -3704,7 +3702,7 @@ class DataReader:
                 timestep_data, file_lat, file_lon = self.read_model_dataset(
                     ds,
                     speci,
-                    obs_units,
+                    standard_units,
                     standard_parameter_speci,
                     time_indices,
                     first_file=False if lat is not None else True
@@ -3792,12 +3790,10 @@ class DataReader:
         if gridded_data is None:
             return None, None
 
-        # units of the first network of the species
-        obs_units = next(
-            units for networkspeci, units in self.read_instance.measurement_units.items()
-            if networkspeci.split("|")[1] == speci
-        )
+        # keep the grid in the standard units of the species, as networks of the species can
+        # have their data in other units: it is converted to them when the map draws it
         standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
+        standard_units = standard_parameter_speci["standard_units"]
 
         grid_sum, grid_count = None, None
         for filepath, time_indices, timestamps, file_lead_days in gridded_data["files"]:
@@ -3812,7 +3808,7 @@ class DataReader:
                 timestep_data, _, _ = self.read_model_dataset(
                     ds,
                     speci,
-                    obs_units,
+                    standard_units,
                     standard_parameter_speci,
                     time_indices[wanted],
                     first_file=False
