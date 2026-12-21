@@ -1,11 +1,10 @@
 """ Data of the distribution plot, shared by both engines and by the periodic-violin plot """
 import numpy as np
-import pandas as pd
 from scipy.signal import convolve
 from scipy.signal.windows import gaussian
 from scipy.sparse import coo_matrix
 
-from ...read_aux import drop_nans
+from ...read_aux import drop_nans, get_minimum_resolution
 from ...statistics import boxplot_inner_fences, group_periodic
 from ...warnings_prv import show_message
 from .density import DensityPlot
@@ -120,14 +119,13 @@ class DistributionPlot(DensityPlot):
                 networkspeci
             ]
 
-        # look up the species' instrument reporting resolution once, used to
-        # size the KDE grid and to floor the KDE bandwidth so it can never
-        # smooth less than that resolution (see kde_fft()'s min_bandwidth -
-        # below it, rounded observations produce ringing on the curve)
-        minimum_resolution = self.plotting.read_instance.parameter_dictionary[
-            networkspeci.split("|")[1]
-        ]["minimum_resolution"]
-        min_bandwidth = None if pd.isnull(minimum_resolution) else minimum_resolution
+        # look up the species' instrument reporting resolution once, in the units
+        # of the data, used to size the KDE grid and to floor the KDE bandwidth so
+        # it can never smooth less than that resolution (see kde_fft()'s
+        # min_bandwidth - below it, rounded observations produce ringing on the curve)
+        min_bandwidth = get_minimum_resolution(
+            self.plotting.read_instance, networkspeci.split("|")[1]
+        )
 
         # set xgrid for calculating distribution
         # if calculating for period n_samples is set to pdf_min_samples

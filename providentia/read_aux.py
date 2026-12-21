@@ -1158,6 +1158,46 @@ def get_default_bounds(instance, speci):
     return np.float32(lower_bound * conversion_factor), np.float32(upper_bound * conversion_factor)
 
 
+def get_minimum_resolution(instance, speci):
+    """
+    Get the minimum resolution of a species (the smallest step between its reported values,
+    one value per species in the species reference) in the units of its data: converted from
+    its standard units to the measurement units (which differ for non-GHOST data, kept in the
+    units of their files).
+
+    Parameters
+    ----------
+    instance : object
+        Instance with the parameter dictionary and, once data are read, the measurement units.
+    speci : str
+        Species (e.g. sconco3).
+
+    Returns
+    -------
+    float or None
+        Minimum resolution, None when it is not known or the units cannot be converted
+        (the bounds of the species already say so at the read).
+    """
+
+    standard_parameter_speci = instance.parameter_dictionary[speci]
+    minimum_resolution = standard_parameter_speci["minimum_resolution"]
+    if pd.isnull(minimum_resolution):
+        return None
+
+    # without data of the species (e.g. no network) there are no units to convert to
+    measurement_units = getattr(instance, "measurement_units", {})
+    if speci not in measurement_units:
+        return minimum_resolution
+
+    conversion_factor = get_conversion_factor(
+        standard_parameter_speci["standard_units"], measurement_units[speci], standard_parameter_speci
+    )
+    if isinstance(conversion_factor, str) or np.isnan(conversion_factor):
+        return None
+
+    return minimum_resolution * conversion_factor
+
+
 def get_resolutions_with_data(available_observation_data, matrices, species):
     """
     Get the temporal resolutions with data for at least one of the species, in one of the
