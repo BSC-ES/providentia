@@ -262,7 +262,16 @@ class DataReader:
 
                 # get unique basic metadata across networkspecies
                 # for this step include filter networkspecies
+                self.read_instance.invalid_read = False
                 self.read_basic_metadata()
+
+                # in the dashboard, networks and species that share no station are not read
+                if self.read_instance.invalid_read:
+                    if self.read_instance.from_conf:
+                        error = "Error: Providentia will not be launched."
+                        self.read_instance.logger.error(error)
+                        sys.exit(1)
+                    return
 
                 # iterate through station_references per networkspecies
                 # if have 0 valid stations then drop
@@ -1695,8 +1704,18 @@ class DataReader:
             # get intersecting station indices across species (handle both GHOST and non-GHOST cases)
             self.sc = SpatialColocation(self.read_instance)
 
-            # if have zero intersecting indices after spatial colocation, then deactivate spatial colocation
+            # if have zero intersecting indices after spatial colocation: the dashboard always
+            # colocates spatially, as its station selection and plots take the same stations in
+            # every network and species, so the read stops; otherwise deactivate spatial colocation
             if len(self.sc.intersecting_indices[self.sc.firstnetworkspeci]) == 0:
+                if self.read_instance.mode == "dashboard":
+                    msg = (
+                        "The networks and species to read share no station, so they cannot be "
+                        "shown together in the dashboard. Read them separately."
+                    )
+                    show_message(self.read_instance, msg)
+                    self.read_instance.invalid_read = True
+                    return
                 msg = "spatial_colocation is set to False, as have 0 intersecting stations across species."
                 show_message(self.read_instance, msg)
                 self.read_instance.spatial_colocation = False

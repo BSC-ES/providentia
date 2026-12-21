@@ -2978,13 +2978,6 @@ class Dashboard(QtWidgets.QWidget):
                         self.mpl_canvas.check_statsummary_stats()
                         self.block_config_bar_handling_updates = False
 
-        # if spatial_colocation is not active, force filter_species to be empty dict if it is not already
-        # inform user of this
-        if (self.filter_species) and (not self.spatial_colocation):
-            self.filter_species = {}
-            msg = '"spatial_colocation" must be set to True if wanting to use "filter_species" option.'
-            show_message(self, msg)
-
         # set read operations to be empty list initially
         read_operations = []
 

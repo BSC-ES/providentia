@@ -2333,6 +2333,20 @@ class ProvConfiguration:
                 for invalid_filter_speci in invalid_filter_species:
                     del self.read_instance.filter_species[invalid_filter_speci]
 
+            # the dashboard always colocates spatially, as its station selection and plots take
+            # the same stations in every network and species
+            if (self.read_instance.mode == "dashboard") and (
+                not self.read_instance.spatial_colocation
+            ):
+                self.read_instance.spatial_colocation = True
+                msg = "Spatial colocation (spatial_colocation) is always active in the dashboard."
+                show_message(
+                    self.read_instance,
+                    msg,
+                    from_conf=self.read_instance.from_conf,
+                    deactivate=deactivate_warning,
+                )
+
             # if filter_species is active, and spatial_colocation is not active, then cannot filter by species
             # set filter_species to empty dict and advise user of this
             if (self.read_instance.filter_species) and (

@@ -51,7 +51,7 @@ filter_species = EBAS:sconcno2 (:, :, nan)
 spatial_colocation = True
 ```
 
-See [here](Multispecies-filtering) for more information on multispecies filtering. `spatial_colocation` must also be set to be **True** for this to work.
+See [here](Multispecies-filtering) for more information on multispecies filtering. `spatial_colocation` must also be set to be **True** for this to work (it is always **True** in the dashboard).
 
 **Without spatial colocation:**
 

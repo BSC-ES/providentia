@@ -130,6 +130,8 @@ Temporal colocation is used to temporally pair observations and model data, with
 
 When temporal colocation is active, you will have access to more plot types (scatter, taylor, fairmode-target, and fairmode-statsummary). See here for more information about [plot types](Plot-types-and-options). Additionally model bias statistics will also be available when temporal colocation is active (e.g. r). See here for more information about [available statistics](available_statistics).
 
+Spatial colocation is always active in the dashboard, as the stations selected on the map are the ones shown in the plots of every network and species: when several networks or species are read, only the stations they share are kept (see [colocation](Colocation)). A configuration file with `spatial_colocation = False` is read with it active, with a message. If the networks and species share no station, they are not read, and they need to be read separately.
+
 ### Resampling
 
 ![providentia](uploads/dashboard_resampling.png)

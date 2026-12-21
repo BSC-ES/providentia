@@ -58,7 +58,7 @@ Apart from the common parameters, these are the fields used by all analysis and 
 | `periodic_statistic_aggregation` | Periodic aggregation statistic: `Median`, `Mean`, `p1`, `p5`, `p10`, `p25`, `p75`, `p90`, `p95`, `p99`. | `Median` |
 | `temporal_colocation` | Boolean variable to set if you want to temporally colocate the observation and model data. | `True` |
 | `temporal_colocation_active` | Boolean variable | `False` |
-| `spatial_colocation` | Boolean variable to set if you want to spatially colocate the observation and model data across multiple species. | `True` |
+| `spatial_colocation` | Boolean variable to set if you want to spatially colocate the observation and model data across multiple species. Always `True` in the dashboard. | `True` |
 | `spatial_colocation_tolerance` | Spatial colocation tolerance to match stations by `longitudes`/`latitudes` and/or `measurement_altitudes` (in metres) | `19.053` |
 | `spatial_colocation_validation` | Boolean variable to validate spatial colocation intersections via position using `spatial_colocation_tolerance` | `True` |
 | `spatial_colocation_validation_tolerance` | Spatial colocation validation tolerance to validate station reference/station name match of stations by longitude/latitude position (in metres) | `10000.0` |
