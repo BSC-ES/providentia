@@ -12,7 +12,7 @@ import yaml
 from providentia.auxiliar import CURRENT_PATH, join
 from .configuration import write_conf
 from .auxiliar import join_unique
-from .read_aux import get_default_qa
+from .read_aux import get_default_bounds, get_default_qa
 from .statistics import do_resampling, merge_forecast_days
 
 # get current path and providentia root path
@@ -929,23 +929,25 @@ def export_configuration(prv, cname, separator="||"):
         if period_str:
             options["section"]["period"] = period_str
 
-    # bounds (only set if have one species)
+    # bounds (only set if have one species), left out when they are the defaults (the species
+    # reference limits converted to the units of the data; NaN when they cannot be converted)
     if len(prv.species) == 1:
+        speci = prv.species[0]
+        default_lower, default_upper = get_default_bounds(prv, speci)
         if prv.mode in ["report", "library"]:
-            lower_bound = prv.lower_bound[prv.species[0]]
-            upper_bound = prv.upper_bound[prv.species[0]]
+            lower_bound = prv.lower_bound.get(speci, default_lower)
+            upper_bound = prv.upper_bound.get(speci, default_upper)
         else:
             lower_bound = prv.le_minimum_value.text()
             upper_bound = prv.le_maximum_value.text()
 
-        if np.float32(lower_bound) != np.float32(
-            prv.parameter_dictionary[prv.species[0]]["extreme_lower_limit"]
+        for field, value, default in (
+            ("lower_bound", lower_bound, default_lower),
+            ("upper_bound", upper_bound, default_upper),
         ):
-            options["section"]["lower_bound"] = lower_bound
-        if np.float32(upper_bound) != np.float32(
-            prv.parameter_dictionary[prv.species[0]]["extreme_upper_limit"]
-        ):
-            options["section"]["upper_bound"] = upper_bound
+            value_float = np.float32(value)
+            if (value_float != default) and not (np.isnan(value_float) and np.isnan(default)):
+                options["section"][field] = value
 
     # metadata
     for menu_type in prv.metadata_types:
