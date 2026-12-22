@@ -10,7 +10,6 @@ med:
     - season_code
     - weekday_weekend_code
     - day_night_code
-    - local_time
 
   metadata:
     - station_reference
