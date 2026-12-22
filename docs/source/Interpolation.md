@@ -138,7 +138,7 @@ Observational data is read from the directories defined in `settings/data_paths.
 
 If no network can be located under `ghost_root` or `nonghost_root`, the interpolation will fail during submission.
 
-The `processing_level` of satellite observations (`L1`, `L2` or `L3`, see [Configuration fields](Configuration-fields)) is passed on to every interpolation task. Interpolating against satellite observations is not implemented yet.
+The `processing_level` of satellite observations (one of the levels the satellite lists in its file in `settings/`, see [Configuration fields](Configuration-fields)) is passed on to every interpolation task. Interpolating against satellite observations is not implemented yet.
 
 ### Model data
 

@@ -2082,13 +2082,20 @@ class ProvConfiguration:
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
 
-        # processing level of satellite observations: optional, but only L1, L2 or L3
+        # processing level of satellite observations: optional, but only one of the levels
+        # each satellite lists in settings/<satellite>.yaml
         processing_level = self.read_instance.processing_level
-        if processing_level not in [None, ""] and processing_level not in ["L1", "L2", "L3"]:
-            error = (f"Error: processing_level '{processing_level}' is not valid. "
-                     "It must be one of: L1, L2, L3.")
-            self.read_instance.logger.error(error)
-            sys.exit(1)
+        if self.read_instance.reading_satellite and processing_level not in [None, ""]:
+            for satellite in dict.fromkeys(self.read_instance.network):
+                satellite_info = yaml.safe_load(
+                    open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
+                )
+                if processing_level not in satellite_info["processing_levels"]:
+                    error = (f"Error: processing_level '{processing_level}' is not valid for "
+                             f"{satellite}. It must be one of: "
+                             f"{', '.join(satellite_info['processing_levels'])}.")
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
 
         # satellite observations without a processing level are ignored, and a processing level
         # with station observations is ignored
