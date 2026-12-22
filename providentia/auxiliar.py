@@ -1,7 +1,6 @@
 """ Auxiliary functions """
 
 import datetime
-import importlib.util
 import os
 import socket
 import sys
@@ -424,68 +423,25 @@ class Tee:
 
 def load_species_reference():
     """
-    Load the species reference of Providentia: the species of the GHOST 1.6 standards, which
-    give each species its matrix, units and limits whatever the GHOST version selected (also
-    for data that is not from GHOST, e.g. gridded data), and the columns that satellites
-    observe, which GHOST 1.6 does not have, from the GHOST 2.0 parameters: for each satellite
-    of settings/available_inputs.yaml, the geometry of each component in
-    settings/<satellite>.yaml (e.g. NO2: tropospheric column gives colno2trop)
-
-    GHOST 1.6 is imported as GHOST_standards, replacing any version imported earlier, so the
-    selected GHOST version has to be imported after calling this function.
+    Load the species reference of Providentia (settings/species.yaml), which gives each species
+    its matrix, units and limits whatever the GHOST version (generated from GHOST 1.6, see
+    tests/test_species.py)
 
     Returns
     -------
     dict
-        Fields of each species that Providentia uses, with its BSC parameter name as key; its
-        GHOST key (e.g. NO2 for sconcno2), which confs can use instead of the species name, is
-        in ghost_key (for a satellite column, the key of its GHOST 2.0 block, e.g. NO2_TROPCOL,
-        so that NO2 still means the in situ species)
+        Fields of each species, as in the GHOST standards, with its name also as
+        bsc_parameter_name
     """
 
-    fields = [
-        "ghost_key",
-        "bsc_parameter_name",
-        "long_parameter_name",
-        "matrix",
-        "standard_units",
-        "units_quantity",
-        "chemical_formula",
-        "chemical_formula_charge",
-        "extreme_lower_limit",
-        "extreme_upper_limit",
-        "minimum_resolution",
-    ]
+    with open(join(PROVIDENTIA_ROOT, "settings", "species.yaml")) as f:
+        # the C loader when there is one, as the file is long
+        reference = yaml.load(f, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
 
-    species_reference = {
-        speci: {field: param_dict[field] for field in fields}
-        for speci, param_dict in load_ghost_species("1.6").items()
+    return {
+        speci: {"bsc_parameter_name": speci, **fields}
+        for speci, fields in reference.items()
     }
-
-    # GHOST 2.0 parameters, loaded from their path, as they are not a version of the GHOST
-    # standards that can be imported as GHOST_standards
-    parameters_spec = importlib.util.spec_from_file_location(
-        "ghost_parameters_2_0",
-        join(CURRENT_PATH, "dependencies", "GHOST_standards", "2.0", "parameters.py"),
-    )
-    ghost_parameters = importlib.util.module_from_spec(parameters_spec)
-    parameters_spec.loader.exec_module(ghost_parameters)
-
-    # columns observed by each satellite
-    available_inputs = yaml.safe_load(
-        open(join(PROVIDENTIA_ROOT, "settings", "available_inputs.yaml"))
-    )
-    for satellite in available_inputs["available_observations"]["satellites"]:
-        satellite_info = yaml.safe_load(
-            open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
-        )
-        for component, geometry in satellite_info["geometries"].items():
-            block = ghost_parameters.components[component]["geometries"][geometry]
-            species_reference[block["bsc_parameter_name"]] = {
-                field: block["key"] if field == "ghost_key" else block[field] for field in fields
-            }
-
-    return species_reference
 
 
 def load_ghost_species(ghost_version):
@@ -501,9 +457,7 @@ def load_ghost_species(ghost_version):
     Returns
     -------
     dict
-        Standard parameters of the version, with the BSC parameter names as keys, each with its
-        GHOST key (e.g. NO2 for sconcno2) added as ghost_key, as the standards only have it as
-        the key of their dictionary
+        Standard parameters of the version, with the BSC parameter names as keys
     """
 
     # import GHOST standards
@@ -514,8 +468,8 @@ def load_ghost_species(ghost_version):
     from GHOST_standards import standard_parameters
 
     return {
-        param_dict["bsc_parameter_name"]: {**param_dict, "ghost_key": ghost_key}
-        for ghost_key, param_dict in standard_parameters.items()
+        param_dict["bsc_parameter_name"]: param_dict
+        for param_dict in standard_parameters.values()
     }
 
 

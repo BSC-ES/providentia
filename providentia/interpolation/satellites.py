@@ -6,7 +6,7 @@ import yaml
 
 # get current path and providentia root path
 CURRENT_PATH = os.path.abspath(os.path.dirname(__file__))
-PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-3])
+PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-2])
 
 
 # load the defined satellite sensors settings
@@ -19,7 +19,7 @@ class Satellites:
     """
     Parent class for satellite observation sensors.
 
-    Reads the sensor settings (paths, species root map) from
+    Reads the sensor settings (subpaths, species root map) from
     settings/satellites.yaml and defines the interface that every satellite
     sensor child class has to implement. The directory and file structure
     conventions of the orbit files are specific to each sensor and are
@@ -50,7 +50,7 @@ class Satellites:
             )
 
         # subpath of the sensor below the satellite observation root
-        self.path = satellite_sensors_settings[sensor]["path"]
+        self.subpaths = satellite_sensors_settings[sensor]["subpaths"]
 
         # satellite product directory of the species
         species_root_map = satellite_sensors_settings[sensor].get(
@@ -64,7 +64,7 @@ class Satellites:
             )
         self.species_root = species_root_map[species]
 
-    def get_sat_obs_root(self, nonghost_root, processing_level, processing_type="OFFL"):
+    def get_sat_obs_root(self, nonghost_root, processing_level):
         """
         Root directory of the sensor' orbit files below a non-GHOST root.
 
@@ -76,9 +76,7 @@ class Satellites:
             Root of the non-GHOST observational data.
         processing_level : str
             Processing level of the satellite observations, e.g. L2.
-        processing_type : str
-            Processing type of the satellite observations, e.g. OFFL.
-            
+
         Returns
         -------
         sat_obs_root : str

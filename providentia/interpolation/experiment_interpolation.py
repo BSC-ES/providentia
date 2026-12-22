@@ -161,7 +161,6 @@ class ModelInterpolation(object):
             "interp_model_upsampling",
             "interp_n_neighbours",
             "processing_level",
-            "processing_type",
             "interp_reverse_vertical_orientation",
             "interp_cleanup",
             "mod_root",
@@ -183,13 +182,13 @@ class ModelInterpolation(object):
 
         # fields of the species: those of the GHOST version when interpolating against GHOST
         # observations and the version has the species (so outputs are as they were), those of
-        # the species reference otherwise; the matrix and the GHOST key are always the reference's
+        # the species reference otherwise; the matrix is always the reference's
         self.standard_parameter_speci = load_species_reference()[self.original_mod_speci_to_process]
         if self.reading_ghost:
             ghost_species = load_ghost_species(self.ghost_version)
             if self.original_mod_speci_to_process in ghost_species:
                 for field in self.standard_parameter_speci:
-                    if field not in ["matrix", "ghost_key"]:
+                    if field != "matrix":
                         self.standard_parameter_speci[field] = ghost_species[
                             self.original_mod_speci_to_process
                         ][field]

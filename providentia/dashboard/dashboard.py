@@ -1361,18 +1361,9 @@ class Dashboard(QtWidgets.QWidget):
         self.mpl_canvas.timeseries_stat.clear()
 
 
-        # get the in situ species of the species reference (those of GHOST 1.6)
-        # leaving out the satellite columns and profiles (matrices column-gas,
-        # profile-aerosol, ...), as the dashboard only shows in situ data for now
-        menu_species = {
-            speci: param_dict
-            for speci, param_dict in self.parameter_dictionary.items()
-            if not param_dict["matrix"].startswith(("column", "profile"))
-        }
-
-        # get matrices of those species
+        # get matrices of the species reference (settings/species.yaml)
         available_matrices = sorted(
-            {param_dict["matrix"] for param_dict in menu_species.values()}
+            {param_dict["matrix"] for param_dict in self.parameter_dictionary.values()}
         )
 
         # update matrix field
@@ -1386,7 +1377,7 @@ class Dashboard(QtWidgets.QWidget):
         # get species of the selected matrices (all species if none is selected)
         available_species = sorted(
             speci
-            for speci, param_dict in menu_species.items()
+            for speci, param_dict in self.parameter_dictionary.items()
             if (not self.selected_matrix) or (param_dict["matrix"] in self.selected_matrix)
         )
 

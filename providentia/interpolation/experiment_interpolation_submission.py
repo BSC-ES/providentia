@@ -21,7 +21,6 @@ from providentia.auxiliar import CURRENT_PATH, file_in_date_range, join
 PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation"))
-sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation", "satellites"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia"))
 
 from interpolation.interp_aux import (
@@ -571,8 +570,8 @@ class SubmitInterpolation(object):
                             for observations_to_interpolate_against in observations:
                                 # satellite observations have no station files to
                                 # interpolate to; their orbit files are instead found
-                                # below the non-GHOST roots, with the path of the sensor
-                                # in settings/satellites.yaml
+                                # below the non-GHOST roots, under
+                                # satellite/<sensor subpath>/l2/<species>/OFFL/<version>
                                 is_satellite = (
                                     observations_to_interpolate_against
                                     in self.available_observations["satellites"]
