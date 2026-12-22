@@ -362,6 +362,8 @@ class ProvConfiguration:
             ]
 
             # stop on a version without GHOST standards, which would fail when importing them
+            # (as a string, as confs give 1.5 or 1.6 as numbers, see load_conf)
+            value = str(value)
             if value not in self.read_instance.possible_ghost_versions:
                 valid_versions = sorted(
                     self.read_instance.possible_ghost_versions,
