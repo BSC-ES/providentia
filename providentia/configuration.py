@@ -2101,7 +2101,7 @@ class ProvConfiguration:
         # with station observations is ignored
         if self.read_instance.network and self.read_instance.reading_satellite and processing_level in [None, ""]:
             msg = (f"{', '.join(dict.fromkeys(self.read_instance.network))} ignored: "
-                   "set processing_level (L1, L2, L3) to use satellite observations.")
+                   "set processing_level to use satellite observations.")
             show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
                          deactivate=deactivate_warning)
             self.read_instance.network = []
@@ -2109,6 +2109,36 @@ class ProvConfiguration:
             self.read_instance.reading_satellite = False
         elif self.read_instance.network and not self.read_instance.reading_satellite and processing_level not in [None, ""]:
             msg = "processing_level is only used with satellite observations, so it is ignored."
+            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
+                         deactivate=deactivate_warning)
+
+        # processing type of satellite observations (e.g. OFFL): only one of the types
+        # each satellite lists in settings/<satellite>.yaml
+        processing_type = self.read_instance.processing_type
+        if self.read_instance.reading_satellite and processing_type not in [None, ""]:
+            for satellite in dict.fromkeys(self.read_instance.network):
+                satellite_info = yaml.safe_load(
+                    open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
+                )
+                if processing_type not in satellite_info["processing_types"]:
+                    error = (f"Error: processing_type '{processing_type}' is not valid for "
+                             f"{satellite}. It must be one of: "
+                             f"{', '.join(satellite_info['processing_types'])}.")
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
+
+        # satellite observations without a processing type are ignored, and a processing type
+        # with station observations is ignored
+        if self.read_instance.network and self.read_instance.reading_satellite and processing_type in [None, ""]:
+            msg = (f"{', '.join(dict.fromkeys(self.read_instance.network))} ignored: "
+                   "set processing_type to use satellite observations.")
+            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
+                         deactivate=deactivate_warning)
+            self.read_instance.network = []
+            self.read_instance.obs_active = False
+            self.read_instance.reading_satellite = False
+        elif self.read_instance.network and not self.read_instance.reading_satellite and processing_type not in [None, ""]:
+            msg = "processing_type is only used with satellite observations, so it is ignored."
             show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
                          deactivate=deactivate_warning)
 
