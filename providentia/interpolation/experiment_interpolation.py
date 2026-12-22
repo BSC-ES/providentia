@@ -161,6 +161,7 @@ class ModelInterpolation(object):
             "interp_model_upsampling",
             "interp_n_neighbours",
             "processing_level",
+            "processing_type",
             "interp_reverse_vertical_orientation",
             "interp_cleanup",
             "mod_root",
