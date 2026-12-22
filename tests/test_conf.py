@@ -70,3 +70,15 @@ def test_filter_species_accept_ghost_keys_with_and_without_network():
         start_date="20180101", end_date="20180201", resolution="hourly",
     )
     assert list(inst.filter_species) == ["EBAS|sconcno2", "EBAS|sconco3"]
+
+
+def test_satellite_columns_are_in_the_reference_with_their_ghost_2_0_key():
+    # settings/tropomi.yaml: NO2 as tropospheric column, from the GHOST 2.0 parameters;
+    # NO2 still means the in situ species
+    inst = prv.Providentia(
+        network="EBAS", species="NO2",
+        start_date="20180101", end_date="20180201", resolution="hourly",
+    )
+    assert inst.species == ["sconcno2"]
+    assert inst.parameter_dictionary["colno2trop"]["ghost_key"] == "NO2_TROPCOL"
+    assert inst.parameter_dictionary["colno2trop"]["matrix"] == "column-gas"
