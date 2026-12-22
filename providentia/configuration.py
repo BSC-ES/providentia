@@ -179,6 +179,31 @@ class ProvConfiguration:
                 val = kwargs.get(kwarg, val)
                 setattr(self.read_instance, kwarg, self.parse_parameter(kwarg, val))
 
+    def species_from_keys(self, speci):
+        """
+        Turn the GHOST keys in a species of a conf (e.g. NO2, AOD_550nm) into their species
+        names (sconcno2, od550aero), also in both parts of a pair of species to interpolate
+        between (e.g. O3@T2); species names and other names (e.g. ACTRIS names, wildcards) are
+        kept as they are. Keys are matched keeping their case, as CO and Co are different
+        species.
+
+        Parameters
+        ----------
+        speci : str
+            Species as written in the conf
+
+        Returns
+        -------
+        str
+            Species with each key replaced by its species name
+        """
+
+        species_by_key = {
+            fields["ghost_key"]: speci_name
+            for speci_name, fields in self.read_instance.species_reference.items()
+        }
+        return "@".join(species_by_key.get(part, part) for part in speci.split("@"))
+
     def parse_parameter(self, key, value, deactivate_warning=False):
         """
         Standardises and transforms Providentia configuration values.
@@ -327,10 +352,33 @@ class ProvConfiguration:
         elif key == "ghost_version":
             # parse GHOST version
 
-            # get ghost_version list
-            self.read_instance.possible_ghost_versions = os.listdir(
-                join(CURRENT_PATH, "dependencies", "GHOST_standards")
-            )
+            # get ghost_version list: only the folders with GHOST standards, as a folder can hold
+            # other files of a version (e.g. 2.0 has only parameters.py, read for the species)
+            ghost_standards_path = join(CURRENT_PATH, "dependencies", "GHOST_standards")
+            self.read_instance.possible_ghost_versions = [
+                version
+                for version in os.listdir(ghost_standards_path)
+                if os.path.exists(join(ghost_standards_path, version, "GHOST_standards.py"))
+            ]
+
+            # stop on a version without GHOST standards, which would fail when importing them
+            # (as a string, as confs give 1.5 or 1.6 as numbers, see load_conf)
+            value = str(value)
+            if value not in self.read_instance.possible_ghost_versions:
+                valid_versions = sorted(
+                    self.read_instance.possible_ghost_versions,
+                    key=lambda version: [int(part) for part in version.split(".")],
+                )
+                error = (f"Error: ghost_version '{value}' is not valid. "
+                         f"It must be one of: {', '.join(valid_versions)}.")
+                print(error)
+                sys.exit(1)
+
+            # species, with their matrix, units and limits, from the species reference of
+            # Providentia (GHOST 1.6), whatever the GHOST version; loaded before the standards of
+            # the selected version, as it imports GHOST 1.6 as GHOST_standards, which the selected
+            # version then replaces for the modules that import it later
+            self.read_instance.species_reference = load_species_reference()
 
             # import GHOST standards
             sys.path = [
@@ -377,10 +425,8 @@ class ProvConfiguration:
                 for param_dict in standard_parameters.values()
             }
 
-            # species, with their matrix, units and limits, from the species reference of
-            # Providentia, whatever the GHOST version (a copy, as its fields are replaced by those
-            # of the GHOST version for GHOST observations, and its limits can be changed)
-            self.read_instance.species_reference = load_species_reference()
+            # a copy of the species reference, as its fields are replaced by those of the GHOST
+            # version for GHOST observations, and its limits can be changed
             self.read_instance.parameter_dictionary = copy.deepcopy(
                 self.read_instance.species_reference
             )
@@ -417,10 +463,14 @@ class ProvConfiguration:
                 if value == "":
                     return self.init[key]
                 # parse multiple values
-                if "," in value:
-                    return [item.strip() for item in value.split(",")]
-                else:
-                    return [value.strip()]
+                values = [item.strip() for item in value.split(",")]
+                # species can be written with their GHOST keys (e.g. NO2 for sconcno2)
+                if key == "species":
+                    values = [
+                        self.species_from_keys(speci)
+                        for speci in values
+                    ]
+                return values
 
         elif key in ["resolution", "model_resolution"]:
             # parse resolution
@@ -755,8 +805,11 @@ class ProvConfiguration:
                     for networkspeci_split in networkspecies_split:
                         networkspeci_split_2 = networkspeci_split.split("(")
 
-                        # get networkspeci
-                        networkspeci = networkspeci_split_2[0].replace(":", "|")
+                        # get networkspeci, with the species written with its GHOST key
+                        # (e.g. EBAS:NO2) turned into its species name
+                        networkspeci_parts = networkspeci_split_2[0].split(":")
+                        networkspeci_parts[-1] = self.species_from_keys(networkspeci_parts[-1])
+                        networkspeci = "|".join(networkspeci_parts)
 
                         # get lower and upper limits
                         networkspeci_split_3 = networkspeci_split_2[1].split(",")

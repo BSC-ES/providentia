@@ -1,0 +1,5 @@
+# TROPOMI (Sentinel-5P): platform, and the geometry of each component it observes,
+# as named in the GHOST 2.0 parameters (providentia/dependencies/GHOST_standards/2.0/parameters.py)
+platform: s5p
+geometries:
+  NO2: tropospheric column
