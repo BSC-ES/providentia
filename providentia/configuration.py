@@ -347,6 +347,12 @@ class ProvConfiguration:
                 print(error)
                 sys.exit(1)
 
+            # species, with their matrix, units and limits, from the species reference of
+            # Providentia (GHOST 1.6), whatever the GHOST version; loaded before the standards of
+            # the selected version, as it imports GHOST 1.6 as GHOST_standards, which the selected
+            # version then replaces for the modules that import it later
+            self.read_instance.species_reference = load_species_reference()
+
             # import GHOST standards
             sys.path = [
                 path for path in sys.path if "dependencies/GHOST_standards/" not in path
@@ -392,10 +398,8 @@ class ProvConfiguration:
                 for param_dict in standard_parameters.values()
             }
 
-            # species, with their matrix, units and limits, from the species reference of
-            # Providentia, whatever the GHOST version (a copy, as its fields are replaced by those
-            # of the GHOST version for GHOST observations, and its limits can be changed)
-            self.read_instance.species_reference = load_species_reference()
+            # a copy of the species reference, as its fields are replaced by those of the GHOST
+            # version for GHOST observations, and its limits can be changed
             self.read_instance.parameter_dictionary = copy.deepcopy(
                 self.read_instance.species_reference
             )

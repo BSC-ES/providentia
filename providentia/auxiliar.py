@@ -423,24 +423,35 @@ class Tee:
 
 def load_species_reference():
     """
-    Load the species reference of Providentia (settings/species.yaml), which gives each species
-    its matrix, units and limits whatever the GHOST version (generated from GHOST 1.6, see
-    tests/test_species.py)
+    Load the species reference of Providentia: the species of the GHOST 1.6 standards, which
+    give each species its matrix, units and limits whatever the GHOST version selected (also
+    for data that is not from GHOST, e.g. gridded data)
+
+    GHOST 1.6 is imported as GHOST_standards, replacing any version imported earlier, so the
+    selected GHOST version has to be imported after calling this function.
 
     Returns
     -------
     dict
-        Fields of each species, as in the GHOST standards, with its name also as
-        bsc_parameter_name
+        Fields of each species that Providentia uses, with its BSC parameter name as key
     """
 
-    with open(join(PROVIDENTIA_ROOT, "settings", "species.yaml")) as f:
-        # the C loader when there is one, as the file is long
-        reference = yaml.load(f, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+    fields = [
+        "bsc_parameter_name",
+        "long_parameter_name",
+        "matrix",
+        "standard_units",
+        "units_quantity",
+        "chemical_formula",
+        "chemical_formula_charge",
+        "extreme_lower_limit",
+        "extreme_upper_limit",
+        "minimum_resolution",
+    ]
 
     return {
-        speci: {"bsc_parameter_name": speci, **fields}
-        for speci, fields in reference.items()
+        speci: {field: param_dict[field] for field in fields}
+        for speci, param_dict in load_ghost_species("1.6").items()
     }
 
 

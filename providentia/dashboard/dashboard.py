@@ -1361,7 +1361,7 @@ class Dashboard(QtWidgets.QWidget):
         self.mpl_canvas.timeseries_stat.clear()
 
 
-        # get matrices of the species reference (settings/species.yaml)
+        # get matrices of the species reference (GHOST 1.6)
         available_matrices = sorted(
             {param_dict["matrix"] for param_dict in self.parameter_dictionary.values()}
         )
