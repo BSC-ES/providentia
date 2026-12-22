@@ -433,10 +433,13 @@ def load_species_reference():
     Returns
     -------
     dict
-        Fields of each species that Providentia uses, with its BSC parameter name as key
+        Fields of each species that Providentia uses, with its BSC parameter name as key; its
+        GHOST key (e.g. NO2 for sconcno2), which confs can use instead of the species name, is
+        in ghost_key
     """
 
     fields = [
+        "ghost_key",
         "bsc_parameter_name",
         "long_parameter_name",
         "matrix",
@@ -468,7 +471,9 @@ def load_ghost_species(ghost_version):
     Returns
     -------
     dict
-        Standard parameters of the version, with the BSC parameter names as keys
+        Standard parameters of the version, with the BSC parameter names as keys, each with its
+        GHOST key (e.g. NO2 for sconcno2) added as ghost_key, as the standards only have it as
+        the key of their dictionary
     """
 
     # import GHOST standards
@@ -479,8 +484,8 @@ def load_ghost_species(ghost_version):
     from GHOST_standards import standard_parameters
 
     return {
-        param_dict["bsc_parameter_name"]: param_dict
-        for param_dict in standard_parameters.values()
+        param_dict["bsc_parameter_name"]: {**param_dict, "ghost_key": ghost_key}
+        for ghost_key, param_dict in standard_parameters.items()
     }
 
 

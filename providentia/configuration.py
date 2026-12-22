@@ -179,6 +179,31 @@ class ProvConfiguration:
                 val = kwargs.get(kwarg, val)
                 setattr(self.read_instance, kwarg, self.parse_parameter(kwarg, val))
 
+    def species_from_keys(self, speci):
+        """
+        Turn the GHOST keys in a species of a conf (e.g. NO2, AOD_550nm) into their species
+        names (sconcno2, od550aero), also in both parts of a pair of species to interpolate
+        between (e.g. O3@T2); species names and other names (e.g. ACTRIS names, wildcards) are
+        kept as they are. Keys are matched keeping their case, as CO and Co are different
+        species.
+
+        Parameters
+        ----------
+        speci : str
+            Species as written in the conf
+
+        Returns
+        -------
+        str
+            Species with each key replaced by its species name
+        """
+
+        species_by_key = {
+            fields["ghost_key"]: speci_name
+            for speci_name, fields in self.read_instance.species_reference.items()
+        }
+        return "@".join(species_by_key.get(part, part) for part in speci.split("@"))
+
     def parse_parameter(self, key, value, deactivate_warning=False):
         """
         Standardises and transforms Providentia configuration values.
@@ -436,10 +461,14 @@ class ProvConfiguration:
                 if value == "":
                     return self.init[key]
                 # parse multiple values
-                if "," in value:
-                    return [item.strip() for item in value.split(",")]
-                else:
-                    return [value.strip()]
+                values = [item.strip() for item in value.split(",")]
+                # species can be written with their GHOST keys (e.g. NO2 for sconcno2)
+                if key == "species":
+                    values = [
+                        self.species_from_keys(speci)
+                        for speci in values
+                    ]
+                return values
 
         elif key in ["resolution", "model_resolution"]:
             # parse resolution
@@ -774,8 +803,11 @@ class ProvConfiguration:
                     for networkspeci_split in networkspecies_split:
                         networkspeci_split_2 = networkspeci_split.split("(")
 
-                        # get networkspeci
-                        networkspeci = networkspeci_split_2[0].replace(":", "|")
+                        # get networkspeci, with the species written with its GHOST key
+                        # (e.g. EBAS:NO2) turned into its species name
+                        networkspeci_parts = networkspeci_split_2[0].split(":")
+                        networkspeci_parts[-1] = self.species_from_keys(networkspeci_parts[-1])
+                        networkspeci = "|".join(networkspeci_parts)
 
                         # get lower and upper limits
                         networkspeci_split_3 = networkspeci_split_2[1].split(",")
