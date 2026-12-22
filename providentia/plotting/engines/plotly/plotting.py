@@ -103,7 +103,6 @@ class PlottingPlotly(Plotting):
         set_obs_legend=True,
         cb=True,
         zstat=None,
-        speci=None,
         labela="",
         map_extent=None,
         chunk_stat=None,
@@ -149,8 +148,6 @@ class PlottingPlotly(Plotting):
             Indicates if colourbar appears on plot.
         zstat : str, optional
             Statistic of the plot.
-        speci : str, optional
-            Current species.
         labela : str, optional
             Label of first dataset.
         map_extent : list, optional

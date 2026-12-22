@@ -1,9 +1,11 @@
-""" Data of the periodic plots (periodic statistic and periodic violin) """
-from ...statistics import calculate_statistic, get_z_statistic_info
+""" Code shared by the periodic statistic and the periodic violin plots """
+from ...dashboard.components.legend import Legend
+from ..plot_aux import get_hex_code
 
 
 class PeriodicPlot:
-    """Periodic plot data; the matplotlib periodic class inherits it and draws"""
+    """Code shared by the periodic statistic and the periodic violin (PeriodicStatisticPlot and
+    PeriodicViolinPlot inherit it): the data labels to draw"""
 
     def __init__(self, plotting):
         """
@@ -19,19 +21,9 @@ class PeriodicPlot:
 
         self.plotting = plotting
 
-    def get_data(
-        self,
-        networkspeci,
-        data_labels,
-        plot_characteristics,
-        plot_options,
-        zstat=None,
-    ):
+    def get_data_labels(self, networkspeci, data_labels, plot_options):
         """
-        Gets the data of the periodic plot for every relevant temporal resolution:
-        for the periodic violin (no zstat), the medians and the PDFs of each period;
-        for the periodic statistic, the statistic of each period. The drawing is done
-        by make_periodic in PeriodicMatplotlib.
+        Data labels a periodic plot draws.
 
         Parameters
         ----------
@@ -39,39 +31,19 @@ class PeriodicPlot:
             Current networkspeci (e.g. EBAS|sconco3).
         data_labels : list
             Data arrays to plot.
-        plot_characteristics : dict
-            Plot characteristics.
         plot_options : list
             Options to configure plot.
-        zstat : str, optional
-            Statistic to plot; the periodic violin when not given.
 
         Returns
         -------
-        cut_data_labels : list
-            Data labels to draw, in order (without the observations for a bias statistic).
-        minimum_bias : list or None
-            Value/s of minimum bias of the statistic, where the bias lines are drawn;
-            None when the statistic is not a bias statistic, or for the violin.
-        resolutions_data : dict
-            Per relevant temporal resolution, its periods ("periods") and, for the violin,
-            {"medians", "x_grid", "pdfs"}, for the statistic {"stats"}, each indexed by the
-            position of the data label in cut_data_labels.
+        list
+            The data labels asked for that have data for networkspeci (only the
+            observations with the "obs" option).
         """
 
         # if 'obs' in plot_options, set data labels to just observations data label
         if "obs" in plot_options:
             data_labels = [self.plotting.read_instance.observations_data_label]
-
-        # get zstat information
-        if zstat is not None:
-            (
-                zstat,
-                base_zstat,
-                z_statistic_type,
-                z_statistic_sign,
-                z_statistic_period,
-            ) = get_z_statistic_info(zstat=zstat)
 
         # get valid data labels for networkspeci
         valid_data_labels = self.plotting.canvas_instance.selected_station_data_labels[
@@ -83,87 +55,71 @@ class PeriodicPlot:
             data_label for data_label in data_labels if data_label in valid_data_labels
         ]
 
-        # for a bias statistic, get value/s of minimum bias (where the bias lines are drawn),
-        # and leave the observations out, as the statistic compares each model against them
-        minimum_bias = None
-        if (zstat is not None) and (z_statistic_sign == "bias"):
-            if z_statistic_type == "basic":
-                minimum_bias = self.plotting.read_instance.basic_stats[base_zstat][
-                    "minimum_bias"
-                ]
-            else:
-                minimum_bias = self.plotting.read_instance.modbias_stats[base_zstat][
-                    "minimum_bias"
-                ]
-            if self.plotting.read_instance.observations_data_label in cut_data_labels:
-                cut_data_labels.remove(
-                    self.plotting.read_instance.observations_data_label
-                )
+        return cut_data_labels
 
-        # iterate through all relevant temporal aggregation; the periods of each are kept
-        # with its data, as calculate_statistic (group_periodic in statistics.py) sets
-        # canvas_instance.unique_periods to the periods of the last resolution calculated
-        resolutions_data = {}
-        for (
-            relevant_temporal_resolution
-        ) in self.plotting.read_instance.periodic_relevant_temporal_resolutions:
-            # violin plot type?
-            if zstat is None:
-                # calculate medians
-                medians = calculate_statistic(
-                    self.plotting.read_instance,
-                    self.plotting.canvas_instance,
-                    networkspeci,
-                    "Median",
-                    cut_data_labels,
-                    [],
-                    period=relevant_temporal_resolution,
-                )
+    def get_hover_period_text(self, period, resolution):
+        """
+        A period as the hover box writes it: the hour as it is, the name of the day of the
+        week or of the month otherwise.
 
-                # calculate PDF for data label
-                period_x_grid, PDFs_sampled = self.plotting.distribution.get_data(
-                    networkspeci,
-                    data_labels,
-                    plot_characteristics,
-                    plot_options,
-                    violin_resolution=relevant_temporal_resolution,
-                )
+        Parameters
+        ----------
+        period : int
+            Period on the x axis (hour 0-23, day of the week 0-6, month 1-12).
+        resolution : str
+            Temporal resolution (hour, dayofweek, month).
 
-                resolutions_data[relevant_temporal_resolution] = {
-                    "periods": self.plotting.canvas_instance.unique_periods,
-                    "medians": medians,
-                    "x_grid": period_x_grid,
-                    "pdfs": PDFs_sampled,
+        Returns
+        -------
+        str
+            The period's text.
+        """
+
+        if resolution == "hour":
+            return "{}".format(period)
+
+        canvas_instance = self.plotting.canvas_instance
+        period_names = [
+            canvas_instance.temporal_axis_mapping_dict["long"][resolution][xtick]
+            for xtick in canvas_instance.periodic_xticks[resolution]
+        ]
+        if resolution == "dayofweek":
+            return period_names[period]
+        # months start at 1
+        return period_names[period - 1]
+
+    def get_hover_content(self, data_labels, plot_characteristics, resolution):
+        """
+        What the hover box of a periodic plot says, the same for every engine: the temporal
+        resolution hovered as its title, then one line per data label, with its display label
+        in its colour. Each engine puts the values in and shows it.
+
+        Parameters
+        ----------
+        data_labels : list
+            Data labels shown in the box, in its order.
+        plot_characteristics : dict
+            Plot characteristics, with the decimals of the values (marker_annotate_rounding),
+            which only the dashboard has, so 2 when they are not given.
+        resolution : str
+            Temporal resolution hovered (hour, dayofweek, month).
+
+        Returns
+        -------
+        dict
+            "title" (str), "lines" (list of dict with "label" and "colour", a hex code) and
+            "rounding" (int).
+        """
+
+        read_instance = self.plotting.read_instance
+        return {
+            "title": {"hour": "Hour", "dayofweek": "Day", "month": "Month"}[resolution],
+            "lines": [
+                {
+                    "label": Legend.get_display_label(read_instance, data_label),
+                    "colour": get_hex_code(read_instance.plotting_params[data_label]["colour"]),
                 }
-
-            # periodic plot type
-            else:
-                # calculate statistic in each of periodic groups per data label
-                if z_statistic_sign == "bias":
-                    stats_calc = calculate_statistic(
-                        self.plotting.read_instance,
-                        self.plotting.canvas_instance,
-                        networkspeci,
-                        zstat,
-                        [self.plotting.read_instance.observations_data_label]
-                        * len(cut_data_labels),
-                        cut_data_labels,
-                        period=relevant_temporal_resolution,
-                    )
-                else:
-                    stats_calc = calculate_statistic(
-                        self.plotting.read_instance,
-                        self.plotting.canvas_instance,
-                        networkspeci,
-                        zstat,
-                        cut_data_labels,
-                        [],
-                        period=relevant_temporal_resolution,
-                    )
-
-                resolutions_data[relevant_temporal_resolution] = {
-                    "periods": self.plotting.canvas_instance.unique_periods,
-                    "stats": stats_calc,
-                }
-
-        return cut_data_labels, minimum_bias, resolutions_data
+                for data_label in data_labels
+            ],
+            "rounding": plot_characteristics.get("marker_annotate_rounding", 2),
+        }

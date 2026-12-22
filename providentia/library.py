@@ -302,13 +302,13 @@ class Providentia:
             do_filter = True
             if lower is not None:
                 self.lower_bound = {
-                    speci: np.float32(lower)
-                    for speci in self.species
+                    networkspeci: np.float32(lower)
+                    for networkspeci in self.networkspecies
                 }
             if upper is not None:
                 self.upper_bound = {
-                    speci: np.float32(upper)
-                    for speci in self.species
+                    networkspeci: np.float32(upper)
+                    for networkspeci in self.networkspecies
                 }
         
         # fields is a metadata field?
@@ -823,7 +823,7 @@ class Providentia:
             show_message(self, msg)
             if self.multispecies_units in [None, ""]:
                 msg = "Please specify the units in your configuration file by adding 'multispecies_units'. "
-                msg += f"Units for each species are: {self.measurement_units}."
+                msg += f"Units for each network and species are: {self.measurement_units}."
                 show_message(self, msg)
                 return
 
@@ -1224,7 +1224,7 @@ class Providentia:
             if labelb == "":
                 grid_lead_days = get_map_grid_forecast_lead_days(self, labela)
                 grid_data, grid_lat, grid_lon = get_gridded_statistic(
-                    self, speci, zstat, data_label=labela, lead_days=grid_lead_days
+                    self, networkspeci, zstat, data_label=labela, lead_days=grid_lead_days
                 )
 
             func(
@@ -1601,7 +1601,7 @@ class Providentia:
                     ylabel = self.modbias_stats[base_zstat]["label"]
                     ylabel_units = self.modbias_stats[base_zstat]["units"]
                 if ylabel_units == "[measurement_units]":
-                    ylabel_units = self.measurement_units[speci]
+                    ylabel_units = self.measurement_units[networkspeci]
                 if ylabel_units != "":
                     ylabel += " [{}]".format(ylabel_units)
 
@@ -1624,7 +1624,7 @@ class Providentia:
                     xlabel = stat_settings["label"]
                     stat_units = stat_settings["units"]
                     if stat_units == "[measurement_units]":
-                        stat_units = self.measurement_units[speci]
+                        stat_units = self.measurement_units[networkspeci]
                     if stat_units:
                         xlabel += " [{}]".format(stat_units)
                 elif "xlabel" in self.plot_characteristics[plot_type]:
@@ -1632,7 +1632,7 @@ class Providentia:
                     if "[measurement_units]" in xlabel:
                         xlabel = xlabel.replace(
                             "[measurement_units]",
-                            "[{}]".format(self.measurement_units[speci]),
+                            "[{}]".format(self.measurement_units[networkspeci]),
                         )
 
             if not ylabel:
@@ -1641,7 +1641,7 @@ class Providentia:
                     if "[measurement_units]" in ylabel:
                         ylabel = ylabel.replace(
                             "[measurement_units]",
-                            "[{}]".format(self.measurement_units[speci]),
+                            "[{}]".format(self.measurement_units[networkspeci]),
                         )
 
         # set title
@@ -1656,7 +1656,7 @@ class Providentia:
                             0,
                             1,
                             self.plot_characteristics[plot_type],
-                            speci,
+                            networkspeci,
                             only_label=True,
                         )
                         if "[" in stat_label:
@@ -1740,7 +1740,6 @@ class Providentia:
             set_obs_legend=set_obs_legend,
             cb=cb,
             zstat=zstat,
-            speci=speci,
             labela=labela,
             map_extent=map_extent,
             chunk_stat=chunk_stat,
@@ -1780,7 +1779,7 @@ class Providentia:
         else:
             plt.show()
 
-    def colourbar(self, fig, plot_ax, stat, speci, plot_type):
+    def colourbar(self, fig, plot_ax, stat, networkspeci, plot_type):
         """
         Wrapper method to make a colourbar.
 
@@ -1792,8 +1791,8 @@ class Providentia:
             Axis for the main plot.
         stat : str
             Statistic to display in the colourbar.
-        speci : str
-            Species for which the colourbar applies.
+        networkspeci : str
+            Network and species (e.g. EBAS|sconco3) for which the colourbar applies.
         plot_type : str
             Plot type, used to fetch plot characteristics.
 
@@ -1809,7 +1808,7 @@ class Providentia:
 
         # generate colourbar
         generate_colourbar(
-            self, [plot_ax], [cb_ax], stat, self.plot_characteristics[plot_type], speci
+            self, [plot_ax], [cb_ax], stat, self.plot_characteristics[plot_type], networkspeci
         )
 
         return cb_ax

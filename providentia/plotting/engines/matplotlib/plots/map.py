@@ -4,7 +4,6 @@ import math
 
 import numpy as np
 
-from ....plot_aux import get_map_extent_from_view
 from ....plot_aux import map_markers
 from ....plots.map import MapPlot
 
@@ -368,7 +367,7 @@ class MapMatplotlib(MapPlot):
     def get_map_extent(self):
         """
         Get the map extent from the xlim and ylim of the map axis of the dashboard (see
-        get_map_extent_from_view, which the website also uses).
+        get_extent_from_view, which the website also uses).
 
         Returns
         -------
@@ -380,9 +379,121 @@ class MapMatplotlib(MapPlot):
         ax = self.plotting.canvas_instance.plot_axes["map"]
         coords = np.array(ax.get_extent())
 
-        return get_map_extent_from_view(
+        return self.get_extent_from_view(
             self.plotting.canvas_instance.plotcrs,
             self.plotting.canvas_instance.datacrs,
             coords[0:2],
             coords[2:4],
         )
+
+    def zoom(self, event):
+        """
+        Zoom the dashboard's map with the mouse wheel, centred on the pointer. The canvas
+        connects it to its scroll_event, and the connection id it keeps
+        (canvas.zoom_map_event) owns matplotlib's widget lock while a zoom draws.
+
+        Parameters
+        ----------
+        event : matplotlib.backend_bases.MouseEvent
+            Scroll event providing mouse position, scroll direction, and axis info
+        """
+
+        canvas_instance = self.plotting.canvas_instance
+
+        if event.inaxes == canvas_instance.plot_axes["map"]:
+            # lock canvas drawing if can, else return
+            if canvas_instance.figure.canvas.widgetlock.locked():
+                if not canvas_instance.figure.canvas.widgetlock.isowner(
+                    canvas_instance.zoom_map_event
+                ):
+                    return None
+            else:
+                canvas_instance.figure.canvas.widgetlock(canvas_instance.zoom_map_event)
+
+            # get the current x and y limits
+            current_xlim = canvas_instance.plot_axes["map"].get_xlim()
+            current_ylim = canvas_instance.plot_axes["map"].get_ylim()
+
+            # get position of cursor
+            xdata = event.xdata
+            ydata = event.ydata
+            base_scale = canvas_instance.plot_characteristics["map"]["base_scale"]
+
+            if event.button == "up":
+                # deal with zoom in
+                scale_factor = base_scale
+            elif event.button == "down":
+                # deal with zoom out
+                scale_factor = 1 / base_scale
+            else:
+                # exceptions
+                scale_factor = 1
+
+            if event.button == "up" or event.button == "down":
+                # set new limits
+                canvas_instance.plot_axes["map"].set_xlim(
+                    [
+                        xdata - (xdata - current_xlim[0]) / scale_factor,
+                        xdata + (current_xlim[1] - xdata) / scale_factor,
+                    ]
+                )
+                canvas_instance.plot_axes["map"].set_ylim(
+                    [
+                        ydata - (ydata - current_ylim[0]) / scale_factor,
+                        ydata + (current_ylim[1] - ydata) / scale_factor,
+                    ]
+                )
+
+                # save map extent (in data coords)
+                canvas_instance.read_instance.map_extent = self.get_map_extent()
+
+                # re-derive automatic marker size/opacity for the new zoom
+                # level (a no-op if automatic sizing is off)
+                canvas_instance.apply_automatic_marker_style()
+
+                # draw changes
+                canvas_instance.figure.canvas.draw_idle()
+
+                # update buttons (previous-forward) history
+                canvas_instance.read_instance.navi_toolbar.push_current()
+                canvas_instance.read_instance.navi_toolbar.set_history_buttons()
+
+            # unlock canvas drawing
+            if canvas_instance.figure.canvas.widgetlock.isowner(
+                canvas_instance.zoom_map_event
+            ):
+                canvas_instance.figure.canvas.widgetlock.release(
+                    canvas_instance.zoom_map_event
+                )
+
+        return None
+
+    def get_hover_values(self, annotation_index):
+        """
+        Values of the hover box of a station on the dashboard's map: its name, reference,
+        longitude, latitude and statistic.
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered station
+
+        Returns
+        -------
+        list
+            Name (str), reference (str), longitude (float), latitude (float) and statistic
+            (float) of the station, in the order of the lines of get_hover_content
+        """
+
+        read_instance = self.plotting.read_instance
+        canvas_instance = self.plotting.canvas_instance
+        station_ind = canvas_instance.active_map_valid_station_inds[annotation_index["ind"][0]]
+        station_location = self.plotting.stations_scatter.get_offsets()[annotation_index["ind"][0]]
+
+        return [
+            read_instance.station_names[read_instance.networkspeci][station_ind],
+            read_instance.station_references[read_instance.networkspeci][station_ind],
+            station_location[0],
+            station_location[1],
+            canvas_instance.z_statistic[annotation_index["ind"][0]],
+        ]

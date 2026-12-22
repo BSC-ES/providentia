@@ -9,6 +9,9 @@ from pandas.testing import assert_frame_equal
 import xarray as xr
 from pypdf import PdfReader
 
+from providentia.auxiliar import correct_plot_type_name
+from providentia.dashboard.components.legend import Legend
+from providentia.plotting.plot_aux import get_hex_code
 from providentia.statistics import get_z_statistic_info
 
 GENERATE_OUTPUT = False
@@ -35,6 +38,31 @@ def read_data(inst, path):
     )
 
     assert generated_output.size != 0
+
+
+def check_hover_content(inst, plot_type, *annotation_args):
+    """Check what the hover box of the plot says (get_hover_content of the plot, with
+    annotation_args after the data labels and plot characteristics, e.g. the temporal
+    resolution of a periodic plot): a line per data label with its legend label and colour,
+    and the decimals of the plot characteristics. Gives the content, for the test of the
+    plot to check its title"""
+
+    # the object of the plot, e.g. plotting.periodic_violin for periodic-violin
+    plot_object = getattr(inst.plotting, correct_plot_type_name(plot_type))
+    content = plot_object.get_hover_content(
+        inst.data_labels, plot_object.plot_characteristics, *annotation_args
+    )
+
+    assert content["lines"] == [
+        {
+            "label": Legend.get_display_label(inst, data_label),
+            "colour": get_hex_code(inst.plotting_params[data_label]["colour"]),
+        }
+        for data_label in inst.data_labels
+    ]
+    assert content["rounding"] == plot_object.plot_characteristics.get("marker_annotate_rounding", 2)
+
+    return content
 
 
 def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=True):

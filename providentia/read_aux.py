@@ -15,7 +15,7 @@ import re
 import socket
 import yaml
 
-from providentia.auxiliar import CURRENT_PATH, join, TIMESTEPS_PER_DAY
+from providentia.auxiliar import CURRENT_PATH, get_conversion_factor, join, TIMESTEPS_PER_DAY
 from providentia.warnings_prv import show_message
 
 _CFTIME_CLASS = {
@@ -1113,6 +1113,92 @@ def apply_ghost_version_fields(instance):
         for field in fields:
             if field != "matrix":
                 fields[field] = source[field]
+
+
+def get_default_bounds(instance, networkspeci):
+    """
+    Get the default lower and upper bounds of a species in the units of its data: the extreme
+    limits of the species reference, converted from its standard units to the measurement units
+    (which differ for non-GHOST data, kept in the units of their files). The bounds a user gives
+    are not converted, as they are taken in the units of the data.
+
+    Parameters
+    ----------
+    instance : object
+        Instance with the parameter dictionary and, once data are read, the measurement units.
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3).
+
+    Returns
+    -------
+    np.float32, np.float32
+        Lower and upper bounds, NaN (no bound) when the units cannot be converted.
+    """
+
+    speci = networkspeci.split("|")[1]
+    standard_parameter_speci = instance.parameter_dictionary[speci]
+    lower_bound = np.float32(standard_parameter_speci["extreme_lower_limit"])
+    upper_bound = np.float32(standard_parameter_speci["extreme_upper_limit"])
+
+    # without data of the species (e.g. no network) there are no units to convert to
+    measurement_units = getattr(instance, "measurement_units", {})
+    if networkspeci not in measurement_units:
+        return lower_bound, upper_bound
+
+    initial_units = standard_parameter_speci["standard_units"]
+    final_units = measurement_units[networkspeci]
+    conversion_factor = get_conversion_factor(
+        initial_units, final_units, standard_parameter_speci
+    )
+    if isinstance(conversion_factor, str) or np.isnan(conversion_factor):
+        msg = (f"The default bounds of {networkspeci} cannot be converted from {initial_units} "
+               f"to {final_units}, so no default bounds are applied.")
+        show_message(instance, msg)
+        return np.float32(np.nan), np.float32(np.nan)
+
+    return np.float32(lower_bound * conversion_factor), np.float32(upper_bound * conversion_factor)
+
+
+def get_minimum_resolution(instance, networkspeci):
+    """
+    Get the minimum resolution of a species (the smallest step between its reported values,
+    one value per species in the species reference) in the units of its data: converted from
+    its standard units to the measurement units (which differ for non-GHOST data, kept in the
+    units of their files).
+
+    Parameters
+    ----------
+    instance : object
+        Instance with the parameter dictionary and, once data are read, the measurement units.
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3).
+
+    Returns
+    -------
+    float or None
+        Minimum resolution, None when it is not known or the units cannot be converted
+        (the bounds of the species already say so at the read).
+    """
+
+    speci = networkspeci.split("|")[1]
+    standard_parameter_speci = instance.parameter_dictionary[speci]
+    minimum_resolution = standard_parameter_speci["minimum_resolution"]
+    if pd.isnull(minimum_resolution):
+        return None
+
+    # without data of the species (e.g. no network) there are no units to convert to
+    measurement_units = getattr(instance, "measurement_units", {})
+    if networkspeci not in measurement_units:
+        return minimum_resolution
+
+    conversion_factor = get_conversion_factor(
+        standard_parameter_speci["standard_units"], measurement_units[networkspeci],
+        standard_parameter_speci
+    )
+    if isinstance(conversion_factor, str) or np.isnan(conversion_factor):
+        return None
+
+    return minimum_resolution * conversion_factor
 
 
 def get_resolutions_with_data(available_observation_data, matrices, species):

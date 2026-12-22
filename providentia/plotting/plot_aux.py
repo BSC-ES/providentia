@@ -20,10 +20,7 @@ from providentia.auxiliar import (
 from ..dashboard.components.check_dialog import CheckDialog
 from ..dashboard.components.message_box import MessageBox
 from ..read_aux import remove_forecast_suffix
-from ..statistics import (
-    boxplot_inner_fences,
-    get_z_statistic_info,
-)
+from ..statistics import get_z_statistic_info
 from ..warnings_prv import show_message
 
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-1])
@@ -355,44 +352,6 @@ def get_deterministic_subsample(n, max_points):
     return np.sort(rng.choice(n, size=max_points, replace=False))
 
 
-def histogram_bin_target(data):
-    """
-    Work out what one set of data would want from a histogram's bins, as the
-    widest bin it can carry and how far up the axis its values reach.
-
-    Gathered across a report's subsections (the same way their data ranges
-    are) so that every page can be drawn with one set of bins: bins following
-    each subsection's own data would put every page on its own axis, and the
-    counts on those pages are meant to be read against one another.
-
-    Parameters
-    ----------
-    data : np.ndarray
-        Values of one subsection, across all data labels
-
-    Returns
-    -------
-    tuple of float
-        Bin width the data would choose, and its upper inner Tukey fence.
-        Both nan if the data cannot be binned
-    """
-
-    data = data[np.isfinite(data)]
-    if (data.size == 0) or (np.nanmin(data) == np.nanmax(data)):
-        return np.nan, np.nan
-
-    _, upper_inner_fence = boxplot_inner_fences(data)
-
-    # the bins this data would be given on its own (numpy's "auto" - the
-    # larger of the Freedman-Diaconis and Sturges counts), as a width, which
-    # unlike a count can be carried over to the range shared by every page
-    edges = np.histogram_bin_edges(data, bins="auto")
-    if len(edges) < 2:
-        return np.nan, upper_inner_fence
-
-    return float(edges[1] - edges[0]), float(upper_inner_fence)
-
-
 def round_decimal_places(x, decimal_places):
     """
     Round a number to a specified number of decimal places.
@@ -455,7 +414,41 @@ def get_hex_code(colour):
     return hex_colour
 
 
-def get_multispecies_conversion_factor(read_instance, speci):
+def get_point_hover_lines(content, values):
+    """
+    Lines of the hover box of a point, the same for every engine: one "label: value" per
+    line of the get_hover_content of the plot, the value written with its decimals, or as it is
+    (e.g. the station's name) when the line has none; a line without a value (None, e.g. the
+    grid under a station outside it) is left out. Each engine adds the title, the colour
+    and its own markup.
+
+    Parameters
+    ----------
+    content : dict
+        What the hover box says, as the get_hover_content of the plot gives it, with "lines"
+        (list of dict with "label" and "rounding", None for a value written as it is).
+    values : list
+        Value of each line, in its order, None for a line left out.
+
+    Returns
+    -------
+    list of str
+        One text per line.
+    """
+
+    lines = []
+    for line, value in zip(content["lines"], values):
+        if value is None:
+            continue
+        if line["rounding"] is None:
+            lines.append("{0}: {1}".format(line["label"], value))
+        else:
+            lines.append("{0}: {1:.{2}f}".format(line["label"], value, line["rounding"]))
+
+    return lines
+
+
+def get_multispecies_conversion_factor(read_instance, networkspeci):
     """
     Get conversion factor from original data units to multispecies units defined in configuration
     given a species
@@ -464,8 +457,8 @@ def get_multispecies_conversion_factor(read_instance, speci):
     ----------
     read_instance : object
         Instance of class Dashboard or Report.
-    speci : str
-        Speci to plot.
+    networkspeci : str
+        Network and species (e.g. EBAS|sconco3).
 
     Returns
     -------
@@ -474,8 +467,9 @@ def get_multispecies_conversion_factor(read_instance, speci):
     """
 
     # get input and output units
+    speci = networkspeci.split("|")[1]
     standard_parameter_speci = read_instance.parameter_dictionary[speci]
-    initial_units = read_instance.measurement_units[speci]
+    initial_units = read_instance.measurement_units[networkspeci]
     final_units = read_instance.multispecies_units
 
     # do not convert if units do not change
@@ -1091,87 +1085,3 @@ def download_plot_data_to_csv(
         msg = f"Saving {plot_type} figure data to CSV:"
         msg += "".join(msgs)
         show_message(read_instance, msg)
-
-
-def get_map_extent_from_view(plotcrs, datacrs, xlim, ylim):
-    """
-    Get the map extent of a view of a map, given by the limits of its axes in projected
-    coordinates, from the middles of the edges of the view. It needs no axis, so that a map
-    drawn by any engine can use it: the matplotlib map with the limits of its axis, and the
-    website with the ranges of the plotly map on screen.
-
-    Parameters
-    ----------
-    plotcrs : cartopy.crs.Projection
-        Projection of the map.
-    datacrs : cartopy.crs.CRS
-        Coordinate reference system of the longitudes and latitudes.
-    xlim : array-like, shape (2,)
-        Lowest and highest x of the view, in projected coordinates.
-    ylim : array-like, shape (2,)
-        Lowest and highest y of the view, in projected coordinates.
-
-    Returns
-    -------
-    map_extent : list of float
-        Map extent in the form [lon_min, lon_max, lat_min, lat_max].
-    """
-
-    # calculate means
-    mlon = np.mean(xlim)
-    mlat = np.mean(ylim)
-
-    # get coordinates
-    xcoords = np.array([xlim[0], mlon, xlim[1], mlon])
-    ycoords = np.array([mlat, ylim[0], mlat, ylim[1]])
-
-    # transform coordinates to projected data
-    transformed_coords = datacrs.transform_points(plotcrs, xcoords, ycoords)[:, :2]
-
-    # keep longitudes between -180 and 180
-    lon_change = False
-    if (np.isnan(transformed_coords[0, 0])) or (
-        transformed_coords[0, 0] == -179.99999999999932
-    ):
-        transformed_coords[0, 0] = -180
-        lon_change = True
-    if (np.isnan(transformed_coords[2, 0])) or (
-        transformed_coords[2, 0] == 179.99999999999932
-    ):
-        transformed_coords[2, 0] = 180
-        lon_change = True
-
-    # keep latitudes between -90 and 90
-    lat_change = False
-    if (np.isnan(transformed_coords[1, 1])) or (
-        transformed_coords[1, 1] == -89.99999999999966
-    ):
-        transformed_coords[1, 1] = -90
-        lat_change = True
-    if (np.isnan(transformed_coords[3, 1])) or (
-        transformed_coords[3, 1] == 89.99999999999966
-    ):
-        transformed_coords[3, 1] = 90
-        lat_change = True
-
-    # recalculate means
-    if lon_change or lat_change:
-        # recalculate longitude means
-        mlon = np.mean(np.array([transformed_coords[0, 0], transformed_coords[2, 0]]))
-        transformed_coords[1, 0] = mlon
-        transformed_coords[3, 0] = mlon
-
-        # recalculate latitude means
-        mlat = np.mean(np.array([transformed_coords[1, 1], transformed_coords[3, 1]]))
-        transformed_coords[0, 1] = mlat
-        transformed_coords[2, 1] = mlat
-
-    # get map extent
-    map_extent = [
-        transformed_coords[:, 0].min(),
-        transformed_coords[:, 0].max(),
-        transformed_coords[:, 1].min(),
-        transformed_coords[:, 1].max(),
-    ]
-
-    return map_extent

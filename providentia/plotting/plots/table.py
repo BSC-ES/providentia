@@ -386,8 +386,7 @@ class TablePlot:
         """
 
         for networkspeci in self.plotting.read_instance.networkspecies:
-            speci = networkspeci.split("|")[1]
-            conversion_factor = get_multispecies_conversion_factor(self.plotting.read_instance, speci)
+            conversion_factor = get_multispecies_conversion_factor(self.plotting.read_instance, networkspeci)
             if conversion_factor is not None:
                 mask = stats_df.index.get_level_values("networkspecies") == networkspeci
 

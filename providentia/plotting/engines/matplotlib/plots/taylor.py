@@ -23,10 +23,12 @@ class TaylorMatplotlib(TaylorPlot):
 
         super().__init__(plotting)
 
-        # axis the plot was last drawn on and its characteristics, set by the drawing method,
-        # so that the methods called on that plot afterwards do not need them passed
+        # axis the plot was last drawn on, its characteristics and the correlation statistic
+        # drawn (zstat), set by the drawing method, so that the methods called on that plot
+        # afterwards do not need them passed
         self.ax = None
         self.plot_characteristics = None
+        self.zstat = None
 
     def make_taylor(
         self,
@@ -64,9 +66,11 @@ class TaylorMatplotlib(TaylorPlot):
             Returns True upon successful completion of the plot.
         """
 
-        # keep the axis drawn on and its characteristics for the methods called on this plot afterwards
+        # keep the axis drawn on, its characteristics and the statistic for the methods called on
+        # this plot afterwards
         self.ax = relevant_axis
         self.plot_characteristics = plot_characteristics
+        self.zstat = zstat
 
         # the dashboard creates the polar axis with the layout; report and library create it here.
         # It is kept on the plotting object, which the dashboard and remove_axis_objects read
@@ -405,3 +409,52 @@ class TaylorMatplotlib(TaylorPlot):
         tf1 = gf.DictFormatter(dict(zip(tlocs, map(str, rlocs))))
 
         return tmin, tmax, smin, smax, gl1, tf1
+
+    def get_hover_values(self, annotation_index, data_label):
+        """
+        Values of the hover box of the dashboard's Taylor diagram at the hovered point of a
+        data label, read from its line drawn: the station's name and reference in
+        "perstation" mode (None otherwise, as a point pools every selected station), the
+        correlation statistic (the cosine of the angle drawn) and the standard deviation.
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+        data_label : str
+            Data label of the point hovered
+
+        Returns
+        -------
+        list or None
+            Station name (str or None), station reference (str or None), correlation
+            statistic (float) and standard deviation (float), in the order of the lines of
+            get_hover_content, or None when the data label is cleared from the plot
+        """
+
+        canvas_instance = self.plotting.canvas_instance
+        plot_elements = canvas_instance.plot_elements["taylor"]
+        active_elements = plot_elements[plot_elements["active"]]
+
+        # do not annotate if plot is cleared
+        if data_label not in active_elements:
+            return None
+
+        line = active_elements[data_label]["plot"][0]
+        point_ind = annotation_index["ind"][0]
+
+        # in "perstation" mode each point is one station, so it is named
+        station_name, station_reference = None, None
+        perstation_stations = getattr(canvas_instance, "taylor_perstation_stations", {})
+        if data_label in perstation_stations:
+            station_names, station_references = perstation_stations[data_label]
+            if point_ind < len(station_names):
+                station_name = station_names[point_ind]
+                station_reference = station_references[point_ind]
+
+        return [
+            station_name,
+            station_reference,
+            np.cos(line.get_xdata()[point_ind]),
+            line.get_ydata()[point_ind],
+        ]

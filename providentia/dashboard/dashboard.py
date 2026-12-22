@@ -42,7 +42,9 @@ from .fields_menus import (
     init_multispecies,
     init_period,
     init_coverage,
+    init_bounds,
     multispecies_conf,
+    update_bounds_fields,
     update_coverage_fields,
     update_period_fields,
     update_metadata_fields,
@@ -847,18 +849,10 @@ class Dashboard(QtWidgets.QWidget):
             extra_arguments={"color": "blue"},
         )
         self.bu_filter.setToolTip("Filter data")
-        self.lb_data_bounds = set_formatting(
-            QtWidgets.QLabel(self, text="Bounds"), self.formatting_dict["menu_label"]
+        self.bu_bounds = set_formatting(
+            QtWidgets.QPushButton("BOUNDS", self), self.formatting_dict["menu_button"]
         )
-        self.lb_data_bounds.setToolTip("Set lower/upper bounds of data")
-        self.le_minimum_value = set_formatting(
-            QtWidgets.QLineEdit(self), self.formatting_dict["menu_lineedit"]
-        )
-        self.le_minimum_value.setToolTip("Set lower bound of data")
-        self.le_maximum_value = set_formatting(
-            QtWidgets.QLineEdit(self), self.formatting_dict["menu_lineedit"]
-        )
-        self.le_maximum_value.setToolTip("Set upper bound of data")
+        self.bu_bounds.setToolTip("Set lower/upper bounds of data per species")
         self.vertical_splitter_4 = QVLine()
         self.vertical_splitter_4.setMaximumWidth(20)
 
@@ -970,14 +964,12 @@ class Dashboard(QtWidgets.QWidget):
 
         # filters section
         config_bar.addWidget(self.lb_data_filter, 0, 12, 1, 2, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.lb_data_bounds, 1, 12, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.le_minimum_value, 1, 13, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.le_maximum_value, 1, 14, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.bu_rep, 2, 12, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.bu_period, 2, 13, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.bu_meta, 2, 14, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.bu_reset, 3, 13, QtCore.Qt.AlignLeft)
-        config_bar.addWidget(self.bu_filter, 3, 14, QtCore.Qt.AlignLeft)
+        config_bar.addWidget(self.bu_bounds, 1, 12, QtCore.Qt.AlignLeft)
+        config_bar.addWidget(self.bu_rep, 1, 13, QtCore.Qt.AlignLeft)
+        config_bar.addWidget(self.bu_period, 2, 12, QtCore.Qt.AlignLeft)
+        config_bar.addWidget(self.bu_meta, 2, 13, QtCore.Qt.AlignLeft)
+        config_bar.addWidget(self.bu_reset, 3, 12, QtCore.Qt.AlignLeft)
+        config_bar.addWidget(self.bu_filter, 3, 13, QtCore.Qt.AlignLeft)
         config_bar.addWidget(self.vertical_splitter_4, 0, 15, 4, 1, QtCore.Qt.AlignLeft)
 
         # station aggregation section
@@ -1029,6 +1021,7 @@ class Dashboard(QtWidgets.QWidget):
         init_models(self)
         init_multispecies(self)
         init_coverage(self)
+        init_bounds(self)
         init_period(self)
         self.metadata_vars_to_read = []
         init_metadata(self)
@@ -1073,6 +1066,9 @@ class Dashboard(QtWidgets.QWidget):
         )
         self.bu_rep.clicked.connect(
             partial(self.generate_pop_up_window, self.coverage_menu)
+        )
+        self.bu_bounds.clicked.connect(
+            partial(self.generate_pop_up_window, self.bounds_menu)
         )
         self.bu_period.clicked.connect(
             partial(self.generate_pop_up_window, self.period_menu)
@@ -2982,13 +2978,6 @@ class Dashboard(QtWidgets.QWidget):
                         self.mpl_canvas.check_statsummary_stats()
                         self.block_config_bar_handling_updates = False
 
-        # if spatial_colocation is not active, force filter_species to be empty dict if it is not already
-        # inform user of this
-        if (self.filter_species) and (not self.spatial_colocation):
-            self.filter_species = {}
-            msg = '"spatial_colocation" must be set to True if wanting to use "filter_species" option.'
-            show_message(self, msg)
-
         # set read operations to be empty list initially
         read_operations = []
 
@@ -3164,21 +3153,8 @@ class Dashboard(QtWidgets.QWidget):
             if self.networkspeci not in self.networkspecies:
                self.networkspeci = self.networkspecies[0]
 
-            # if species has changed, or first read, update species specific lower/upper limits
-            if (self.first_read) or (self.species != self.previous_species):
-                # on first read set bounds on boxes, but do not update from parameter_dictionary again 
-                # they might have been updated in a configuration file
-                if self.species != self.previous_species:
-                    # get default GHOST limits
-                    # TODO: Set bounds per species
-                    self.lower_bound[self.species[0]] = np.float32(
-                        self.parameter_dictionary[self.species[0]]["extreme_lower_limit"]
-                    )
-                    self.upper_bound[self.species[0]] = np.float32(
-                        self.parameter_dictionary[self.species[0]]["extreme_upper_limit"]
-                    )
-                self.le_minimum_value.setText(str(self.lower_bound[self.species[0]]))
-                self.le_maximum_value.setText(str(self.upper_bound[self.species[0]]))
+            # update the bounds of each species read, in the units of its data
+            update_bounds_fields(self)
 
             # update available resampling statistics
             self.mpl_canvas.update_resampling_statistics()
@@ -3337,17 +3313,8 @@ class Dashboard(QtWidgets.QWidget):
 
         update_metadata_fields(self)
 
-        # reset bounds
-        species_lower_limit = np.float32(
-            self.parameter_dictionary[self.species[0]]["extreme_lower_limit"]
-        )
-        species_upper_limit = np.float32(
-            self.parameter_dictionary[self.species[0]]["extreme_upper_limit"]
-        )
-
-        # set default limits
-        self.le_minimum_value.setText(str(species_lower_limit))
-        self.le_maximum_value.setText(str(species_upper_limit))
+        # reset the bounds of every species to its defaults, in the units of its data
+        update_bounds_fields(self, reset=True)
 
         # unfilter data
         self.mpl_canvas.handle_data_filter_update()

@@ -160,6 +160,7 @@ class ModelInterpolation(object):
             "interp_model_downsampling",
             "interp_model_upsampling",
             "interp_n_neighbours",
+            "processing_level",
             "interp_reverse_vertical_orientation",
             "interp_cleanup",
             "mod_root",
@@ -1114,6 +1115,53 @@ class ModelInterpolation(object):
         # close the nc file
         obs_nc_root.close()
 
+    def get_conversion_factors(self):
+        """
+        Get the conversion factor of the model data to the units of the observations, and
+        convert the extreme limits of the species from its standard units to those units, as
+        they are applied to the converted model data. Stop when either cannot be converted.
+        """
+
+        # get unit conversion factor between observations and model data
+        self.conversion_factor = get_conversion_factor(
+            self.mod_speci_units, self.obs_units, self.standard_parameter_speci
+        )
+        self.log_file_str += (
+            self.mod_speci_units
+            + " to "
+            + self.obs_units
+            + " conversion factor is: "
+            + str(self.conversion_factor)
+            + "\n"
+        )
+        if isinstance(self.conversion_factor, str) or np.isnan(self.conversion_factor):
+            if isinstance(self.conversion_factor, str):
+                self.log_file_str += self.conversion_factor
+            else:
+                self.log_file_str += (
+                    f"Error: The model data cannot be converted from {self.mod_speci_units} "
+                    f"to {self.obs_units}.\n"
+                )
+            create_output_logfile(1, self.log_file_str)
+
+        # convert the extreme limits of the species to the units of the observations
+        standard_units = self.standard_parameter_speci["standard_units"]
+        limits_conversion_factor = get_conversion_factor(
+            standard_units, self.obs_units, self.standard_parameter_speci
+        )
+        if isinstance(limits_conversion_factor, str) or np.isnan(limits_conversion_factor):
+            self.log_file_str += (
+                f"Error: The extreme limits of the species cannot be converted from "
+                f"{standard_units} to {self.obs_units}.\n"
+            )
+            create_output_logfile(1, self.log_file_str)
+        self.GHOST_speci_lower_limit *= limits_conversion_factor
+        self.GHOST_speci_upper_limit *= limits_conversion_factor
+        self.log_file_str += (
+            f"Extreme limits in {self.obs_units}: {self.GHOST_speci_lower_limit} "
+            f"to {self.GHOST_speci_upper_limit}\n"
+        )
+
     def get_monthly_model_data(self):
         """Read all relevant model data in yearmonth into memory."""
 
@@ -2066,21 +2114,9 @@ if __name__ == "__main__":
         # get necessary data objects from the observational file
         EI.get_observational_objects()
 
-        # get unit conversion factor between observations and model data
-        EI.conversion_factor = get_conversion_factor(
-            EI.mod_speci_units, EI.obs_units, EI.standard_parameter_speci
-        )
-        EI.log_file_str += (
-            EI.mod_speci_units
-            + " to "
-            + EI.obs_units
-            + " conversion factor is: "
-            + str(EI.conversion_factor)
-            + "\n"
-        )
-        if isinstance(EI.conversion_factor, str):
-            EI.log_file_str += EI.conversion_factor
-            create_output_logfile(1, EI.log_file_str)
+        # get unit conversion factor of the model data and the extreme limits of the species
+        # in the units of the observations
+        EI.get_conversion_factors()
 
         # get interpolation weights of model grid to observational stations
         # (using inverse distance weighting interpolation)

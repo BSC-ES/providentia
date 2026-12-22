@@ -1,4 +1,6 @@
 """ Timeseries plot drawn with matplotlib """
+import datetime
+
 from ..plot_options import add_bias_line
 from ....plots.timeseries import TimeseriesPlot
 
@@ -120,3 +122,34 @@ class TimeseriesMatplotlib(TimeseriesPlot):
                     self.plotting.timeseries_plot[-1],
                     bias=bias,
                 )
+
+    def get_hover_values(self, annotation_index):
+        """
+        Values of the hover box of the dashboard's timeseries at the hovered point, read from
+        the lines drawn: the data labels shown, the time and the value of each data label.
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+
+        Returns
+        -------
+        tuple or None
+            Data labels (list), time (datetime, written with the title_format of
+            get_hover_content) and values (list, one per data label), or None when no line is shown
+        """
+
+        annotation_values = self.plotting.get_line_hover_values(
+            "timeseries", "plot", annotation_index
+        )
+        if annotation_values is None:
+            return None
+        data_labels, first_line, values = annotation_values
+
+        # the time of the first line is the title
+        time = first_line.get_xdata()[annotation_index["ind"][0]]
+
+        title_value = time.astype("datetime64[us]").astype(datetime.datetime)
+
+        return data_labels, title_value, values

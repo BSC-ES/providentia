@@ -36,7 +36,6 @@ from .formatting import set_formatting, set_highlight_color
 from .components.map_combobox import MapStyleCombobox
 from .components.hover_annotation import HoverAnnotation
 from .components.legend import Legend
-from .components.map_zoom import MapZoom
 from .fields_menus import update_metadata_fields
 from ..filter import DataFilter
 from ..plotting.engines.matplotlib.plotting import PlottingMatplotlib
@@ -384,9 +383,8 @@ class Canvas(FigureCanvas):
         )
 
         # setup zoom on scroll wheel on map
-        self.map_zoom = MapZoom(self)
         self.zoom_map_event = self.figure.canvas.mpl_connect(
-            "scroll_event", self.map_zoom.zoom
+            "scroll_event", self.plotting.map.zoom
         )
 
         # format axes for map, legend and dashboard_plots
@@ -1207,9 +1205,8 @@ class Canvas(FigureCanvas):
         self.plotting.remove_axis_elements(self.plot_axes["map"], "map")
         self.plotting.remove_axis_elements(self.plot_axes["cb"], "cb")
         
-        # get speci
+        # get network and species on the map
         networkspeci = self.get_plot_networkspeci('map')
-        speci = networkspeci.split('|')[1]
 
         # check if labels that have set for map exist in current data labels
         # if not then reset map plot
@@ -1258,7 +1255,7 @@ class Canvas(FigureCanvas):
         grid_stat, grid_lat, grid_lon = None, None, None
         if (self.map_z2.currentText() == "") and (grid_lead_days is None or grid_lead_days):
             grid_stat, grid_lat, grid_lon = get_gridded_statistic(
-                self.read_instance, speci, zstat, date_range=date_range, date=date, hour=hour,
+                self.read_instance, networkspeci, zstat, date_range=date_range, date=date, hour=hour,
                 lead_days=grid_lead_days
             )
 
@@ -1365,7 +1362,7 @@ class Canvas(FigureCanvas):
                 [self.plot_axes["cb"]],
                 zstat,
                 self.plot_characteristics["map"],
-                speci,
+                networkspeci,
                 cmap_override=getattr(self.read_instance, "map_colourmap_override", None),
                 vmin_override=getattr(self.read_instance, "map_vmin_override", None),
                 vmax_override=getattr(self.read_instance, "map_vmax_override", None),
@@ -1704,7 +1701,7 @@ class Canvas(FigureCanvas):
                         "station_statistic"
                     )
                     if station_statistic not in (None, "", "None"):
-                        self.plotting._resolve_station_statistic(
+                        getattr(self.plotting, plot_type)._resolve_station_statistic(
                             plot_type,
                             self.plot_characteristics[plot_type],
                             station_statistic,
@@ -1719,6 +1716,12 @@ class Canvas(FigureCanvas):
 
                 # get options defined to configure plot
                 plot_options = copy.deepcopy(self.current_plot_options[plot_type])
+
+                # network and species the plot shows, whose units go in the axis labels
+                # (the first one in multispecies plots)
+                label_networkspeci = self.get_plot_networkspeci(plot_type)
+                if isinstance(label_networkspeci, list):
+                    label_networkspeci = label_networkspeci[0]
 
                 # get plotting function for specific plot
                 if plot_type in ["fairmode-target", "fairmode-statsummary"]:
@@ -1782,9 +1785,7 @@ class Canvas(FigureCanvas):
                             "units"
                         ]
                     if ylabel_units == "[measurement_units]":
-                        ylabel_units = self.read_instance.measurement_units[
-                            self.read_instance.species[0]
-                        ]
+                        ylabel_units = self.read_instance.measurement_units[label_networkspeci]
                     if ylabel_units != "":
                         ylabel += " [{}]".format(ylabel_units)
                     xlabel = ""
@@ -1823,9 +1824,7 @@ class Canvas(FigureCanvas):
                         xlabel = stat_settings["label"]
                         stat_units = stat_settings["units"]
                         if stat_units == "[measurement_units]":
-                            stat_units = self.read_instance.measurement_units[
-                                self.read_instance.species[0]
-                            ]
+                            stat_units = self.read_instance.measurement_units[label_networkspeci]
                         if stat_units:
                             xlabel += " [{}]".format(stat_units)
                     # set new xlabel
@@ -1837,9 +1836,7 @@ class Canvas(FigureCanvas):
                             xlabel = xlabel.replace(
                                 "[measurement_units]",
                                 "[{}]".format(
-                                    self.read_instance.measurement_units[
-                                        self.read_instance.species[0]
-                                    ]
+                                    self.read_instance.measurement_units[label_networkspeci]
                                 ),
                             )
                     else:
@@ -1854,9 +1851,7 @@ class Canvas(FigureCanvas):
                             ylabel = ylabel.replace(
                                 "[measurement_units]",
                                 "[{}]".format(
-                                    self.read_instance.measurement_units[
-                                        self.read_instance.species[0]
-                                    ]
+                                    self.read_instance.measurement_units[label_networkspeci]
                                 ),
                             )
                     else:
@@ -3127,7 +3122,7 @@ class Canvas(FigureCanvas):
 
         Called on: every map redraw (see update_map_station_selection(),
         which every full map rebuild already routes through), scroll-
-        wheel zoom (MapZoom in dashboard/components/map_zoom.py),
+        wheel zoom (MapMatplotlib.zoom),
         toolbar box-zoom and the "world" reset-to-global-view button
         (toolbar.py), and turning automatic sizing on.
 

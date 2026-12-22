@@ -262,7 +262,16 @@ class DataReader:
 
                 # get unique basic metadata across networkspecies
                 # for this step include filter networkspecies
+                self.read_instance.invalid_read = False
                 self.read_basic_metadata()
+
+                # in the dashboard, networks and species that share no station are not read
+                if self.read_instance.invalid_read:
+                    if self.read_instance.from_conf:
+                        error = "Error: Providentia will not be launched."
+                        self.read_instance.logger.error(error)
+                        sys.exit(1)
+                    return
 
                 # iterate through station_references per networkspecies
                 # if have 0 valid stations then drop
@@ -573,13 +582,14 @@ class DataReader:
             # read data
             self.read_data(yearmonths_to_read, self.read_instance.data_labels)
 
-            # update measurement units for all species (take standard units for each speci from parameter dictionary)
-            # non-GHOST
+            # update measurement units per network and species, as two networks of a species
+            # can have their data in different units
+            # non-GHOST: the units of the files, written in standard format
             if not self.read_instance.reading_ghost:
-                # convert non-GHOST units to standard format
-                nonghost_standard_units = {}
-                for speci in self.read_instance.nonghost_units.keys():
-                    input_units = self.read_instance.nonghost_units[speci]
+                self.read_instance.measurement_units = {}
+                for networkspeci in self.read_instance.networkspecies:
+                    speci = networkspeci.split("|")[1]
+                    input_units = self.read_instance.nonghost_units[networkspeci]
                     standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
                     standard_input_units = get_standard_units(
                         input_units, standard_parameter_speci
@@ -587,18 +597,14 @@ class DataReader:
                     if "Error:" in standard_input_units:
                         self.read_instance.logger.error(standard_input_units)
                         sys.exit(1)
-                    nonghost_standard_units[speci] = standard_input_units
-                self.read_instance.measurement_units = {
-                    speci.split("|")[1]: nonghost_standard_units[speci.split("|")[1]]
-                    for speci in self.read_instance.networkspecies
-                }
-            # GHOST
+                    self.read_instance.measurement_units[networkspeci] = standard_input_units
+            # GHOST: the standard units of each species, from the parameter dictionary
             else:
                 self.read_instance.measurement_units = {
-                    speci.split("|")[1]: self.read_instance.parameter_dictionary[
-                        speci.split("|")[1]
+                    networkspeci: self.read_instance.parameter_dictionary[
+                        networkspeci.split("|")[1]
                     ]["standard_units"]
-                    for speci in self.read_instance.networkspecies
+                    for networkspeci in self.read_instance.networkspecies
                 }
 
             # update plotting parameters colours, zorder and model grid edges
@@ -1589,7 +1595,7 @@ class DataReader:
 
                 # get non-GHOST measurement units (take from first relevant file)
                 ncdf_root = Dataset(relevant_files[0])
-                self.read_instance.nonghost_units[speci] = ncdf_root[speci].units
+                self.read_instance.nonghost_units[networkspeci] = ncdf_root[speci].units
 
                 # get list of nonghost variables to read (subset of full GHOST variables)
                 for ghost_metadata_var in list(
@@ -1695,8 +1701,18 @@ class DataReader:
             # get intersecting station indices across species (handle both GHOST and non-GHOST cases)
             self.sc = SpatialColocation(self.read_instance)
 
-            # if have zero intersecting indices after spatial colocation, then deactivate spatial colocation
+            # if have zero intersecting indices after spatial colocation: the dashboard always
+            # colocates spatially, as its station selection and plots take the same stations in
+            # every network and species, so the read stops; otherwise deactivate spatial colocation
             if len(self.sc.intersecting_indices[self.sc.firstnetworkspeci]) == 0:
+                if self.read_instance.mode == "dashboard":
+                    msg = (
+                        "The networks and species to read share no station, so they cannot be "
+                        "shown together in the dashboard. Read them separately."
+                    )
+                    show_message(self.read_instance, msg)
+                    self.read_instance.invalid_read = True
+                    return
                 msg = "spatial_colocation is set to False, as have 0 intersecting stations across species."
                 show_message(self.read_instance, msg)
                 self.read_instance.spatial_colocation = False
@@ -3427,7 +3443,7 @@ class DataReader:
 
         return True
 
-    def read_model_dataset(self, ds, speci, obs_units, standard_parameter_speci, time_indices, 
+    def read_model_dataset(self, ds, speci, units, standard_parameter_speci, time_indices, 
                            first_file=True):
         """
         Read model dataset
@@ -3438,8 +3454,8 @@ class DataReader:
             Opened model gridded dataset
         speci : str
             Speci
-        obs_units : str
-            Measurement units of observations (and interpolated model)
+        units : str
+            Units to convert the model data to
         standard_parameter_speci : dict
             GHOST standard parameters dictionary
         time_indices : np.ndarray
@@ -3491,10 +3507,10 @@ class DataReader:
         else:
             read_data = speci_object[time_indices]
 
-        # convert model units to observational units
+        # convert model units to the wanted units
         mod_speci_units = speci_object.units
         conversion_factor = get_conversion_factor(
-            mod_speci_units, obs_units, standard_parameter_speci
+            mod_speci_units, units, standard_parameter_speci
         )
         read_data = read_data * conversion_factor
 
@@ -3615,8 +3631,10 @@ class DataReader:
         if len(timesteps_to_read_intersect) == 0:
             return None
 
-        obs_units = self.read_instance.measurement_units[speci]
+        # keep the grid in the standard units of the species, as networks of the species can
+        # have their data in other units: it is converted to them when the map draws it
         standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
+        standard_units = standard_parameter_speci["standard_units"]
 
         # get start of first day of the period, to get the day of each timestep
         first_day = start.floor("D")
@@ -3684,7 +3702,7 @@ class DataReader:
                 timestep_data, file_lat, file_lon = self.read_model_dataset(
                     ds,
                     speci,
-                    obs_units,
+                    standard_units,
                     standard_parameter_speci,
                     time_indices,
                     first_file=False if lat is not None else True
@@ -3772,8 +3790,10 @@ class DataReader:
         if gridded_data is None:
             return None, None
 
-        obs_units = self.read_instance.measurement_units[speci]
+        # keep the grid in the standard units of the species, as networks of the species can
+        # have their data in other units: it is converted to them when the map draws it
         standard_parameter_speci = self.read_instance.parameter_dictionary[speci]
+        standard_units = standard_parameter_speci["standard_units"]
 
         grid_sum, grid_count = None, None
         for filepath, time_indices, timestamps, file_lead_days in gridded_data["files"]:
@@ -3788,7 +3808,7 @@ class DataReader:
                 timestep_data, _, _ = self.read_model_dataset(
                     ds,
                     speci,
-                    obs_units,
+                    standard_units,
                     standard_parameter_speci,
                     time_indices[wanted],
                     first_file=False

@@ -111,3 +111,34 @@ class ScatterMatplotlib(ScatterPlot):
                 self.plotting.track_plot_elements(
                     data_label, "scatter", "plot", self.plotting.scatter_plot, bias=False
                 )
+
+    def get_hover_values(self, annotation_index, data_label):
+        """
+        Values of the hover box of the dashboard's scatter at the hovered point of a data
+        label, read from its line drawn: the observations (x) and the model (y).
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+        data_label : str
+            Data label of the point hovered
+
+        Returns
+        -------
+        list or None
+            Observations (float) and model (float) of the point, in the order of the lines of
+            get_hover_content, or None when the data label is cleared from the plot
+        """
+
+        plot_elements = self.plotting.canvas_instance.plot_elements["scatter"]
+        active_elements = plot_elements[plot_elements["active"]]
+
+        # do not annotate if plot is cleared
+        if data_label not in active_elements:
+            return None
+
+        line = active_elements[data_label]["plot"][0]
+        index = annotation_index["ind"][0]
+
+        return [line.get_xdata()[index], line.get_ydata()[index]]

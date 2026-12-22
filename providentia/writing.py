@@ -12,7 +12,7 @@ import yaml
 from providentia.auxiliar import CURRENT_PATH, join
 from .configuration import write_conf
 from .auxiliar import join_unique
-from .read_aux import get_default_qa
+from .read_aux import get_default_bounds, get_default_qa
 from .statistics import do_resampling, merge_forecast_days
 
 # get current path and providentia root path
@@ -524,7 +524,8 @@ def export_netcdf(prv, fname, input_dialogue=False, set_in_memory=False, xarray=
         # set attributes
         var.standard_name = data_format_dict[speci]["standard_name"]
         var.long_name = data_format_dict[speci]["long_name"]
-        var.units = data_format_dict[speci]["units"]
+        # the units the values are in: the units of the files for non-GHOST data
+        var.units = prv.measurement_units.get(networkspeci, data_format_dict[speci]["units"])
         var.description = data_format_dict[speci]["description"]
         var.resolution = str(prv.resolution)
         var.resampling_resolution = str(prv.resampling_resolution)
@@ -761,9 +762,9 @@ def export_configuration(prv, cname, separator="||"):
         Returns True upon successful writing of the configuration file.
     """
 
-    # if no data was loaded on dashboard, there won't be any maximum nor minimum value
+    # if no data was loaded on dashboard, the bounds menu has no species
     if prv.mode not in ["report", "library"]:
-        if prv.le_minimum_value.text() == "" and prv.le_minimum_value.text() == "":
+        if len(prv.bounds_menu["rangeboxes"]["map_vars"]) == 0:
             raise Exception(
                 "Error: No data available for writing. Please click on READ before trying to save any file."
             )
@@ -929,23 +930,48 @@ def export_configuration(prv, cname, separator="||"):
         if period_str:
             options["section"]["period"] = period_str
 
-    # bounds (only set if have one species)
-    if len(prv.species) == 1:
+    # bounds, one per network and species pair (one value when all pairs have the same), left
+    # out when they are all the defaults (the species reference limits converted to the units
+    # of the data; NaN when they cannot be converted)
+    # the pairs are in the order the configuration file pairs "observations" and "species" when
+    # read again (a single network or species repeated for each of the others), as the
+    # dashboard's networkspecies come from sets, in an order that can change between runs
+    bound_networks = list(prv.network)
+    bound_species = list(prv.species)
+    if len(bound_networks) == 1:
+        bound_networks = bound_networks * len(bound_species)
+    elif len(bound_species) == 1:
+        bound_species = bound_species * len(bound_networks)
+    # in the dashboard, from the rows of the bounds menu (one per network and species)
+    if prv.mode not in ["report", "library"]:
+        rangeboxes = prv.bounds_menu["rangeboxes"]
+    bounds = {"lower_bound": [], "upper_bound": []}
+    defaults = {"lower_bound": [], "upper_bound": []}
+    for network, speci in zip(bound_networks, bound_species):
+        networkspeci = "{}|{}".format(network, speci)
+        default_lower, default_upper = get_default_bounds(prv, networkspeci)
+        defaults["lower_bound"].append(default_lower)
+        defaults["upper_bound"].append(default_upper)
         if prv.mode in ["report", "library"]:
-            lower_bound = prv.lower_bound[prv.species[0]]
-            upper_bound = prv.upper_bound[prv.species[0]]
+            bounds["lower_bound"].append(prv.lower_bound.get(networkspeci, default_lower))
+            bounds["upper_bound"].append(prv.upper_bound.get(networkspeci, default_upper))
+        elif networkspeci in rangeboxes["map_vars"]:
+            networkspeci_ii = rangeboxes["map_vars"].index(networkspeci)
+            bounds["lower_bound"].append(rangeboxes["current_lower"][networkspeci_ii])
+            bounds["upper_bound"].append(rangeboxes["current_upper"][networkspeci_ii])
         else:
-            lower_bound = prv.le_minimum_value.text()
-            upper_bound = prv.le_maximum_value.text()
+            bounds["lower_bound"].append(default_lower)
+            bounds["upper_bound"].append(default_upper)
 
-        if np.float32(lower_bound) != np.float32(
-            prv.parameter_dictionary[prv.species[0]]["extreme_lower_limit"]
-        ):
-            options["section"]["lower_bound"] = lower_bound
-        if np.float32(upper_bound) != np.float32(
-            prv.parameter_dictionary[prv.species[0]]["extreme_upper_limit"]
-        ):
-            options["section"]["upper_bound"] = upper_bound
+    for field in ("lower_bound", "upper_bound"):
+        is_default = True
+        for value, default in zip(bounds[field], defaults[field]):
+            value_float = np.float32(value)
+            if (value_float != default) and not (np.isnan(value_float) and np.isnan(default)):
+                is_default = False
+        if not is_default:
+            values = [str(value) for value in bounds[field]]
+            options["section"][field] = values[0] if len(set(values)) == 1 else ", ".join(values)
 
     # metadata
     for menu_type in prv.metadata_types:

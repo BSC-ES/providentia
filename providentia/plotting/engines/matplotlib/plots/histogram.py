@@ -134,3 +134,37 @@ class HistogramMatplotlib(HistogramPlot):
                 )
 
         return None
+
+    def get_hover_values(self, annotation_index):
+        """
+        Values of the hover box of the dashboard's histogram at the hovered point, read from
+        the steps drawn: the data labels shown, the centre of the hovered bin and the density
+        of each data label.
+
+        Parameters
+        ----------
+        annotation_index : dict
+            Dictionary containing the index of the hovered point
+
+        Returns
+        -------
+        tuple or None
+            Data labels (list), centre of the hovered bin (float) and densities (list, one per
+            data label), or None when no step is shown
+        """
+
+        annotation_values = self.plotting.get_line_hover_values(
+            "histogram", "plot", annotation_index
+        )
+        if annotation_values is None:
+            return None
+        data_labels, first_line, values = annotation_values
+
+        # the picked vertex is a bin edge, not its centre - convert; the last vertex just
+        # repeats the final edge, fold it back. Every data label shares the bin edges, so
+        # the centre of the first is the title
+        edges = first_line.get_xdata()
+        bin_ind = min(annotation_index["ind"][0], len(edges) - 2)
+        concentration = (edges[bin_ind] + edges[bin_ind + 1]) / 2.0
+
+        return data_labels, concentration, values

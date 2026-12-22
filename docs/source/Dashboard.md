@@ -72,9 +72,9 @@ The filters section provides a variety of options to filter data or stations. A 
 
 After having selected or modified any filters in this section, simply click the **FILTER** button to apply the filters or the **RESET** button to undo any filters back to the defaults. 
 
-#### Bounds
+##### BOUNDS
 
-Often it is desired to remove values which exceed certain extreme bounds, as it is known that data should appear at such extremes. These bounds will be by default set on the dashboard, taken from definitions per species in GHOST. These can be revised up or down as the user sees fit.
+Often it is desired to remove values which exceed certain extreme bounds, as it is known that data should appear at such extremes. The **BOUNDS** button opens a pop-up menu with one row per network and species read (e.g. `EBAS|sconco3`), labelled with the units of its data, where its lower (Min) and upper (Max) bounds are set. These are in the units of the data read: the units of the files for non-GHOST data. By default they are the extreme limits of each species in the species reference (or the GHOST version when reading GHOST data), converted to those units, or the bounds of the configuration file on the first read. They can be revised up or down as the user sees fit, and `nan` leaves a side without a bound. Each row keeps the bounds set for it from one read to the next, unless the units of its data change, when it goes back to its defaults; **RESET** brings every row back to its defaults.
 
 ##### COVERAGE
 
@@ -100,7 +100,7 @@ The **METADATA** button opens a pop-up menu allows the user to filter stations o
 
 #### Searching for a field
 
-The pop-up menus opened by **QA**, **FLAGS**, **MODELS**, **COVERAGE**, **PERIOD** and **METADATA** each have a search box beside their buttons. Typing in it leaves only the fields matching what has been typed, and emptying it brings the rest back. Case, spaces, underscores and dashes are ignored, so `station name`, `Station_Name` and `stationname` all find the same field, and a small typo will still find what was meant when nothing matches exactly.
+The pop-up menus opened by **QA**, **FLAGS**, **MODELS**, **BOUNDS**, **COVERAGE**, **PERIOD** and **METADATA** each have a search box beside their buttons. Typing in it leaves only the fields matching what has been typed, and emptying it brings the rest back. Case, spaces, underscores and dashes are ignored, so `station name`, `Station_Name` and `stationname` all find the same field, and a small typo will still find what was meant when nothing matches exactly.
 
 Anything already selected or typed into a field stays as it is while searching, whether or not the field is on screen. The **Select All**, **Clear All** and **Select Default** buttons apply to the fields the search has left showing, so they can be used to select a group of fields at once.
 
@@ -129,6 +129,8 @@ One way that evaluations can often be biased is due to gapped observations being
 Temporal colocation is used to temporally pair observations and model data, with any missing measurements in either the observational or model array, imposing missing measurements on the other. 
 
 When temporal colocation is active, you will have access to more plot types (scatter, taylor, fairmode-target, and fairmode-statsummary). See here for more information about [plot types](Plot-types-and-options). Additionally model bias statistics will also be available when temporal colocation is active (e.g. r). See here for more information about [available statistics](available_statistics).
+
+Spatial colocation is always active in the dashboard, as the stations selected on the map are the ones shown in the plots of every network and species: when several networks or species are read, only the stations they share are kept (see [colocation](Colocation)). A configuration file with `spatial_colocation = False` is read with it active, with a message. If the networks and species share no station, they are not read, and they need to be read separately.
 
 ### Resampling
 

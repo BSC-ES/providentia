@@ -5,6 +5,8 @@ import copy
 import numpy as np
 import pandas as pd
 
+from ..read_aux import get_default_bounds
+
 def init_flags(instance):
     """
     Initialise the internal dictionary structure and default values for network quality assurance flags.
@@ -174,6 +176,84 @@ def init_coverage(instance):
     instance.coverage_menu["rangeboxes"]["subtitles"] = []
     instance.coverage_menu["rangeboxes"]["subtitle_inds"] = []
 
+
+def init_bounds(instance):
+    """
+    Initialise the internal dictionary structure of the bounds menu of the dashboard: one row
+    per network and species, with its lower and upper bounds in the units of its data. It has no apply
+    checkboxes, as bounds are always applied (NaN leaves a side open).
+
+    Parameters
+    ----------
+    instance : object
+        An object instance to be updated with bounds menu configurations.
+    """
+
+    # do not have object instance already?
+    # if not, create it
+    if not hasattr(instance, "bounds_menu"):
+        instance.bounds_menu = {
+            "window_title": "Bounds",
+            "page_title": "Set Bounds of the Data",
+            "rangeboxes": {},
+        }
+
+    # reset fields
+    for field in ["labels", "tooltips", "map_vars", "units", "current_lower", "current_upper"]:
+        instance.bounds_menu["rangeboxes"][field] = []
+
+
+def update_bounds_fields(instance, reset=False):
+    """
+    Update the rows of the bounds menu after a read, one per network and species read. A row
+    keeps the bounds it had while its units do not change; otherwise it takes the bounds of the
+    configuration file on the first read, or the default bounds of its species (the species
+    reference limits converted to the units of its data).
+
+    Parameters
+    ----------
+    instance : object
+        An object instance with the bounds menu, the networks and species read and their
+        measurement units.
+    reset : bool, optional
+        Whether every row goes back to its default bounds (RESET button).
+    """
+
+    # get previously set bounds per network and species, with the units they were set in
+    rangeboxes = instance.bounds_menu["rangeboxes"]
+    previous_bounds = {
+        networkspeci: (units, lower, upper)
+        for networkspeci, units, lower, upper in zip(
+            rangeboxes["map_vars"],
+            rangeboxes["units"],
+            rangeboxes["current_lower"],
+            rangeboxes["current_upper"],
+        )
+    }
+
+    init_bounds(instance)
+    rangeboxes = instance.bounds_menu["rangeboxes"]
+    for networkspeci in instance.networkspecies:
+        units = instance.measurement_units.get(networkspeci, "")
+        default_lower, default_upper = get_default_bounds(instance, networkspeci)
+        if (not reset) and (networkspeci in previous_bounds) and (
+            previous_bounds[networkspeci][0] == units
+        ):
+            lower, upper = previous_bounds[networkspeci][1:]
+        elif (not reset) and instance.first_read:
+            lower = str(instance.lower_bound.get(networkspeci, default_lower))
+            upper = str(instance.upper_bound.get(networkspeci, default_upper))
+        else:
+            lower, upper = str(default_lower), str(default_upper)
+
+        rangeboxes["map_vars"].append(networkspeci)
+        rangeboxes["units"].append(units)
+        rangeboxes["labels"].append(f"{networkspeci} ({units})" if units else networkspeci)
+        rangeboxes["tooltips"].append(
+            f"Lower and upper bounds of {networkspeci}, in {units or 'the units of its data'}"
+        )
+        rangeboxes["current_lower"].append(lower)
+        rangeboxes["current_upper"].append(upper)
 
 def init_period(instance):
     """

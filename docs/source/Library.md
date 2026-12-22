@@ -175,6 +175,8 @@ provi.filter(field, lower=28, upper=31)
 
 NOTE: It is not mandatory to pass `lower` and `upper` arguments together.
 
+For `bounds`, the limits are in the units of the data read (the units of the files for non-GHOST data), and are not converted. They are applied to every network and species read.
+
 If the field is textual, values to keep and remove associated data with can be set as follows:
 
 ```
