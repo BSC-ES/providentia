@@ -11,32 +11,34 @@ class Tropomi(Satellites):
     """
     TROPOMI/S5P satellite observations.
 
-    Implements the TROPOMI L2 orbit files conventions: the orbits are stored
-    below <nonghost_root>/satellite/s5p/tropomi/l2/<species product
-    directory>/OFFL/<version>/ and follow the S5P file naming convention,
+    Implements the TROPOMI orbit files conventions: the orbits are stored
+    below <nonghost_root>/satellite/s5p/tropomi/<processing level>/<species
+    product directory>/OFFL/<version>/ and follow the S5P file naming convention,
     e.g. S5P_OFFL_L2__NO2____20241230T090129_20241230T104259_37384_03_020800_20250101T182752.nc
     """
 
-    def get_sat_obs_root(self, nonghost_root):
+    def get_sat_obs_root(self, nonghost_root, processing_level):
         """
-        Root directory of the TROPOMI orbits files below a non-GHOST root.
+        Root directory of the TROPOMI orbit files below a non-GHOST root.
 
         Parameters
         ----------
         nonghost_root : str
             Root of the non-GHOST observational data.
+        processing_level : str
+            Processing level of the satellite observations, e.g. L2.
 
         Returns
         -------
         sat_obs_root : str
             Orbits files root of the TROPOMI sensor and species, e.g.
-            <nonghost_root>/satellite/s5p/tropomi/l2/NO2/OFFL
+            <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL
         """
         return os.path.join(
             nonghost_root,
             "satellite",
             self.subpaths,
-            "l2",
+            processing_level,
             self.species_root,
             "OFFL",
         )
@@ -52,7 +54,7 @@ class Tropomi(Satellites):
         ----------
         sat_obs_root : str
             Root directory of the TROPOMI orbit files, e.g.
-            <nonghost_root>/satellite/s5p/tropomi/l2/NO2/OFFL
+            <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL
 
         Returns
         -------

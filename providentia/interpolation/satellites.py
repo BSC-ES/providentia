@@ -64,7 +64,7 @@ class Satellites:
             )
         self.species_root = species_root_map[species]
 
-    def get_sat_obs_root(self, nonghost_root):
+    def get_sat_obs_root(self, nonghost_root, processing_level):
         """
         Root directory of the sensor' orbit files below a non-GHOST root.
 
@@ -74,6 +74,8 @@ class Satellites:
         ----------
         nonghost_root : str
             Root of the non-GHOST observational data.
+        processing_level : str
+            Processing level of the satellite observations, e.g. L2.
 
         Returns
         -------

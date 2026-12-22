@@ -596,9 +596,10 @@ class SubmitInterpolation(object):
                                         self.logger.error(f"Error: {error}")
                                         sys.exit(1)
                                     # root of the satellite orbit files below the
-                                    # non-GHOST observational roots
+                                    # non-GHOST observational roots, passed on
+                                    # the processing level of the satellite observations
                                     sat_obs_root = satellite.get_sat_obs_root(
-                                        self.nonghost_root
+                                        self.nonghost_root, self.processing_level
                                     )
                                     obs_path = sat_obs_root
                                     obs_files = np.sort(
