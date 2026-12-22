@@ -37,10 +37,11 @@ class Tropomi(Satellites):
         return os.path.join(
             nonghost_root,
             "satellite",
-            self.subpaths,
-            processing_level,
-            self.species_root,
-            "OFFL",
+            self.path.format(
+                processing_level=processing_level,
+                species=self.species_root,
+                processing_type=processing_type,
+            ),
         )
 
     def find_obs_files(self, sat_obs_root):
@@ -62,7 +63,7 @@ class Tropomi(Satellites):
             Paths of the orbits files, in chronological order of the orbits.
         """
         # get all orbits files available under any version of the sensor
-        all_files = sorted(glob.glob(os.path.join(sat_obs_root, "v*", "*.nc")))
+        all_files = sorted(glob.glob(sat_obs_root))
 
         # parse files names and keep the highest version of each orbit of the species
         newest_orbits = {}
