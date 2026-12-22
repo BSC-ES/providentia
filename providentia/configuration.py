@@ -327,10 +327,25 @@ class ProvConfiguration:
         elif key == "ghost_version":
             # parse GHOST version
 
-            # get ghost_version list
-            self.read_instance.possible_ghost_versions = os.listdir(
-                join(CURRENT_PATH, "dependencies", "GHOST_standards")
-            )
+            # get ghost_version list: only the folders with GHOST standards, as a folder can hold
+            # other files of a version (e.g. 2.0 has only parameters.py, read for the species)
+            ghost_standards_path = join(CURRENT_PATH, "dependencies", "GHOST_standards")
+            self.read_instance.possible_ghost_versions = [
+                version
+                for version in os.listdir(ghost_standards_path)
+                if os.path.exists(join(ghost_standards_path, version, "GHOST_standards.py"))
+            ]
+
+            # stop on a version without GHOST standards, which would fail when importing them
+            if value not in self.read_instance.possible_ghost_versions:
+                valid_versions = sorted(
+                    self.read_instance.possible_ghost_versions,
+                    key=lambda version: [int(part) for part in version.split(".")],
+                )
+                error = (f"Error: ghost_version '{value}' is not valid. "
+                         f"It must be one of: {', '.join(valid_versions)}.")
+                print(error)
+                sys.exit(1)
 
             # import GHOST standards
             sys.path = [
