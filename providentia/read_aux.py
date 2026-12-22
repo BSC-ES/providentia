@@ -1097,7 +1097,8 @@ def apply_ghost_version_fields(instance):
     those of the GHOST version when reading GHOST observations and the version has the species,
     so that they describe its data as stored, and those of the species reference otherwise
     (e.g. gridded or non-GHOST data). The matrix is always the reference's, as the menus and
-    the observation data tree use it.
+    the observation data tree use it, and so is the GHOST key, which the standards of a version
+    do not have as a field.
 
     Parameters
     ----------
@@ -1111,7 +1112,7 @@ def apply_ghost_version_fields(instance):
         if instance.reading_ghost and (speci in instance.ghost_parameter_dictionary):
             source = instance.ghost_parameter_dictionary[speci]
         for field in fields:
-            if field != "matrix":
+            if field not in ["matrix", "ghost_key"]:
                 fields[field] = source[field]
 
 
