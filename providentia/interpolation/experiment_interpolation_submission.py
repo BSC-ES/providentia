@@ -20,6 +20,7 @@ from providentia.auxiliar import CURRENT_PATH, file_in_date_range, join
 # get current path and providentia root path
 PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 
+sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation", "satellites"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia"))
 
@@ -28,6 +29,9 @@ from interpolation.interp_aux import (
     check_for_ghost,
     get_read_chunk_timesteps,
 )
+
+from satellites import get_satellite
+
 from configuration import ProvConfiguration, load_conf
 
 # load the defined models and species yamls
@@ -565,12 +569,14 @@ class SubmitInterpolation(object):
                         if have_valid_resolution:
                             # iterate through the observations to interpolate against
                             for observations_to_interpolate_against in observations:
-                                # satellite observations have no station files to interpolate to;
-                                # reading them will go here
-                                if observations_to_interpolate_against in self.available_observations["satellites"]:
-                                    error = "Error: Interpolating against satellite observations is not implemented yet."
-                                    self.logger.error(error)
-                                    sys.exit(1)
+                                # satellite observations have no station files to
+                                # interpolate to; their orbit files are instead found
+                                # below the non-GHOST roots, with the path of the sensor
+                                # in settings/satellites.yaml
+                                is_satellite = (
+                                    observations_to_interpolate_against
+                                    in self.available_observations["satellites"]
+                                )
 
                                 # define if network is in GHOST format
                                 self.reading_ghost = check_for_ghost(
@@ -578,8 +584,30 @@ class SubmitInterpolation(object):
                                 )
 
                                 # get all relevant observational files
+                                # satellite
+                                if is_satellite:
+                                    # get the satellite observation handler of the
+                                    # sensor and species to interpolate
+                                    try:
+                                        satellite = get_satellite(
+                                            observations_to_interpolate_against,
+                                            speci_to_process,
+                                        )
+                                    except ValueError as error:
+                                        self.logger.error(f"Error: {error}")
+                                        sys.exit(1)
+                                    # root of the satellite orbit files below the
+                                    # non-GHOST observational roots, passed on
+                                    # the processing level of the satellite observations
+                                    sat_obs_root = satellite.get_sat_obs_root(
+                                        self.nonghost_root, self.processing_level
+                                    )
+                                    obs_path = sat_obs_root
+                                    obs_files = np.sort(
+                                        satellite.find_obs_files(sat_obs_root)
+                                    )
                                 # GHOST
-                                if self.reading_ghost:
+                                elif self.reading_ghost:
                                     obs_path = (
                                         self.ghost_root
                                         + "/{}/{}/{}/{}/{}*.nc".format(
@@ -726,18 +754,29 @@ class SubmitInterpolation(object):
                                             )
 
                                     # get all observational file start dates (as in file name)
-                                    obs_files_dates = []
-                                    for obs_file in obs_files:
-                                        obs_file_date = (
-                                            obs_file.split(
-                                                "{}_".format(obs_speci_to_process)
-                                            )[-1]
-                                            .split("_")[0]
-                                            .split(".nc")[0]
+                                    # satellite orbit files start at their orbit start datetime
+                                    if is_satellite:
+                                        obs_files_dates = np.array(
+                                            [
+                                                satellite.parse_filename(obs_file)[
+                                                    "start_datetime"
+                                                ][:8]
+                                                for obs_file in obs_files
+                                            ]
                                         )
-                                        obs_files_dates = np.append(
-                                            obs_files_dates, obs_file_date
-                                        )
+                                    else:
+                                        obs_files_dates = []
+                                        for obs_file in obs_files:
+                                            obs_file_date = (
+                                                obs_file.split(
+                                                    "{}_".format(obs_speci_to_process)
+                                                )[-1]
+                                                .split("_")[0]
+                                                .split(".nc")[0]
+                                            )
+                                            obs_files_dates = np.append(
+                                                obs_files_dates, obs_file_date
+                                            )
 
                                     # get all model file start dates (as in file name)
                                     mod_files_dates = []
@@ -1341,6 +1380,11 @@ class SubmitInterpolation(object):
         else:
             process_overhead_gb = 0.08
         hdf5_cache_gb = 0.1
+        # satellite orbits files read by jobs interpolating against satellite
+        # observations; each TROPOMI L2 orbits is about 600 MB on disk and read
+        # as pixel arrays of the needed variables only, so a fixed payload is
+        # used as a conservative estimate
+        satellite_payload_gb = 2.0
 
         # initialise peak RSS as 0
         max_worker_rss_gb = 0.0
@@ -1407,6 +1451,11 @@ class SubmitInterpolation(object):
                     # only one file's chunk is ever resident at a time, so the job's payload is
                     # the largest single chunk across its model files, not their sum
                     worker_payload_gb = max(worker_payload_gb, chunk_payload_gb)
+
+            # satellite observation jobs additionally read the satellite orbit
+            # files of the interpolation period, one orbit at a time
+            if argument[3] in self.available_observations["satellites"]:
+                worker_payload_gb += satellite_payload_gb
 
             # Inflate to peak RSS
             peak_worker_gb = (
