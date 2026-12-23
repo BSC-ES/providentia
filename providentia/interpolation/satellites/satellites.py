@@ -19,14 +19,15 @@ class Satellites:
     """
     Parent class for satellite observation sensors.
 
-    Reads the sensor settings (subpaths, species root map) from
-    settings/satellites.yaml and defines the interface that every satellite
-    sensor child class has to implement. The directory and file structure
-    conventions of the orbit files are specific to each sensor and are
-    therefore implemented by the sensor child classes (e.g. tropomi.py).
+    Reads the sensor settings (path, species root map) from
+    settings/satellites.yaml, builds the search pattern of the orbit files
+    from the path, and defines the interface that every satellite sensor
+    child class has to implement. The file naming conventions of the orbit
+    files are specific to each sensor and are therefore implemented by the
+    sensor child classes (e.g. tropomi.py).
     """
 
-    def __init__(self, sensor, species):
+    def __init__(self, sensor, species, nonghost_root, processing_level, processing_type):
         """
         Initiates a satellite observation sensor for one species.
 
@@ -38,6 +39,13 @@ class Satellites:
         species : str
             Providentia species to process, e.g. 'sconcno2'. Must be a key
             of the sensor's species root map.
+        nonghost_root : str
+            Root of the non-GHOST observational data, below which the orbit
+            files are in satellite/.
+        processing_level : str
+            Processing level of the satellite observations, e.g. L2.
+        processing_type : str
+            Processing type of the satellite observations, e.g. OFFL.
         """
         self.sensor = sensor
         self.species = species
@@ -49,7 +57,8 @@ class Satellites:
                 )
             )
 
-        # subpath of the sensor below the satellite observation root
+        # search pattern of the sensor's orbit files below the satellite observation root,
+        # with the placeholders {processing_level}, {species} and {processing_type}
         self.path = satellite_sensors_settings[sensor]["path"]
 
         # satellite product directory of the species
@@ -64,26 +73,16 @@ class Satellites:
             )
         self.species_root = species_root_map[species]
 
-    def get_sat_obs_root(self, nonghost_root, processing_level):
-        """
-        Root directory of the sensor' orbit files below a non-GHOST root.
-
-        To be implemented by the sensors child classes.
-
-        Parameters
-        ----------
-        nonghost_root : str
-            Root of the non-GHOST observational data.
-        processing_level : str
-            Processing level of the satellite observations, e.g. L2.
-
-        Returns
-        -------
-        sat_obs_root : str
-            Root directory of the sensors orbit files.
-        """
-        raise NotImplementedError(
-            "The satellite sensor child class must implement 'get_sat_obs_root'."
+        # search pattern (glob) of the orbit files of the species, e.g.
+        # <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL/v*/*.nc
+        self.obs_files_pattern = os.path.join(
+            nonghost_root,
+            "satellite",
+            self.path.format(
+                processing_level=processing_level,
+                species=self.species_root,
+                processing_type=processing_type,
+            ),
         )
 
     def parse_filename(self, filename):
@@ -107,17 +106,12 @@ class Satellites:
             "The satellite sensor child class must implement 'parse_filename'."
         )
 
-    def find_obs_files(self, sat_obs_root):
+    def find_obs_files(self):
         """
-        Find all satellite orbit files of the sensors species below a
-        satellite observation root.
+        Find all satellite orbit files of the sensors species matching the
+        search pattern of the orbit files (obs_files_pattern).
 
         To be implemented by the sensors child classes.
-
-        Parameters
-        ----------
-        sat_obs_root : str
-            Root directory of the satellite orbit files.
 
         Returns
         -------
@@ -129,7 +123,7 @@ class Satellites:
         )
 
 
-def get_satellite(sensor, species):
+def get_satellite(sensor, species, nonghost_root, processing_level, processing_type):
     """
     Get the satellite observation handler of one satellite sensor and species.
 
@@ -139,6 +133,12 @@ def get_satellite(sensor, species):
         Satellite sensor to handle, e.g. 'tropomi'.
     species : str
         Providentia species to process, e.g. 'sconcno2'.
+    nonghost_root : str
+        Root of the non-GHOST observational data.
+    processing_level : str
+        Processing level of the satellite observations, e.g. L2.
+    processing_type : str
+        Processing type of the satellite observations, e.g. OFFL.
 
     Returns
     -------
@@ -148,6 +148,6 @@ def get_satellite(sensor, species):
     if sensor == "tropomi":
         from tropomi import Tropomi
 
-        return Tropomi(sensor, species)
+        return Tropomi(sensor, species, nonghost_root, processing_level, processing_type)
 
     raise ValueError("Satellite sensor '{}' is not implemented.".format(sensor))

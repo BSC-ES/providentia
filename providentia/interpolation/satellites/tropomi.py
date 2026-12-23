@@ -11,51 +11,20 @@ class Tropomi(Satellites):
     """
     TROPOMI/S5P satellite observations.
 
-    Implements the TROPOMI orbit files conventions: the orbits are stored
-    below <nonghost_root>/satellite/s5p/tropomi/<processing level>/<species
-    product directory>/OFFL/<version>/ and follow the S5P file naming convention,
+    Implements the TROPOMI orbit files conventions: the orbits are found with
+    the path of settings/satellites.yaml below <nonghost_root>/satellite
+    (s5p/tropomi/<processing level>/<species product directory>/<processing type>/<version>/)
+    and follow the S5P file naming convention,
     e.g. S5P_OFFL_L2__NO2____20241230T090129_20241230T104259_37384_03_020800_20250101T182752.nc
     """
 
-    def get_sat_obs_root(self, nonghost_root, processing_level):
+    def find_obs_files(self):
         """
-        Root directory of the TROPOMI orbit files below a non-GHOST root.
-
-        Parameters
-        ----------
-        nonghost_root : str
-            Root of the non-GHOST observational data.
-        processing_level : str
-            Processing level of the satellite observations, e.g. L2.
-
-        Returns
-        -------
-        sat_obs_root : str
-            Orbits files root of the TROPOMI sensor and species, e.g.
-            <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL
-        """
-        return os.path.join(
-            nonghost_root,
-            "satellite",
-            self.path.format(
-                processing_level=processing_level,
-                species=self.species_root,
-                processing_type=processing_type,
-            ),
-        )
-
-    def find_obs_files(self, sat_obs_root):
-        """
-        Find all TROPOMI orbit files of the sensor species below a satellite
-        observation root, keeping only the newest version of each orbit.
-        Files whose name do not follow the TROPOMI naming convention, or that
-        belong to another species, are ignored.
-
-        Parameters
-        ----------
-        sat_obs_root : str
-            Root directory of the TROPOMI orbit files, e.g.
-            <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL
+        Find all TROPOMI orbit files of the sensor species matching the search
+        pattern of the orbit files (obs_files_pattern, e.g.
+        <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL/v*/*.nc), keeping only
+        the newest version of each orbit. Files whose name do not follow the
+        TROPOMI naming convention, or that belong to another species, are ignored.
 
         Returns
         -------
@@ -63,7 +32,7 @@ class Tropomi(Satellites):
             Paths of the orbits files, in chronological order of the orbits.
         """
         # get all orbits files available under any version of the sensor
-        all_files = sorted(glob.glob(sat_obs_root))
+        all_files = sorted(glob.glob(self.obs_files_pattern))
 
         # parse files names and keep the highest version of each orbit of the species
         newest_orbits = {}

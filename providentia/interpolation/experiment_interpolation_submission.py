@@ -587,25 +587,22 @@ class SubmitInterpolation(object):
                                 # satellite
                                 if is_satellite:
                                     # get the satellite observation handler of the
-                                    # sensor and species to interpolate
+                                    # sensor and species to interpolate, which builds the
+                                    # search pattern of the orbit files below the non-GHOST
+                                    # root from the processing level and type
                                     try:
                                         satellite = get_satellite(
                                             observations_to_interpolate_against,
                                             speci_to_process,
+                                            self.nonghost_root,
+                                            self.processing_level,
+                                            self.processing_type,
                                         )
                                     except ValueError as error:
                                         self.logger.error(f"Error: {error}")
                                         sys.exit(1)
-                                    # root of the satellite orbit files below the
-                                    # non-GHOST observational roots, passed on
-                                    # the processing level of the satellite observations
-                                    sat_obs_root = satellite.get_sat_obs_root(
-                                        self.nonghost_root, self.processing_level
-                                    )
-                                    obs_path = sat_obs_root
-                                    obs_files = np.sort(
-                                        satellite.find_obs_files(sat_obs_root)
-                                    )
+                                    obs_path = satellite.obs_files_pattern
+                                    obs_files = np.sort(satellite.find_obs_files())
                                 # GHOST
                                 elif self.reading_ghost:
                                     obs_path = (
@@ -634,10 +631,21 @@ class SubmitInterpolation(object):
                                 
                                 # if have no observational files then continue
                                 if len(obs_files) == 0:
-                                    print(
-                                        f"Observational files for {observations_to_interpolate_against} cannot be found for {temporal_resolution_to_output} resolution in {os.path.dirname(obs_path)}."
-                                    )
+                                    # satellite orbit files have no resolution, and their
+                                    # search pattern says where they were looked for
+                                    if is_satellite:
+                                        print(
+                                            f"Observational files for {observations_to_interpolate_against} cannot be found in {obs_path}."
+                                        )
+                                    else:
+                                        print(
+                                            f"Observational files for {observations_to_interpolate_against} cannot be found for {temporal_resolution_to_output} resolution in {os.path.dirname(obs_path)}."
+                                        )
                                     continue
+                                elif is_satellite:
+                                    print(
+                                        f"{len(obs_files)} observational file(s) for {observations_to_interpolate_against} were found in {obs_path}."
+                                    )
                                 else:
                                     print(
                                         f"{len(obs_files)} observational file(s) for {observations_to_interpolate_against} and {temporal_resolution_to_output} resolution were found in {os.path.dirname(obs_path)}."
