@@ -571,8 +571,8 @@ class SubmitInterpolation(object):
                             for observations_to_interpolate_against in observations:
                                 # satellite observations have no station files to
                                 # interpolate to; their orbit files are instead found
-                                # below the non-GHOST roots, under
-                                # satellite/<sensor subpath>/l2/<species>/OFFL/<version>
+                                # below the non-GHOST roots, with the path of the sensor
+                                # in settings/satellites.yaml
                                 is_satellite = (
                                     observations_to_interpolate_against
                                     in self.available_observations["satellites"]
