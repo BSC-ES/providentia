@@ -20,6 +20,7 @@ from providentia.auxiliar import CURRENT_PATH, file_in_date_range, join
 # get current path and providentia root path
 PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 
+sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation", "satellites"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia"))
 

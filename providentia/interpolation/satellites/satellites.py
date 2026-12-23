@@ -6,7 +6,7 @@ import yaml
 
 # get current path and providentia root path
 CURRENT_PATH = os.path.abspath(os.path.dirname(__file__))
-PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-2])
+PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-3])
 
 
 # load the defined satellite sensors settings
