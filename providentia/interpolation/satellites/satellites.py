@@ -19,7 +19,7 @@ class Satellites:
     """
     Parent class for satellite observation sensors.
 
-    Reads the sensor settings (path, species root map) from
+    Reads the sensor settings (path, species mapping) from
     settings/satellites.yaml, builds the search pattern of the orbit files
     from the path, and defines the interface that every satellite sensor
     child class has to implement. The file naming conventions of the orbit
@@ -37,8 +37,8 @@ class Satellites:
             Satellite sensor to handle, e.g. 'tropomi'. Must be a top-level
             key of settings/satellites.yaml.
         species : str
-            Providentia species to process, e.g. 'sconcno2'. Must be a key
-            of the sensor's species root map.
+            GHOST key of the species to process, e.g. 'NO2'. Must be a key
+            of the sensor's species mapping.
         nonghost_root : str
             Root of the non-GHOST observational data, below which the orbit
             files are in satellite/.
@@ -47,6 +47,7 @@ class Satellites:
         processing_type : str
             Processing type of the satellite observations, e.g. OFFL.
         """
+
         self.sensor = sensor
         self.species = species
 
@@ -62,16 +63,16 @@ class Satellites:
         self.path = satellite_sensors_settings[sensor]["path"]
 
         # satellite product directory of the species
-        species_root_map = satellite_sensors_settings[sensor].get(
-            "species_root_map", {}
+        mapping = satellite_sensors_settings[sensor].get(
+            "mapping", {}
         )
-        if species not in species_root_map:
+        if species not in mapping:
             raise ValueError(
                 "Species '{}' has no satellite product directory defined for satellite sensor '{}'.".format(
                     species, sensor
                 )
             )
-        self.species_root = species_root_map[species]
+        self.satellite_species = mapping[species]["species"]
 
         # search pattern (glob) of the orbit files of the species, e.g.
         # <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL/v*/*.nc
@@ -80,7 +81,7 @@ class Satellites:
             "satellite",
             self.path.format(
                 processing_level=processing_level,
-                species=self.species_root,
+                species=self.satellite_species,
                 processing_type=processing_type,
             ),
         )
@@ -132,7 +133,7 @@ def get_satellite(sensor, species, nonghost_root, processing_level, processing_t
     sensor : str
         Satellite sensor to handle, e.g. 'tropomi'.
     species : str
-        Providentia species to process, e.g. 'sconcno2'.
+        GHOST key of the species to process, e.g. 'NO2'.
     nonghost_root : str
         Root of the non-GHOST observational data.
     processing_level : str

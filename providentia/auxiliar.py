@@ -428,8 +428,9 @@ def load_species_reference():
     give each species its matrix, units and limits whatever the GHOST version selected (also
     for data that is not from GHOST, e.g. gridded data), and the columns that satellites
     observe, which GHOST 1.6 does not have, from the GHOST 2.0 parameters: for each satellite
-    of settings/available_inputs.yaml, the geometry of each component in
-    settings/<satellite>.yaml (e.g. NO2: tropospheric column gives colno2trop)
+    of settings/available_inputs.yaml, the GHOST 2.0 geometry of each species in its
+    mapping of settings/satellites.yaml (e.g. NO2: data_type: tropospheric column gives
+    colno2trop)
 
     GHOST 1.6 is imported as GHOST_standards, replacing any version imported earlier, so the
     selected GHOST version has to be imported after calling this function.
@@ -468,12 +469,12 @@ def load_species_reference():
     available_inputs = yaml.safe_load(
         open(join(PROVIDENTIA_ROOT, "settings", "available_inputs.yaml"))
     )
+    satellite_settings = yaml.safe_load(
+        open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
+    )
     for satellite in available_inputs["available_observations"]["satellites"]:
-        satellite_info = yaml.safe_load(
-            open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
-        )
-        for component, geometry in satellite_info["geometries"].items():
-            block = ghost_parameters.components[component]["geometries"][geometry]
+        for component, mapping in satellite_settings[satellite]["mapping"].items():
+            block = ghost_parameters.components[component]["geometries"][mapping["data_type"]]
             species_reference[block["bsc_parameter_name"]] = {
                 field: block["key"] if field == "ghost_key" else block[field] for field in fields
             }

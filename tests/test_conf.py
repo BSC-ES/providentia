@@ -73,7 +73,7 @@ def test_filter_species_accept_ghost_keys_with_and_without_network():
 
 
 def test_satellite_columns_are_in_the_reference_with_their_ghost_2_0_key():
-    # settings/tropomi.yaml: NO2 as tropospheric column, from the GHOST 2.0 parameters;
+    # settings/satellites.yaml: NO2 as tropospheric column (data_type), from the GHOST 2.0 parameters;
     # NO2 still means the in situ species
     inst = prv.Providentia(
         network="EBAS", species="NO2",

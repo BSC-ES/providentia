@@ -40,7 +40,7 @@ class Tropomi(Satellites):
             parsed = self.parse_filename(file_path)
             if parsed is None:
                 continue
-            if parsed["species"].upper() != self.species_root.upper():
+            if parsed["species"].upper() != self.satellite_species.upper():
                 continue
             orbit = (parsed["processing_class"], parsed["orbit"], parsed["chunk"])
             if orbit not in newest_orbits or int(parsed["version"]) > int(

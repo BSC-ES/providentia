@@ -1900,6 +1900,9 @@ class ProvConfiguration:
         # the key, which names the species in settings/satellites.yaml, and with any other
         # observations each key is turned into its species name (sconcno2)
         satellites = self.read_instance.available_observations["satellites"]
+        satellite_settings = yaml.safe_load(
+            open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
+        )
         satellite_observations = bool(self.read_instance.network) and all(
             network in satellites for network in self.read_instance.network
         )
@@ -2026,11 +2029,8 @@ class ProvConfiguration:
         # satellite observations only take the GHOST keys their settings list
         # (settings/satellites.yaml), so wildcards and species pairs cannot be used either
         if satellite_observations:
-            satellite_settings = yaml.safe_load(
-                open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
-            )
             for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_keys = satellite_settings[satellite]["species_root_map"]
+                satellite_keys = satellite_settings[satellite]["mapping"]
                 not_keys = [speci for speci in self.read_instance.species
                             if speci not in satellite_keys]
                 if not_keys:
@@ -2128,13 +2128,11 @@ class ProvConfiguration:
                 self.read_instance.reading_ghost = is_ghost
 
         # processing level of satellite observations: optional, but only one of the levels
-        # each satellite lists in settings/<satellite>.yaml
+        # each satellite lists in settings/satellites.yaml
         processing_level = self.read_instance.processing_level
         if self.read_instance.reading_satellite and processing_level not in [None, ""]:
             for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_info = yaml.safe_load(
-                    open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
-                )
+                satellite_info = satellite_settings[satellite]
                 if processing_level not in satellite_info["processing_levels"]:
                     error = (f"Error: processing_level '{processing_level}' is not valid for "
                              f"{satellite}. It must be one of: "
@@ -2158,13 +2156,11 @@ class ProvConfiguration:
                          deactivate=deactivate_warning)
 
         # processing type of satellite observations (e.g. OFFL): only one of the types
-        # each satellite lists in settings/<satellite>.yaml
+        # each satellite lists in settings/satellites.yaml
         processing_type = self.read_instance.processing_type
         if self.read_instance.reading_satellite and processing_type not in [None, ""]:
             for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_info = yaml.safe_load(
-                    open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
-                )
+                satellite_info = satellite_settings[satellite]
                 if processing_type not in satellite_info["processing_types"]:
                     error = (f"Error: processing_type '{processing_type}' is not valid for "
                              f"{satellite}. It must be one of: "
