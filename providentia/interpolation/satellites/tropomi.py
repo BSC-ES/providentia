@@ -37,10 +37,11 @@ class Tropomi(Satellites):
         return os.path.join(
             nonghost_root,
             "satellite",
-            self.subpaths,
-            processing_level,
-            self.species_root,
-            "OFFL",
+            self.path.format(
+                processing_level=processing_level,
+                species=self.species_root,
+                processing_type=processing_type,
+            ),
         )
 
     def find_obs_files(self, sat_obs_root):
