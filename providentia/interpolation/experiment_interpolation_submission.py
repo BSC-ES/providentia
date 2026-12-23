@@ -33,6 +33,7 @@ from interpolation.interp_aux import (
 from satellites import get_satellite
 
 from configuration import ProvConfiguration, load_conf
+from providentia.auxiliar import load_ghost_modules
 
 # load the defined models and species yamls
 interp_models = yaml.safe_load(
@@ -282,6 +283,15 @@ class SubmitInterpolation(object):
         else:
             observations = self.network
 
+        # satellite observations (all or none, as they cannot be mixed with stations) take their
+        # model species from the GHOST 2.0 parameters
+        satellite_observations = bool(observations) and all(
+            observation in self.available_observations["satellites"]
+            for observation in observations
+        )
+        if satellite_observations:
+            ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
+
         # get all models in case the asterisk was used
         models = (
             self.get_all_models()
@@ -389,6 +399,14 @@ class SubmitInterpolation(object):
                             speci_to_process_split = speci_to_process.split('@')
                             mod_speci_to_process = speci_to_process_split[0]
                             obs_speci_to_process = speci_to_process_split[1]
+                        # satellite observations, written with their GHOST key (e.g. NO2), are
+                        # compared with the 3D model field of the in situ geometry of the key in
+                        # the GHOST 2.0 parameters (concno2), station observations with the
+                        # surface field, the species itself (sconcno2)
+                        elif satellite_observations:
+                            mod_speci_to_process = ghost_parameters.components[speci_to_process][
+                                "geometries"]["in situ"]["bsc_parameter_name_3d"]
+                            obs_speci_to_process = copy.deepcopy(speci_to_process)
                         else:
                             mod_speci_to_process = copy.deepcopy(speci_to_process)
                             obs_speci_to_process = copy.deepcopy(speci_to_process)
