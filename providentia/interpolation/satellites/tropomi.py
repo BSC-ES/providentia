@@ -63,7 +63,7 @@ class Tropomi(Satellites):
             Paths of the orbits files, in chronological order of the orbits.
         """
         # get all orbits files available under any version of the sensor
-        all_files = sorted(glob.glob(os.path.join(sat_obs_root, "v*", "*.nc")))
+        all_files = sorted(glob.glob(sat_obs_root))
 
         # parse files names and keep the highest version of each orbit of the species
         newest_orbits = {}
