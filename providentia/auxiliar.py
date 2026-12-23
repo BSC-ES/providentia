@@ -428,8 +428,9 @@ def load_species_reference():
     give each species its matrix, units and limits whatever the GHOST version selected (also
     for data that is not from GHOST, e.g. gridded data), and the columns that satellites
     observe, which GHOST 1.6 does not have, from the GHOST 2.0 parameters: for each satellite
-    of settings/available_inputs.yaml, the geometry of each component in
-    settings/<satellite>.yaml (e.g. NO2: tropospheric column gives colno2trop)
+    of settings/available_inputs.yaml, the GHOST 2.0 geometry of each species in its
+    mapping of settings/satellites.yaml (e.g. NO2: data_type: tropospheric column gives
+    colno2trop)
 
     GHOST 1.6 is imported as GHOST_standards, replacing any version imported earlier, so the
     selected GHOST version has to be imported after calling this function.
@@ -462,30 +463,51 @@ def load_species_reference():
         for speci, param_dict in load_ghost_species("1.6").items()
     }
 
-    # GHOST 2.0 parameters, loaded from their path, as they are not a version of the GHOST
-    # standards that can be imported as GHOST_standards
-    parameters_spec = importlib.util.spec_from_file_location(
-        "ghost_parameters_2_0",
-        join(CURRENT_PATH, "dependencies", "GHOST_standards", "2.0", "parameters.py"),
-    )
-    ghost_parameters = importlib.util.module_from_spec(parameters_spec)
-    parameters_spec.loader.exec_module(ghost_parameters)
+    ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
 
     # columns observed by each satellite
     available_inputs = yaml.safe_load(
         open(join(PROVIDENTIA_ROOT, "settings", "available_inputs.yaml"))
     )
+    satellite_settings = yaml.safe_load(
+        open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
+    )
     for satellite in available_inputs["available_observations"]["satellites"]:
-        satellite_info = yaml.safe_load(
-            open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
-        )
-        for component, geometry in satellite_info["geometries"].items():
-            block = ghost_parameters.components[component]["geometries"][geometry]
+        for component, mapping in satellite_settings[satellite]["mapping"].items():
+            block = ghost_parameters.components[component]["geometries"][mapping["data_type"]]
             species_reference[block["bsc_parameter_name"]] = {
                 field: block["key"] if field == "ghost_key" else block[field] for field in fields
             }
 
     return species_reference
+
+
+def load_ghost_modules(module_name, ghost_version="2.0"):
+    """
+    Load a file of the folder of a GHOST version (dependencies/GHOST_standards/<version>)
+    from its path, so that it does not replace the GHOST standards imported as
+    GHOST_standards (GHOST 2.0, e.g. its parameters, cannot be imported that way)
+
+    Parameters
+    ----------
+    module_name : str
+        Name of the file to load, without .py (e.g. parameters)
+    ghost_version : str
+        GHOST version whose folder holds the file
+
+    Returns
+    -------
+    module
+        Loaded module (e.g. with components, for the GHOST 2.0 parameters)
+    """
+
+    module_spec = importlib.util.spec_from_file_location(
+        f"ghost_{ghost_version.replace('.', '_')}_{module_name}",
+        join(CURRENT_PATH, "dependencies", "GHOST_standards", ghost_version, f"{module_name}.py"),
+    )
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    return module
 
 
 def load_ghost_species(ghost_version):

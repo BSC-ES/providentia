@@ -1,8 +1,21 @@
-# Satellite observation sensors available to the Providentia interpolation.
-# Structure: per-sensor top-level key with
-#   path: search pattern of the orbit files
-#   species_root_map: Providentia species (e.g. 'sconcno2') -> satellite product directory,
+# Satellite observations available to Providentia (interpolation only for now), one top-level key
+# per satellite, as listed in available_observations.satellites of settings/available_inputs.yaml:
+#   platform: platform of the sensor,
+#   processing_levels, processing_types: values that processing_level and processing_type can take,
+#   path: search pattern of the orbit files below <nonghost_root>/satellite, with the placeholders
+#         {processing_level}, {species} and {processing_type},
+#   mapping: per GHOST key of the species, as written in species (e.g. NO2):
+#     species: name of the species in the satellite product, the product directory of the
+#              orbit files ({species} in path),
+#     data_type: geometry of the observations in the GHOST 2.0 parameters
+#                (providentia/dependencies/GHOST_standards/2.0/parameters.py), whose
+#                bsc_parameter_name names them (tropospheric column: colno2trop)
 tropomi:
+  platform: s5p
+  processing_levels: [L1, L2]
+  processing_types: [OFFL, NRTI, RPRO]
   path: "s5p/tropomi/{processing_level}/{species}/{processing_type}/v*/*.nc"
-  species_root_map:
-    sconcno2: NO2
+  mapping:
+    NO2:
+      species: NO2
+      data_type: tropospheric column

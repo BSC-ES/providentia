@@ -208,12 +208,12 @@ class ProvArgumentParser(object):
             self.parser.add_argument(
                 "--processing_level",
                 dest="processing_level",
-                help="processing level of satellite observations, one of the levels the satellite lists in settings/<satellite>.yaml",
+                help="processing level of satellite observations, one of the levels the satellite lists in settings/satellites.yaml",
             )
             self.parser.add_argument(
                 "--processing_type",
                 dest="processing_type",
-                help="processing type of satellite observations (e.g. OFFL), one of the types the satellite lists in settings/<satellite>.yaml",
+                help="processing type of satellite observations (e.g. OFFL), one of the types the satellite lists in settings/satellites.yaml",
             )
             self.parser.add_argument(
                 "--experiments", dest="experiments", help="models to read"

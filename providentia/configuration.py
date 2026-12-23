@@ -17,6 +17,7 @@ import yaml
 from providentia.auxiliar import (
     CURRENT_PATH,
     join,
+    load_ghost_modules,
     load_species_reference,
     get_machine,
     resolve_plots_or_preset,
@@ -462,14 +463,9 @@ class ProvConfiguration:
                 # treat leaving the field blank as default
                 if value == "":
                     return self.init[key]
-                # parse multiple values
+                # parse multiple values (GHOST keys in species, e.g. NO2, are turned into
+                # species names in check_validity, once the observations are known)
                 values = [item.strip() for item in value.split(",")]
-                # species can be written with their GHOST keys (e.g. NO2 for sconcno2)
-                if key == "species":
-                    values = [
-                        self.species_from_keys(speci)
-                        for speci in values
-                    ]
                 return values
 
         elif key in ["resolution", "model_resolution"]:
@@ -805,11 +801,10 @@ class ProvConfiguration:
                     for networkspeci_split in networkspecies_split:
                         networkspeci_split_2 = networkspeci_split.split("(")
 
-                        # get networkspeci, with the species written with its GHOST key
-                        # (e.g. EBAS:NO2) turned into its species name
-                        networkspeci_parts = networkspeci_split_2[0].split(":")
-                        networkspeci_parts[-1] = self.species_from_keys(networkspeci_parts[-1])
-                        networkspeci = "|".join(networkspeci_parts)
+                        # get networkspeci (a species written with its GHOST key, e.g. EBAS:NO2,
+                        # is turned into its species name in check_validity, once the
+                        # observations are known)
+                        networkspeci = "|".join(networkspeci_split_2[0].split(":"))
 
                         # get lower and upper limits
                         networkspeci_split_3 = networkspeci_split_2[1].split(",")
@@ -1901,6 +1896,36 @@ class ProvConfiguration:
                         default_stats[plot_type] = first_basic_stat
                 setattr(self.read_instance, field, default_stats)
 
+        # species can be written with their GHOST keys (e.g. NO2): satellite observations keep
+        # the key, which names the species in settings/satellites.yaml, and with any other
+        # observations each key is turned into its species name (sconcno2)
+        satellites = self.read_instance.available_observations["satellites"]
+        satellite_settings = yaml.safe_load(
+            open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
+        )
+        satellite_observations = bool(self.read_instance.network) and all(
+            network in satellites for network in self.read_instance.network
+        )
+        if not satellite_observations:
+            self.read_instance.species = [
+                self.species_from_keys(speci) for speci in self.read_instance.species
+            ]
+
+        # the same for the species of filter_species (e.g. EBAS|NO2 or NO2): kept for a
+        # satellite network, or with no network when the observations are satellites, and
+        # turned into species names otherwise, merging the limits of entries that end up equal
+        filter_species = {}
+        for networkspeci, limits in self.read_instance.filter_species.items():
+            networkspeci_parts = networkspeci.split("|")
+            if len(networkspeci_parts) > 1:
+                keep_key = networkspeci_parts[0] in satellites
+            else:
+                keep_key = satellite_observations
+            if not keep_key:
+                networkspeci_parts[-1] = self.species_from_keys(networkspeci_parts[-1])
+            filter_species.setdefault("|".join(networkspeci_parts), []).extend(limits)
+        self.read_instance.filter_species = filter_species
+
         # map to multiple species if have * wildcard
         # also duplicate out associated network
         # remove any species for which there exists no data
@@ -1958,12 +1983,19 @@ class ProvConfiguration:
                             self.read_instance.logger.error(error)
                             sys.exit(1)
 
-        # remove species that are not in the current ghost version
+        # remove species that are not in the current ghost version, or, for the GHOST keys of
+        # satellite observations, not components of GHOST 2.0
+        if satellite_observations:
+            valid_species = load_ghost_modules("parameters", ghost_version="2.0").components
+            species_source = "GHOST 2.0"
+        else:
+            valid_species = self.read_instance.available_species
+            species_source = "Providentia's species reference"
         # if have species to interpolate between then check have 2 species and that both are valid
         species_to_check = [part for speci in self.read_instance.species for part in (speci.split('@') if '@' in speci and len(speci.split('@')) == 2 and all(speci.split('@')) else ([speci] if '@' not in speci else []))]
         invalid_species = list(
             set(species_to_check)
-            - set(self.read_instance.available_species)
+            - set(valid_species)
             - {"*"}
         )
 
@@ -1978,7 +2010,7 @@ class ProvConfiguration:
                             invalid_species.remove(inv_speci)
 
         if invalid_species:
-            msg = f'Removing invalid species {", ".join(invalid_species)}, not in Providentia\'s species reference'
+            msg = f'Removing invalid species {", ".join(invalid_species)}, not in {species_source}'
             show_message(
                 self.read_instance,
                 msg,
@@ -1990,9 +2022,22 @@ class ProvConfiguration:
 
             # exit if there are no valid species left
             if not self.read_instance.species:
-                error = "Error: No valid species in Providentia's species reference"
+                error = f"Error: No valid species in {species_source}"
                 self.read_instance.logger.error(error)
                 sys.exit(1)
+
+        # satellite observations only take the GHOST keys their settings list
+        # (settings/satellites.yaml), so wildcards and species pairs cannot be used either
+        if satellite_observations:
+            for satellite in dict.fromkeys(self.read_instance.network):
+                satellite_keys = satellite_settings[satellite]["mapping"]
+                not_keys = [speci for speci in self.read_instance.species
+                            if speci not in satellite_keys]
+                if not_keys:
+                    error = (f"Error: {satellite} takes the GHOST keys of settings/satellites.yaml "
+                             f"({', '.join(satellite_keys)}), so {', '.join(not_keys)} cannot be used.")
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
 
         # check if network is valid for non-dashboard modes (only works for GHOST networks)
         if self.read_instance.mode != "dashboard":
@@ -2083,13 +2128,11 @@ class ProvConfiguration:
                 self.read_instance.reading_ghost = is_ghost
 
         # processing level of satellite observations: optional, but only one of the levels
-        # each satellite lists in settings/<satellite>.yaml
+        # each satellite lists in settings/satellites.yaml
         processing_level = self.read_instance.processing_level
         if self.read_instance.reading_satellite and processing_level not in [None, ""]:
             for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_info = yaml.safe_load(
-                    open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
-                )
+                satellite_info = satellite_settings[satellite]
                 if processing_level not in satellite_info["processing_levels"]:
                     error = (f"Error: processing_level '{processing_level}' is not valid for "
                              f"{satellite}. It must be one of: "
@@ -2113,13 +2156,11 @@ class ProvConfiguration:
                          deactivate=deactivate_warning)
 
         # processing type of satellite observations (e.g. OFFL): only one of the types
-        # each satellite lists in settings/<satellite>.yaml
+        # each satellite lists in settings/satellites.yaml
         processing_type = self.read_instance.processing_type
         if self.read_instance.reading_satellite and processing_type not in [None, ""]:
             for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_info = yaml.safe_load(
-                    open(join(PROVIDENTIA_ROOT, "settings", f"{satellite}.yaml"))
-                )
+                satellite_info = satellite_settings[satellite]
                 if processing_type not in satellite_info["processing_types"]:
                     error = (f"Error: processing_type '{processing_type}' is not valid for "
                              f"{satellite}. It must be one of: "
