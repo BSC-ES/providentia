@@ -462,14 +462,7 @@ def load_species_reference():
         for speci, param_dict in load_ghost_species("1.6").items()
     }
 
-    # GHOST 2.0 parameters, loaded from their path, as they are not a version of the GHOST
-    # standards that can be imported as GHOST_standards
-    parameters_spec = importlib.util.spec_from_file_location(
-        "ghost_parameters_2_0",
-        join(CURRENT_PATH, "dependencies", "GHOST_standards", "2.0", "parameters.py"),
-    )
-    ghost_parameters = importlib.util.module_from_spec(parameters_spec)
-    parameters_spec.loader.exec_module(ghost_parameters)
+    ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
 
     # columns observed by each satellite
     available_inputs = yaml.safe_load(
@@ -486,6 +479,34 @@ def load_species_reference():
             }
 
     return species_reference
+
+
+def load_ghost_modules(module_name, ghost_version="2.0"):
+    """
+    Load a file of the folder of a GHOST version (dependencies/GHOST_standards/<version>)
+    from its path, so that it does not replace the GHOST standards imported as
+    GHOST_standards (GHOST 2.0, e.g. its parameters, cannot be imported that way)
+
+    Parameters
+    ----------
+    module_name : str
+        Name of the file to load, without .py (e.g. parameters)
+    ghost_version : str
+        GHOST version whose folder holds the file
+
+    Returns
+    -------
+    module
+        Loaded module (e.g. with components, for the GHOST 2.0 parameters)
+    """
+
+    module_spec = importlib.util.spec_from_file_location(
+        f"ghost_{ghost_version.replace('.', '_')}_{module_name}",
+        join(CURRENT_PATH, "dependencies", "GHOST_standards", ghost_version, f"{module_name}.py"),
+    )
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    return module
 
 
 def load_ghost_species(ghost_version):
