@@ -50,7 +50,7 @@ class Satellites:
             )
 
         # subpath of the sensor below the satellite observation root
-        self.subpaths = satellite_sensors_settings[sensor]["subpaths"]
+        self.path = satellite_sensors_settings[sensor]["path"]
 
         # satellite product directory of the species
         species_root_map = satellite_sensors_settings[sensor].get(
