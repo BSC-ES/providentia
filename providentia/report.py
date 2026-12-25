@@ -687,6 +687,12 @@ class Report:
                                 self.plot_dictionary[relevant_page]["cb_ax"]
                                 for relevant_page in relevant_pages
                             ]
+                            label_units = (
+                                self.multispecies_units
+                                if ("multispecies" in plot_options)
+                                and (self.multispecies_units not in [None, ""])
+                                else None
+                            )
                             generate_colourbar(
                                 self,
                                 relevant_axs,
@@ -694,6 +700,7 @@ class Report:
                                 zstat,
                                 self.plot_characteristics[plot_type],
                                 networkspeci,
+                                label_units=label_units,
                             )
 
                         # harmonise xy limits for plot paradigm
