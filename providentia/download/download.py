@@ -1685,6 +1685,9 @@ class Download(object):
                                 )
 
                             species_exists = os.path.exists(res_spec)
+                            # keep the first mapped species that exists
+                            if species_exists:
+                                break
 
                 # if no species were found, then show the message
                 if species_exists is False:

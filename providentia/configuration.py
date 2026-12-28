@@ -2193,6 +2193,10 @@ class ProvConfiguration:
                 ghost_parameters.output_name(speci, "profile")
                 for speci in dict.fromkeys(self.read_instance.species)
             ]
+            # the precise method also needs the pressure of the model levels (with no species,
+            # all of them are downloaded, so nothing is added)
+            if interp_method == "precise" and self.read_instance.species:
+                self.read_instance.species.append("p")
             msg = (f"Satellite observations ({satellite_names}) cannot be downloaded yet, only "
                    f"the models will be, for {', '.join(self.read_instance.species)}.")
             show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
@@ -2205,6 +2209,9 @@ class ProvConfiguration:
         if ignored_satellites:
             msg = f"Satellite observations ({', '.join(ignored_satellites)}) cannot be downloaded yet"
             if self.read_instance.experiments and str(self.read_instance.dl_mode).lower() != "obs":
+                # the precise method also needs the pressure of the model levels
+                if interp_method == "precise" and satellite_model_species:
+                    satellite_model_species.append("p")
                 self.read_instance.model_species = list(dict.fromkeys(
                     self.read_instance.species + satellite_model_species
                 ))
