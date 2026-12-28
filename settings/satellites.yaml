@@ -2,6 +2,8 @@
 # per satellite, as listed in available_observations.satellites of settings/available_inputs.yaml:
 #   platform: platform of the sensor,
 #   processing_levels, processing_types: values that processing_level and processing_type can take,
+#   interp_methods: values that interp_method can take, the methods to compare a model with the
+#                   satellite (precise: the model is interpolated to each satellite pixel),
 #   path: search pattern of the orbit files below <nonghost_root>/satellite, with the placeholders
 #         {processing_level}, {species} and {processing_type},
 #   mapping: per GHOST key of the species, as written in species (e.g. NO2):
@@ -15,6 +17,7 @@ tropomi:
   platform: s5p
   processing_levels: [L1, L2]
   processing_types: [OFFL, NRTI, RPRO]
+  interp_methods: [precise]
   path: "s5p/tropomi/{processing_level}/{species}/{processing_type}/v*/*.nc"
   mapping:
     NO2:

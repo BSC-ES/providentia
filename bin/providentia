@@ -125,7 +125,7 @@ LONG+="periodic_statistic_mode:,periodic_statistic_aggregation:,timeseries_stati
 LONG+="dl_overwrite:,dl_ghost_source:,dl_interpolated:,dl_mode:,dl_timeout:,dl_thredds_update:,"
 # interpolation
 LONG+="interp_multiprocessing:,interp_n_neighbours:,interp_reverse_vertical_orientation:,interp_chunk_size:,"
-LONG+="interp_job_array_limit:,interp_cleanup:,interp_spinup_timesteps:,z:,interp_model_downsampling:,interp_model_upsampling:,"
+LONG+="interp_job_array_limit:,interp_cleanup:,interp_spinup_timesteps:,z:,interp_model_downsampling:,interp_model_upsampling:,interp_method:,"
 # logging and others
 LONG+="logfile::,multispecies_units:,station_order:,station_cap:"
 

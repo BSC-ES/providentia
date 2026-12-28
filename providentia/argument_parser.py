@@ -512,6 +512,11 @@ class ProvArgumentParser(object):
                 help="set how the upsampling of model data should be done",
             )
             self.parser.add_argument(
+                "--interp_method",
+                dest="interp_method",
+                help="method to compare models with satellite observations (e.g. precise), one of the methods the satellite lists in settings/satellites.yaml",
+            )
+            self.parser.add_argument(
                 "--logfile",
                 dest="logfile",
                 action="store_true",
