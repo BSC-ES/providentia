@@ -1984,9 +1984,9 @@ class ProvConfiguration:
                             sys.exit(1)
 
         # remove species that are not in the current ghost version, or, for the GHOST keys of
-        # satellite observations, not components of GHOST 2.0
+        # satellite observations, not parameters of GHOST 2.0
         if satellite_observations:
-            valid_species = load_ghost_modules("parameters", ghost_version="2.0").components
+            valid_species = load_ghost_modules("parameters", ghost_version="2.0").standard_parameters
             species_source = "GHOST 2.0"
         else:
             valid_species = self.read_instance.available_species
@@ -2185,7 +2185,8 @@ class ProvConfiguration:
 
         # satellite observations are accepted, but only interpolation goes on with them for now
         if self.read_instance.network and self.read_instance.reading_satellite and self.read_instance.mode != "interpolation":
-            error = f"Error: Satellite observations ({', '.join(self.read_instance.network)}) cannot be read yet."
+            action = "downloaded" if self.read_instance.mode == "download" else "read"
+            error = f"Error: Satellite observations ({', '.join(self.read_instance.network)}) cannot be {action} yet."
             self.read_instance.logger.error(error)
             sys.exit(1)
 

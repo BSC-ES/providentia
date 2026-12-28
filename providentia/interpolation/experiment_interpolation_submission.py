@@ -400,12 +400,14 @@ class SubmitInterpolation(object):
                             mod_speci_to_process = speci_to_process_split[0]
                             obs_speci_to_process = speci_to_process_split[1]
                         # satellite observations, written with their GHOST key (e.g. NO2), are
-                        # compared with the 3D model field of the in situ geometry of the key in
-                        # the GHOST 2.0 parameters (concno2), station observations with the
-                        # surface field, the species itself (sconcno2)
+                        # compared with the 3D model field, which has the name GHOST 2.0 gives to
+                        # data with a height (concno2); any data type with a height gives the same
+                        # name, e.g. profile. Station observations are compared with the surface
+                        # field, the species itself (sconcno2)
                         elif satellite_observations:
-                            mod_speci_to_process = ghost_parameters.components[speci_to_process][
-                                "geometries"]["in situ"]["bsc_parameter_name_3d"]
+                            mod_speci_to_process = ghost_parameters.output_name(
+                                speci_to_process, "profile"
+                            )
                             obs_speci_to_process = copy.deepcopy(speci_to_process)
                         else:
                             mod_speci_to_process = copy.deepcopy(speci_to_process)
