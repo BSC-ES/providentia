@@ -22,7 +22,7 @@ class Tropomi(Satellites):
         """
         Find all TROPOMI orbit files of the sensor species matching the search
         pattern of the orbit files (obs_files_pattern, e.g.
-        <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL/v*/*.nc), keeping only
+        <nonghost_root>/satellite/s5p/tropomi/l2/NO2/OFFL/v*/*.nc), keeping only
         the newest version of each orbit. Files whose name do not follow the
         TROPOMI naming convention, or that belong to another species, are ignored.
 
