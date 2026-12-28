@@ -88,6 +88,7 @@
         "interp_spinup_timesteps",
         "interp_model_downsampling",
         "interp_model_upsampling",
+        "interp_method",
         "multispecies_units",
         "obs_active"
       ],
@@ -150,7 +151,8 @@
         "plot_characteristics_filename",
         "report_summary",
         "report_stations",
-        "obs_active"
+        "obs_active",
+        "interp_method"
       ],
     "tests": False,
     },
@@ -246,6 +248,7 @@
     "interp_spinup_timesteps": null,
     "interp_model_downsampling": "",
     "interp_model_upsampling": "",
+    "interp_method": null,
     "multispecies_units": null,
     "station_order": null,
     "station_cap": null,

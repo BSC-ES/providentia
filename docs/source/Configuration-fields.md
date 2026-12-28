@@ -120,6 +120,7 @@ These parameters are used only in the [Interpolation mode](Interpolation). All o
 | `interp_spinup_timesteps` | Number of initial timesteps skipped for model spin-up | `0` |
 | `interp_model_downsampling` | Statistic for the downsampling of the model resolution to the observational resolution: `mean`, `median`. Any other value stops the run. | `mean` |
 | `interp_model_upsampling` | Method for the upsampling of the model resolution to the observational resolution: `fill`, `gaps`. `fill` repeats each model value until the next model time step, and `gaps` sets NaN values for the times the model does not have. Any other value stops the run. | `fill` |
+| `interp_method` | Method to compare the models with satellite observations: one of the methods listed in `interp_methods` of the satellite in `settings/satellites.yaml` (for `tropomi`, only `precise`: the model is interpolated to each satellite pixel). Any other value stops the run. It is not used for networks, where it is ignored with a warning. | `precise` with satellite observations |
 | `network_type` | Determines whether to use all GHOST or all non-GHOST networks when the `observations` field uses the `*` wildcard.  | — |
 | `model_resolution` | Model resolution if different from observations. | Same as `resolution` |
 

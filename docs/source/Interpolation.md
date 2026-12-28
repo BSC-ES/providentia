@@ -138,7 +138,7 @@ Observational data is read from the directories defined in `settings/data_paths.
 
 If no network can be located under `ghost_root` or `nonghost_root`, the interpolation will fail during submission.
 
-The `processing_level` and `processing_type` of satellite observations (one of the levels and types the satellite lists in `settings/satellites.yaml`, see [Configuration fields](Configuration-fields)) are passed on to every interpolation task. Satellite observations are written with their GHOST key (e.g. `NO2`), and the model species searched for them is the 3D field, with the name the GHOST 2.0 parameters give to that key's data with a height (`concno2`), while station observations are compared with the surface field (`sconcno2`). Interpolating against satellite observations is not implemented yet.
+The `processing_level` and `processing_type` of satellite observations (one of the levels and types the satellite lists in `settings/satellites.yaml`, see [Configuration fields](Configuration-fields)) are passed on to every interpolation task. Satellite observations are written with their GHOST key (e.g. `NO2`), and the model species searched for them is the 3D field, with the name the GHOST 2.0 parameters give to that key's data with a height (`concno2`), while station observations are compared with the surface field (`sconcno2`). The method of the comparison is set with `interp_method` (for `tropomi`, only `precise`, which also needs the pressure of the model levels, `p`: if the model has no `p` files within the dates, at the same resolution as the species, the satellite is skipped for that model with a message). Interpolating against satellite observations is not implemented yet.
 
 ### Model data
 

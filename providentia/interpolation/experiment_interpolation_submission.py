@@ -721,6 +721,42 @@ class SubmitInterpolation(object):
                                         f"{len(mod_files_all)} model file(s) for {temporal_resolution_to_output} resolution were found in {os.path.dirname(mod_path)}."
                                     )
 
+                                # the precise method also needs the pressure of the model levels (p) to
+                                # calculate the column seen by the satellite: without any file in the
+                                # date range, the satellite is skipped for this model
+                                if is_satellite and self.interp_method == "precise":
+                                    if ensemble_stat:
+                                        pressure_path = "{}/{}/{}/ensemble-stats/p_{}/p_*{}.nc".format(
+                                            self.mod_dir,
+                                            grid_type,
+                                            model_temporal_resolution,
+                                            ensemble,
+                                            ensemble,
+                                        )
+                                    else:
+                                        pressure_path = "{}/{}/{}/p/p[-_]*.nc".format(
+                                            self.mod_dir, grid_type, model_temporal_resolution
+                                        )
+                                    # the date follows the first "_" (p_2025010100.nc, p-000_2025010100.nc)
+                                    pressure_files = [
+                                        f
+                                        for f in glob.glob(pressure_path)
+                                        if (ensemble_stat or "_an.nc" not in f)
+                                        and file_in_date_range(
+                                            os.path.basename(f).split("_")[1].split(".nc")[0],
+                                            self.start_date,
+                                            self.end_date,
+                                        )
+                                    ]
+                                    if len(pressure_files) == 0:
+                                        print(
+                                            f"Model files for p cannot be found between {self.start_date} and {self.end_date} in {os.path.dirname(pressure_path)}. They are needed to compare the model with {observations_to_interpolate_against} with the precise method, so it is skipped."
+                                        )
+                                        continue
+                                    print(
+                                        f"{len(pressure_files)} model file(s) for p were found in {os.path.dirname(pressure_path)}."
+                                    )
+
                                 # ensemble stat?
                                 if ensemble_stat:
                                     available_ensemble = [ensemble]

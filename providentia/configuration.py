@@ -2157,6 +2157,30 @@ class ProvConfiguration:
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
 
+        # method to compare the models with satellite observations: only one of the methods each
+        # satellite lists in settings/satellites.yaml. The default is set here and not in
+        # defaults.yaml, so that with station observations only a value set by the user is
+        # ignored with a warning
+        interp_method = self.read_instance.interp_method
+        method_satellites = ignored_satellites
+        if self.read_instance.reading_satellite:
+            method_satellites = list(dict.fromkeys(self.read_instance.network))
+        if method_satellites:
+            if interp_method in [None, ""]:
+                interp_method = "precise"
+                self.read_instance.interp_method = interp_method
+            for satellite in method_satellites:
+                satellite_methods = satellite_settings[satellite]["interp_methods"]
+                if interp_method not in satellite_methods:
+                    error = (f"Error: interp_method '{interp_method}' is not valid for "
+                             f"{satellite}. It must be one of: {', '.join(satellite_methods)}.")
+                    self.read_instance.logger.error(error)
+                    sys.exit(1)
+        elif self.read_instance.network and interp_method not in [None, ""]:
+            msg = "interp_method is only used with satellite observations, so it is ignored."
+            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
+                         deactivate=deactivate_warning)
+
         # satellite observations cannot be downloaded yet, but the models of the conf can: the
         # satellite is ignored and its species become those of the 3D model field interpolated
         # to it, which has the name GHOST 2.0 gives to data with a height (e.g. NO2: concno2)
@@ -2169,6 +2193,10 @@ class ProvConfiguration:
                 ghost_parameters.output_name(speci, "profile")
                 for speci in dict.fromkeys(self.read_instance.species)
             ]
+            # the precise method also needs the pressure of the model levels (with no species,
+            # all of them are downloaded, so nothing is added)
+            if interp_method == "precise" and self.read_instance.species:
+                self.read_instance.species.append("p")
             msg = (f"Satellite observations ({satellite_names}) cannot be downloaded yet, only "
                    f"the models will be, for {', '.join(self.read_instance.species)}.")
             show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
@@ -2181,6 +2209,9 @@ class ProvConfiguration:
         if ignored_satellites:
             msg = f"Satellite observations ({', '.join(ignored_satellites)}) cannot be downloaded yet"
             if self.read_instance.experiments and str(self.read_instance.dl_mode).lower() != "obs":
+                # the precise method also needs the pressure of the model levels
+                if interp_method == "precise" and satellite_model_species:
+                    satellite_model_species.append("p")
                 self.read_instance.model_species = list(dict.fromkeys(
                     self.read_instance.species + satellite_model_species
                 ))
