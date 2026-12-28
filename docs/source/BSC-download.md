@@ -116,6 +116,11 @@ In some cases, model data exists in `esarchive`, but not all HPC machines have d
 - Models are copied from `esarchive` to the `gpfs` `mod_to_interp_root` folder defined under the `storage5` key in `settings/data_paths.yaml`.  
 - Only copies from paths specified in `settings/interp_models.yaml`. To learn how to define models, please see the [Defining models in interp_models.yaml](define-models) section in Interpolation.
 
+**Models to compare with satellite observations:**
+
+- With satellite observations in `observations` (e.g. `tropomi`), the observations are not downloaded yet: they are ignored with a warning, and only the models are copied, for the 3D field of each species (e.g. `concno2` for `species = NO2`), the one that [interpolation](Interpolation) looks for. If there is no model in the configuration file, or `dl_mode` is `obs`, the download stops.
+- With stations and satellites together (e.g. `observations = EBAS, tropomi`), the station observations are downloaded as usual (only from a local machine), the satellite is ignored with a warning, and the models are downloaded for the species of both (e.g. `sconcno2` and `concno2` for `species = NO2`). The species must be written with their GHOST keys (`NO2`) to get the 3D field, and only those that the satellite lists in `settings/satellites.yaml` have it.
+
 ## .env file
 
 An `.env` file will appear in the Providentia root directory when using the download mode. It is designed to store specific user preferences.

@@ -323,6 +323,11 @@ class Download(object):
                 self.get_all_models()
 
             if self.experiments and self.dl_mode != "obs":
+                # with satellites and stations together, the models are also downloaded for the
+                # 3D species of the satellites, which the stations do not have
+                if self.model_species:
+                    self.species = self.model_species
+
                 # remote machine model download
                 if self.machine in ["storage5", "nord4"]:
                     # get function to download model depending on the configuration file field

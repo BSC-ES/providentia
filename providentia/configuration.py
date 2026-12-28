@@ -1903,6 +1903,36 @@ class ProvConfiguration:
         satellite_settings = yaml.safe_load(
             open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
         )
+
+        # in download mode, satellites can be given together with stations: they are taken out
+        # here, so that the rest is checked as a download of stations, and the models are also
+        # downloaded for the 3D field that is interpolated to the satellites (e.g. NO2: concno2)
+        self.read_instance.model_species = []
+        ignored_satellites = []
+        satellite_model_species = []
+        if (self.read_instance.mode == "download"
+                and any(network not in satellites for network in self.read_instance.network)):
+            ignored_satellites = [network for network in dict.fromkeys(self.read_instance.network)
+                                  if network in satellites]
+        if ignored_satellites:
+            ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
+            satellite_model_species = [
+                ghost_parameters.output_name(speci, "profile")
+                for speci in dict.fromkeys(self.read_instance.species)
+                if any(speci in satellite_settings[satellite]["mapping"]
+                       for satellite in ignored_satellites)
+            ]
+            self.read_instance.network = [network for network in self.read_instance.network
+                                          if network not in satellites]
+            self.read_instance.filter_species = {
+                networkspeci: limits
+                for networkspeci, limits in self.read_instance.filter_species.items()
+                if networkspeci.split("|")[0] not in satellites
+            }
+            # only used with satellites
+            self.read_instance.processing_level = None
+            self.read_instance.processing_type = None
+
         satellite_observations = bool(self.read_instance.network) and all(
             network in satellites for network in self.read_instance.network
         )
@@ -2126,6 +2156,40 @@ class ProvConfiguration:
                     self.read_instance.logger.error(error)
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
+
+        # satellite observations cannot be downloaded yet, but the models of the conf can: the
+        # satellite is ignored and its species become those of the 3D model field interpolated
+        # to it, which has the name GHOST 2.0 gives to data with a height (e.g. NO2: concno2)
+        if (self.read_instance.mode == "download" and self.read_instance.reading_satellite
+                and self.read_instance.experiments
+                and str(self.read_instance.dl_mode).lower() != "obs"):
+            ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
+            satellite_names = ", ".join(dict.fromkeys(self.read_instance.network))
+            self.read_instance.species = [
+                ghost_parameters.output_name(speci, "profile")
+                for speci in dict.fromkeys(self.read_instance.species)
+            ]
+            msg = (f"Satellite observations ({satellite_names}) cannot be downloaded yet, only "
+                   f"the models will be, for {', '.join(self.read_instance.species)}.")
+            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
+                         deactivate=deactivate_warning)
+            self.read_instance.network = []
+            self.read_instance.obs_active = False
+            self.read_instance.reading_satellite = False
+
+        # satellites given together with stations: only the models have the species of both
+        if ignored_satellites:
+            msg = f"Satellite observations ({', '.join(ignored_satellites)}) cannot be downloaded yet"
+            if self.read_instance.experiments and str(self.read_instance.dl_mode).lower() != "obs":
+                self.read_instance.model_species = list(dict.fromkeys(
+                    self.read_instance.species + satellite_model_species
+                ))
+                msg += (", the models will be downloaded for "
+                        f"{', '.join(self.read_instance.model_species)}.")
+            else:
+                msg += ", so they are ignored."
+            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
+                         deactivate=deactivate_warning)
 
         # processing level of satellite observations: optional, but only one of the levels
         # each satellite lists in settings/satellites.yaml
