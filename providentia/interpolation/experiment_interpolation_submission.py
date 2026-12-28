@@ -337,17 +337,17 @@ class SubmitInterpolation(object):
 
             # if local machine or if not mod_dir, get directory from data_paths
             if self.mod_dir is None:
-                if self.machine != "local":
-                    msg = f"The model '{model_to_process}' is in none of the model paths defined in settings/interp_models.yaml."
-                    print(msg)
-
                 mod_to_interp_path = join(self.mod_to_interp_root, model_to_process)
                 if os.path.exists(mod_to_interp_path):
                     self.mod_dir = mod_to_interp_path
                 else:
-                    msg = f"The model '{model_to_process}' is not in {self.mod_to_interp_root}."
-                    print(msg)
+                    msg = f"The model '{model_to_process}' is not in {self.mod_to_interp_root}"
+                    if self.machine != "local":
+                        msg += " or in the model paths defined in settings/interp_models.yaml"
+                    print(f"{msg}.")
                     continue
+
+            print(f"The model '{model_to_process}' was found in {self.mod_dir}.")
 
             # get model bin edges
             r_edges, rho_bins = get_model_bin_radii(model_type)
@@ -358,6 +358,9 @@ class SubmitInterpolation(object):
                 if self.resolution == ["*"]
                 else self.resolution
             )
+
+            # boolean that says if there is a model folder for any of the resolutions and species
+            model_species_found = False
 
             # iterate through temporal_resolutions to output
             for temporal_resolution_to_output in resolutions:
@@ -587,6 +590,8 @@ class SubmitInterpolation(object):
 
                         # only proceed if have valid resolution
                         if have_valid_resolution:
+                            model_species_found = True
+
                             # iterate through the observations to interpolate against
                             for observations_to_interpolate_against in observations:
                                 # satellite observations have no station files to
@@ -948,7 +953,7 @@ class SubmitInterpolation(object):
             # if list is empty or have no arguments after iteration, return message stating that
             if len(self.arguments) == 0 or not new_arguments:
                 msg = "\nNO INTERSECTING OBSERVATIONAL AND EXPERIMENT DATA FOR INTERPOLATION. \n"
-                if not have_valid_resolution:
+                if not model_species_found:
                     # show paths where we have searched for data
                     msg += f"\nSearched paths for model data:\n{pformat(searched_paths, width=120)}"
             else:
