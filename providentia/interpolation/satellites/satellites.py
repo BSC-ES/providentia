@@ -75,12 +75,12 @@ class Satellites:
         self.satellite_species = mapping[species]["species"]
 
         # search pattern (glob) of the orbit files of the species, e.g.
-        # <nonghost_root>/satellite/s5p/tropomi/L2/NO2/OFFL/v*/*.nc
+        # <nonghost_root>/satellite/s5p/tropomi/l2/NO2/OFFL/v*/*.nc
         self.obs_files_pattern = os.path.join(
             nonghost_root,
             "satellite",
             self.path.format(
-                processing_level=processing_level,
+                processing_level=processing_level.lower(),
                 species=self.satellite_species,
                 processing_type=processing_type,
             ),

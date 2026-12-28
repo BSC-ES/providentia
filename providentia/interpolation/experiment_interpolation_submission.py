@@ -280,16 +280,16 @@ class SubmitInterpolation(object):
             msg = "Warning: All network data will be read, ignoring other observation types (satellites)."
             self.logger.warning(msg)
             observations = self.get_all_networks()
+            species_per_observation = {observation: self.species for observation in observations}
         else:
             observations = self.network
+            species_per_observation = self.species_per_observation
 
-        # satellite observations (all or none, as they cannot be mixed with stations) take their
-        # model species from the GHOST 2.0 parameters
-        satellite_observations = bool(observations) and all(
-            observation in self.available_observations["satellites"]
-            for observation in observations
-        )
-        if satellite_observations:
+        # species of the satellites, which take their model species from the GHOST 2.0 parameters
+        satellite_species = [speci for observation in observations
+                             if observation in self.available_observations["satellites"]
+                             for speci in species_per_observation[observation]]
+        if satellite_species:
             ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
 
         # get all models in case the asterisk was used
@@ -384,13 +384,17 @@ class SubmitInterpolation(object):
                 for model_temporal_resolution in resolutions_to_keep:
                     searched_paths[model_temporal_resolution] = {}
 
-                    # get all species in case the asterisk was used
+                    # get all species in case the asterisk was used, otherwise those of any of
+                    # the observations
                     species = (
                         self.get_all_species(
                             model_to_process, grid_type, model_temporal_resolution
                         )
                         if self.species == ["*"]
-                        else self.species
+                        else list(dict.fromkeys(
+                            speci for observation in observations
+                            for speci in species_per_observation[observation]
+                        ))
                     )
 
                     # iterate through species to process
@@ -407,7 +411,7 @@ class SubmitInterpolation(object):
                         # data with a height (concno2); any data type with a height gives the same
                         # name, e.g. profile. Station observations are compared with the surface
                         # field, the species itself (sconcno2)
-                        elif satellite_observations:
+                        elif speci_to_process in satellite_species:
                             mod_speci_to_process = ghost_parameters.output_name(
                                 speci_to_process, "profile"
                             )
@@ -594,6 +598,14 @@ class SubmitInterpolation(object):
 
                             # iterate through the observations to interpolate against
                             for observations_to_interpolate_against in observations:
+                                # each observation only has its own species (e.g. sconcno2 for
+                                # EBAS and NO2 for tropomi)
+                                observation_species = species_per_observation[
+                                    observations_to_interpolate_against
+                                ]
+                                if observation_species != ["*"] and speci_to_process not in observation_species:
+                                    continue
+
                                 # satellite observations have no station files to
                                 # interpolate to; their orbit files are instead found
                                 # below the non-GHOST roots, with the path of the sensor

@@ -1674,6 +1674,179 @@ class ProvConfiguration:
 
         return mod_found
 
+    def check_validity_satellites(self, satellite_observations, surface_observations,
+                                  deactivate_warning):
+        """
+        Check the satellites of the observations and the fields that are only used with them.
+        They are taken out of network if they cannot be used: in download mode, where only the
+        models to compare with them are downloaded, or if their processing level or type is
+        not set.
+
+        Parameters
+        ----------
+        satellite_observations : list
+            Satellites in the observations (e.g. tropomi)
+        surface_observations : list
+            Rest of the observations (e.g. EBAS)
+        deactivate_warning : bool
+            Do not show the warnings
+        """
+
+        read_instance = self.read_instance
+
+        # species added to those of the surface networks to download the models
+        read_instance.model_species = []
+
+        # species to interpolate against each observation
+        read_instance.species_per_observation = {}
+
+        if not satellite_observations:
+            for field in ["interp_method", "processing_level", "processing_type"]:
+                if surface_observations and getattr(read_instance, field) not in [None, ""]:
+                    msg = f"{field} is only used with satellite observations, so it is ignored."
+                    show_message(read_instance, msg, from_conf=read_instance.from_conf,
+                                 deactivate=deactivate_warning)
+            return
+
+        # satellite observations are only used in interpolation for now, and in download mode only
+        # to know which models to download
+        if surface_observations and read_instance.mode not in ["interpolation", "download"]:
+            error = 'Error: Satellite observations cannot be mixed with station observations in "observations".'
+            read_instance.logger.error(error)
+            sys.exit(1)
+        if read_instance.mode not in ["interpolation", "download"]:
+            error = f"Error: Satellite observations ({', '.join(satellite_observations)}) cannot be read yet."
+            read_instance.logger.error(error)
+            sys.exit(1)
+
+        satellite_settings = yaml.safe_load(
+            open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
+        )
+        ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
+
+        # species are written with their GHOST keys (e.g. NO2), which name them in
+        # settings/satellites.yaml
+        if surface_observations:
+            # wildcards and species pairs cannot be interpolated against satellites
+            not_keys = [speci for speci in read_instance.species if "*" in speci or "@" in speci]
+            if not_keys and read_instance.mode == "interpolation":
+                error = (f"Error: {', '.join(not_keys)} cannot be used with satellite observations "
+                         f"({', '.join(satellite_observations)}).")
+                read_instance.logger.error(error)
+                sys.exit(1)
+
+            # the species that the satellites do not measure are only for the surface networks
+            satellite_species = [
+                speci for speci in read_instance.species
+                if any(speci in satellite_settings[satellite]["mapping"]
+                       for satellite in satellite_observations)
+            ]
+        else:
+            # remove the species that are not parameters of GHOST 2.0
+            invalid_species = [
+                speci for speci in read_instance.species
+                if speci not in ghost_parameters.standard_parameters
+                and "*" not in speci and "@" not in speci
+            ]
+            if invalid_species:
+                msg = f"Removing invalid species {', '.join(invalid_species)}, not in GHOST 2.0"
+                show_message(read_instance, msg, from_conf=read_instance.from_conf,
+                             deactivate=deactivate_warning)
+                read_instance.species = [speci for speci in read_instance.species
+                                         if speci not in invalid_species]
+                if not read_instance.species:
+                    error = "Error: No valid species in GHOST 2.0"
+                    read_instance.logger.error(error)
+                    sys.exit(1)
+
+            # only the species that each satellite measures, so wildcards and species pairs
+            # cannot be used either
+            satellite_species = read_instance.species
+            for satellite in satellite_observations:
+                satellite_keys = satellite_settings[satellite]["mapping"]
+                not_keys = [speci for speci in satellite_species if speci not in satellite_keys]
+                if not_keys:
+                    error = (f"Error: {satellite} takes the GHOST keys of settings/satellites.yaml "
+                             f"({', '.join(satellite_keys)}), so {', '.join(not_keys)} cannot be used.")
+                    read_instance.logger.error(error)
+                    sys.exit(1)
+
+        # the default method is set here and not in defaults.yaml, so that with surface networks
+        # only a value set by the user is ignored with a warning
+        if read_instance.interp_method in [None, ""]:
+            read_instance.interp_method = "precise"
+
+        # these fields only take the values that each satellite lists in settings/satellites.yaml.
+        # The level and the type are those of the orbit files, which are not downloaded
+        field_values = {"interp_method": "interp_methods"}
+        if read_instance.mode == "interpolation":
+            field_values["processing_level"] = "processing_levels"
+            field_values["processing_type"] = "processing_types"
+        for field, valid_values_field in field_values.items():
+            value = getattr(read_instance, field)
+            if value in [None, ""]:
+                msg = (f"{', '.join(satellite_observations)} ignored: "
+                       f"set {field} to use satellite observations.")
+                show_message(read_instance, msg, from_conf=read_instance.from_conf,
+                             deactivate=deactivate_warning)
+                read_instance.network = surface_observations
+                return
+            for satellite in satellite_observations:
+                valid_values = satellite_settings[satellite][valid_values_field]
+                if value not in valid_values:
+                    error = (f"Error: {field} '{value}' is not valid for {satellite}. "
+                             f"It must be one of: {', '.join(valid_values)}.")
+                    read_instance.logger.error(error)
+                    sys.exit(1)
+
+        if read_instance.mode == "interpolation":
+            for satellite in satellite_observations:
+                satellite_keys = satellite_settings[satellite]["mapping"]
+                read_instance.species_per_observation[satellite] = [
+                    speci for speci in satellite_species if speci in satellite_keys
+                ]
+                not_measured = [speci for speci in read_instance.species if speci not in satellite_keys]
+                if not_measured:
+                    msg = (f"{satellite} only takes the GHOST keys of settings/satellites.yaml "
+                           f"({', '.join(satellite_keys)}), so {', '.join(not_measured)} will only "
+                           "be interpolated against the stations.")
+                    show_message(read_instance, msg, from_conf=read_instance.from_conf,
+                                 deactivate=deactivate_warning)
+
+        # satellite observations cannot be downloaded yet, but the models to compare with them can
+        if read_instance.mode == "download":
+            read_instance.network = surface_observations
+            read_instance.filter_species = {
+                networkspeci: limits
+                for networkspeci, limits in read_instance.filter_species.items()
+                if networkspeci.split("|")[0] not in satellite_observations
+            }
+            msg = f"Satellite observations ({', '.join(satellite_observations)}) cannot be downloaded yet"
+            if read_instance.experiments and str(read_instance.dl_mode).lower() != "obs":
+                # the species of the models are the 3D field that is interpolated to the satellites,
+                # which has the name GHOST 2.0 gives to data with a height (e.g. NO2: concno2), and
+                # the pressure of the model levels, which the precise method needs
+                model_species = [ghost_parameters.output_name(speci, "profile")
+                                 for speci in dict.fromkeys(satellite_species)]
+                if model_species and read_instance.interp_method == "precise":
+                    model_species.append("p")
+                if surface_observations:
+                    read_instance.model_species = model_species
+                    if model_species:
+                        msg += f", the models will also be downloaded for {', '.join(model_species)}."
+                    else:
+                        msg += " and do not measure any of the species, so they are ignored."
+                else:
+                    read_instance.species = model_species
+                    msg += f", only the models will be, for {', '.join(model_species) or 'all species'}."
+            elif surface_observations:
+                msg += ", so they are ignored."
+            else:
+                read_instance.logger.error(f"Error: {msg}.")
+                sys.exit(1)
+            show_message(read_instance, msg, from_conf=read_instance.from_conf,
+                         deactivate=deactivate_warning)
+
     def check_validity(self, deactivate_warning=False):
         """
         Validate all configuration variables after parsing.
@@ -1896,47 +2069,18 @@ class ProvConfiguration:
                         default_stats[plot_type] = first_basic_stat
                 setattr(self.read_instance, field, default_stats)
 
-        # species can be written with their GHOST keys (e.g. NO2): satellite observations keep
-        # the key, which names the species in settings/satellites.yaml, and with any other
-        # observations each key is turned into its species name (sconcno2)
-        satellites = self.read_instance.available_observations["satellites"]
-        satellite_settings = yaml.safe_load(
-            open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
-        )
+        # observations are either satellites or surface networks
+        available_satellites = self.read_instance.available_observations["satellites"]
+        satellite_observations = [network for network in dict.fromkeys(self.read_instance.network)
+                                  if network in available_satellites]
+        surface_observations = [network for network in self.read_instance.network
+                                if network not in available_satellites]
+        only_satellites = bool(satellite_observations) and not surface_observations
+        self.check_validity_satellites(satellite_observations, surface_observations, deactivate_warning)
 
-        # in download mode, satellites can be given together with stations: they are taken out
-        # here, so that the rest is checked as a download of stations, and the models are also
-        # downloaded for the 3D field that is interpolated to the satellites (e.g. NO2: concno2)
-        self.read_instance.model_species = []
-        ignored_satellites = []
-        satellite_model_species = []
-        if (self.read_instance.mode == "download"
-                and any(network not in satellites for network in self.read_instance.network)):
-            ignored_satellites = [network for network in dict.fromkeys(self.read_instance.network)
-                                  if network in satellites]
-        if ignored_satellites:
-            ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
-            satellite_model_species = [
-                ghost_parameters.output_name(speci, "profile")
-                for speci in dict.fromkeys(self.read_instance.species)
-                if any(speci in satellite_settings[satellite]["mapping"]
-                       for satellite in ignored_satellites)
-            ]
-            self.read_instance.network = [network for network in self.read_instance.network
-                                          if network not in satellites]
-            self.read_instance.filter_species = {
-                networkspeci: limits
-                for networkspeci, limits in self.read_instance.filter_species.items()
-                if networkspeci.split("|")[0] not in satellites
-            }
-            # only used with satellites
-            self.read_instance.processing_level = None
-            self.read_instance.processing_type = None
-
-        satellite_observations = bool(self.read_instance.network) and all(
-            network in satellites for network in self.read_instance.network
-        )
-        if not satellite_observations:
+        # species can be written with their GHOST keys (e.g. NO2): satellites keep the key, and
+        # with surface networks each key is turned into its species name (sconcno2)
+        if not only_satellites:
             self.read_instance.species = [
                 self.species_from_keys(speci) for speci in self.read_instance.species
             ]
@@ -1948,9 +2092,9 @@ class ProvConfiguration:
         for networkspeci, limits in self.read_instance.filter_species.items():
             networkspeci_parts = networkspeci.split("|")
             if len(networkspeci_parts) > 1:
-                keep_key = networkspeci_parts[0] in satellites
+                keep_key = networkspeci_parts[0] in available_satellites
             else:
-                keep_key = satellite_observations
+                keep_key = only_satellites
             if not keep_key:
                 networkspeci_parts[-1] = self.species_from_keys(networkspeci_parts[-1])
             filter_species.setdefault("|".join(networkspeci_parts), []).extend(limits)
@@ -2013,16 +2157,12 @@ class ProvConfiguration:
                             self.read_instance.logger.error(error)
                             sys.exit(1)
 
-        # remove species that are not in the current ghost version, or, for the GHOST keys of
-        # satellite observations, not parameters of GHOST 2.0
-        if satellite_observations:
-            valid_species = load_ghost_modules("parameters", ghost_version="2.0").standard_parameters
-            species_source = "GHOST 2.0"
-        else:
-            valid_species = self.read_instance.available_species
-            species_source = "Providentia's species reference"
+        # remove species that are not in the current ghost version (those of the satellites are
+        # already checked)
+        valid_species = self.read_instance.available_species
+        species_source = "Providentia's species reference"
         # if have species to interpolate between then check have 2 species and that both are valid
-        species_to_check = [part for speci in self.read_instance.species for part in (speci.split('@') if '@' in speci and len(speci.split('@')) == 2 and all(speci.split('@')) else ([speci] if '@' not in speci else []))]
+        species_to_check = [] if only_satellites else [part for speci in self.read_instance.species for part in (speci.split('@') if '@' in speci and len(speci.split('@')) == 2 and all(speci.split('@')) else ([speci] if '@' not in speci else []))]
         invalid_species = list(
             set(species_to_check)
             - set(valid_species)
@@ -2056,19 +2196,6 @@ class ProvConfiguration:
                 self.read_instance.logger.error(error)
                 sys.exit(1)
 
-        # satellite observations only take the GHOST keys their settings list
-        # (settings/satellites.yaml), so wildcards and species pairs cannot be used either
-        if satellite_observations:
-            for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_keys = satellite_settings[satellite]["mapping"]
-                not_keys = [speci for speci in self.read_instance.species
-                            if speci not in satellite_keys]
-                if not_keys:
-                    error = (f"Error: {satellite} takes the GHOST keys of settings/satellites.yaml "
-                             f"({', '.join(satellite_keys)}), so {', '.join(not_keys)} cannot be used.")
-                    self.read_instance.logger.error(error)
-                    sys.exit(1)
-
         # check if network is valid for non-dashboard modes (only works for GHOST networks)
         if self.read_instance.mode != "dashboard":
             invalid_networks = [
@@ -2077,7 +2204,7 @@ class ProvConfiguration:
                 if "/" not in network
                 and network != "*"
                 and network not in self.read_instance.ghost_available_networks
-                and network not in self.read_instance.available_observations["satellites"]
+                and network not in available_satellites
             ]
             if invalid_networks:
                 msg = f'Removing invalid network(s) {", ".join(invalid_networks)} for the current GHOST version ({self.read_instance.ghost_version})'
@@ -2089,6 +2216,8 @@ class ProvConfiguration:
                 )
                 for inv_network in invalid_networks:
                     self.read_instance.network.remove(inv_network)
+                surface_observations = [network for network in surface_observations
+                                        if network not in invalid_networks]
             # exit if there are no valid networks left (not for download as having no networks is valid)
             if self.read_instance.mode not in ["download", "library"]:
                 if invalid_networks and not self.read_instance.network:
@@ -2129,24 +2258,21 @@ class ProvConfiguration:
             self.read_instance.obs_active = False
             self.read_instance.reading_ghost = False
             self.read_instance.reading_actris = False
-            self.read_instance.reading_satellite = False
 
-        # throw error if one of networks are non all GHOST or non-GHOST
-        # (a satellite name has no "/", so check_for_ghost alone would take it as GHOST)
-        satellites = self.read_instance.available_observations["satellites"]
-        for network_ii, network in enumerate(self.read_instance.network):
-            is_satellite = network in satellites
+        # satellites are neither GHOST nor ACTRIS, and check_for_ghost would take them as GHOST, as
+        # their name has no "/"
+        if satellite_observations:
+            self.read_instance.reading_ghost = False
+            self.read_instance.reading_actris = False
+
+        # throw error if one of the surface networks are non all GHOST or non-GHOST
+        for network_ii, network in enumerate(surface_observations):
             if network_ii == 0:
-                self.read_instance.reading_satellite = is_satellite
-                self.read_instance.reading_ghost = check_for_ghost(network) and not is_satellite
+                self.read_instance.reading_ghost = check_for_ghost(network)
                 self.read_instance.reading_actris = network == "actris/actris"
             else:
-                is_ghost = check_for_ghost(network) and not is_satellite
+                is_ghost = check_for_ghost(network)
                 is_actris = network == "actris/actris"
-                if is_satellite != self.read_instance.reading_satellite:
-                    error = 'Error: Satellite observations cannot be mixed with station observations in "observations".'
-                    self.read_instance.logger.error(error)
-                    sys.exit(1)
                 if is_ghost != self.read_instance.reading_ghost:
                     error = 'Error: "observations" must be all GHOST or non-GHOST.'
                     self.read_instance.logger.error(error)
@@ -2157,133 +2283,9 @@ class ProvConfiguration:
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
 
-        # method to compare the models with satellite observations: only one of the methods each
-        # satellite lists in settings/satellites.yaml. The default is set here and not in
-        # defaults.yaml, so that with station observations only a value set by the user is
-        # ignored with a warning
-        interp_method = self.read_instance.interp_method
-        method_satellites = ignored_satellites
-        if self.read_instance.reading_satellite:
-            method_satellites = list(dict.fromkeys(self.read_instance.network))
-        if method_satellites:
-            if interp_method in [None, ""]:
-                interp_method = "precise"
-                self.read_instance.interp_method = interp_method
-            for satellite in method_satellites:
-                satellite_methods = satellite_settings[satellite]["interp_methods"]
-                if interp_method not in satellite_methods:
-                    error = (f"Error: interp_method '{interp_method}' is not valid for "
-                             f"{satellite}. It must be one of: {', '.join(satellite_methods)}.")
-                    self.read_instance.logger.error(error)
-                    sys.exit(1)
-        elif self.read_instance.network and interp_method not in [None, ""]:
-            msg = "interp_method is only used with satellite observations, so it is ignored."
-            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
-                         deactivate=deactivate_warning)
-
-        # satellite observations cannot be downloaded yet, but the models of the conf can: the
-        # satellite is ignored and its species become those of the 3D model field interpolated
-        # to it, which has the name GHOST 2.0 gives to data with a height (e.g. NO2: concno2)
-        if (self.read_instance.mode == "download" and self.read_instance.reading_satellite
-                and self.read_instance.experiments
-                and str(self.read_instance.dl_mode).lower() != "obs"):
-            ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
-            satellite_names = ", ".join(dict.fromkeys(self.read_instance.network))
-            self.read_instance.species = [
-                ghost_parameters.output_name(speci, "profile")
-                for speci in dict.fromkeys(self.read_instance.species)
-            ]
-            # the precise method also needs the pressure of the model levels (with no species,
-            # all of them are downloaded, so nothing is added)
-            if interp_method == "precise" and self.read_instance.species:
-                self.read_instance.species.append("p")
-            msg = (f"Satellite observations ({satellite_names}) cannot be downloaded yet, only "
-                   f"the models will be, for {', '.join(self.read_instance.species)}.")
-            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
-                         deactivate=deactivate_warning)
-            self.read_instance.network = []
-            self.read_instance.obs_active = False
-            self.read_instance.reading_satellite = False
-
-        # satellites given together with stations: only the models have the species of both
-        if ignored_satellites:
-            msg = f"Satellite observations ({', '.join(ignored_satellites)}) cannot be downloaded yet"
-            if self.read_instance.experiments and str(self.read_instance.dl_mode).lower() != "obs":
-                # the precise method also needs the pressure of the model levels
-                if interp_method == "precise" and satellite_model_species:
-                    satellite_model_species.append("p")
-                self.read_instance.model_species = list(dict.fromkeys(
-                    self.read_instance.species + satellite_model_species
-                ))
-                msg += (", the models will be downloaded for "
-                        f"{', '.join(self.read_instance.model_species)}.")
-            else:
-                msg += ", so they are ignored."
-            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
-                         deactivate=deactivate_warning)
-
-        # processing level of satellite observations: optional, but only one of the levels
-        # each satellite lists in settings/satellites.yaml
-        processing_level = self.read_instance.processing_level
-        if self.read_instance.reading_satellite and processing_level not in [None, ""]:
-            for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_info = satellite_settings[satellite]
-                if processing_level not in satellite_info["processing_levels"]:
-                    error = (f"Error: processing_level '{processing_level}' is not valid for "
-                             f"{satellite}. It must be one of: "
-                             f"{', '.join(satellite_info['processing_levels'])}.")
-                    self.read_instance.logger.error(error)
-                    sys.exit(1)
-
-        # satellite observations without a processing level are ignored, and a processing level
-        # with station observations is ignored
-        if self.read_instance.network and self.read_instance.reading_satellite and processing_level in [None, ""]:
-            msg = (f"{', '.join(dict.fromkeys(self.read_instance.network))} ignored: "
-                   "set processing_level to use satellite observations.")
-            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
-                         deactivate=deactivate_warning)
-            self.read_instance.network = []
-            self.read_instance.obs_active = False
-            self.read_instance.reading_satellite = False
-        elif self.read_instance.network and not self.read_instance.reading_satellite and processing_level not in [None, ""]:
-            msg = "processing_level is only used with satellite observations, so it is ignored."
-            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
-                         deactivate=deactivate_warning)
-
-        # processing type of satellite observations (e.g. OFFL): only one of the types
-        # each satellite lists in settings/satellites.yaml
-        processing_type = self.read_instance.processing_type
-        if self.read_instance.reading_satellite and processing_type not in [None, ""]:
-            for satellite in dict.fromkeys(self.read_instance.network):
-                satellite_info = satellite_settings[satellite]
-                if processing_type not in satellite_info["processing_types"]:
-                    error = (f"Error: processing_type '{processing_type}' is not valid for "
-                             f"{satellite}. It must be one of: "
-                             f"{', '.join(satellite_info['processing_types'])}.")
-                    self.read_instance.logger.error(error)
-                    sys.exit(1)
-
-        # satellite observations without a processing type are ignored, and a processing type
-        # with station observations is ignored
-        if self.read_instance.network and self.read_instance.reading_satellite and processing_type in [None, ""]:
-            msg = (f"{', '.join(dict.fromkeys(self.read_instance.network))} ignored: "
-                   "set processing_type to use satellite observations.")
-            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
-                         deactivate=deactivate_warning)
-            self.read_instance.network = []
-            self.read_instance.obs_active = False
-            self.read_instance.reading_satellite = False
-        elif self.read_instance.network and not self.read_instance.reading_satellite and processing_type not in [None, ""]:
-            msg = "processing_type is only used with satellite observations, so it is ignored."
-            show_message(self.read_instance, msg, from_conf=self.read_instance.from_conf,
-                         deactivate=deactivate_warning)
-
-        # satellite observations are accepted, but only interpolation goes on with them for now
-        if self.read_instance.network and self.read_instance.reading_satellite and self.read_instance.mode != "interpolation":
-            action = "downloaded" if self.read_instance.mode == "download" else "read"
-            error = f"Error: Satellite observations ({', '.join(self.read_instance.network)}) cannot be {action} yet."
-            self.read_instance.logger.error(error)
-            sys.exit(1)
+        # the surface networks are all interpolated against the same species
+        for network in surface_observations:
+            self.read_instance.species_per_observation[network] = self.read_instance.species
 
         # GHOST observations can only be read for the species of the GHOST version, so in library
         # and report modes the others are removed with their network (the dashboard checks on READ)
