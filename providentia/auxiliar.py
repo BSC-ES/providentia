@@ -428,19 +428,24 @@ def load_species_reference():
     give each species its matrix, units and limits whatever the GHOST version selected (also
     for data that is not from GHOST, e.g. gridded data), and the columns that satellites
     observe, which GHOST 1.6 does not have, from the GHOST 2.0 parameters: for each satellite
-    of settings/available_inputs.yaml, the GHOST 2.0 geometry of each species in its
-    mapping of settings/satellites.yaml (e.g. NO2: data_type: tropospheric column gives
-    colno2trop)
+    of settings/available_inputs.yaml, the column of each species in its mapping of
+    settings/satellites.yaml, found by its long name, written in data_type (e.g. NO2:
+    data_type: nitrogen dioxide tropospheric column gives colno2trop)
 
     GHOST 1.6 is imported as GHOST_standards, replacing any version imported earlier, so the
     selected GHOST version has to be imported after calling this function.
+
+    Raises
+    ------
+    ValueError
+        If GHOST 2.0 has no parameter with the long name in data_type
 
     Returns
     -------
     dict
         Fields of each species that Providentia uses, with its BSC parameter name as key; its
         GHOST key (e.g. NO2 for sconcno2), which confs can use instead of the species name, is
-        in ghost_key (for a satellite column, the key of its GHOST 2.0 block, e.g. NO2_TROPCOL,
+        in ghost_key (for a satellite column, its key in GHOST 2.0, e.g. NO2_TROPCOL,
         so that NO2 still means the in situ species)
     """
 
@@ -463,7 +468,11 @@ def load_species_reference():
         for speci, param_dict in load_ghost_species("1.6").items()
     }
 
-    ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0")
+    ghost_parameters = load_ghost_modules("parameters", ghost_version="2.0").standard_parameters
+    ghost_key_by_long_name = {
+        param_dict["long_parameter_name"]: ghost_key
+        for ghost_key, param_dict in ghost_parameters.items()
+    }
 
     # columns observed by each satellite
     available_inputs = yaml.safe_load(
@@ -473,10 +482,16 @@ def load_species_reference():
         open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
     )
     for satellite in available_inputs["available_observations"]["satellites"]:
-        for component, mapping in satellite_settings[satellite]["mapping"].items():
-            block = ghost_parameters.components[component]["geometries"][mapping["data_type"]]
-            species_reference[block["bsc_parameter_name"]] = {
-                field: block["key"] if field == "ghost_key" else block[field] for field in fields
+        for speci, mapping in satellite_settings[satellite]["mapping"].items():
+            if mapping["data_type"] not in ghost_key_by_long_name:
+                raise ValueError(
+                    f"The data_type of {speci} for {satellite} in settings/satellites.yaml "
+                    f"('{mapping['data_type']}') is not the long name of a GHOST 2.0 parameter."
+                )
+            ghost_key = ghost_key_by_long_name[mapping["data_type"]]
+            column = {**ghost_parameters[ghost_key], "ghost_key": ghost_key}
+            species_reference[column["bsc_parameter_name"]] = {
+                field: column[field] for field in fields
             }
 
     return species_reference
@@ -498,7 +513,7 @@ def load_ghost_modules(module_name, ghost_version="2.0"):
     Returns
     -------
     module
-        Loaded module (e.g. with components, for the GHOST 2.0 parameters)
+        Loaded module (e.g. with standard_parameters, for the GHOST 2.0 parameters)
     """
 
     module_spec = importlib.util.spec_from_file_location(

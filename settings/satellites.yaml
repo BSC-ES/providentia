@@ -7,9 +7,10 @@
 #   mapping: per GHOST key of the species, as written in species (e.g. NO2):
 #     species: name of the species in the satellite product, the product directory of the
 #              orbit files ({species} in path),
-#     data_type: geometry of the observations in the GHOST 2.0 parameters
+#     data_type: column that the satellite observes, written as its long_parameter_name in the
+#                GHOST 2.0 parameters
 #                (providentia/dependencies/GHOST_standards/2.0/parameters.py), whose
-#                bsc_parameter_name names them (tropospheric column: colno2trop)
+#                bsc_parameter_name names it (nitrogen dioxide tropospheric column: colno2trop)
 tropomi:
   platform: s5p
   processing_levels: [L1, L2]
@@ -18,4 +19,4 @@ tropomi:
   mapping:
     NO2:
       species: NO2
-      data_type: tropospheric column
+      data_type: nitrogen dioxide tropospheric column
