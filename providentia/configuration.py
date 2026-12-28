@@ -1697,6 +1697,9 @@ class ProvConfiguration:
         # species added to those of the surface networks to download the models
         read_instance.model_species = []
 
+        # species to interpolate against each observation
+        read_instance.species_per_observation = {}
+
         if not satellite_observations:
             for field in ["interp_method", "processing_level", "processing_type"]:
                 if surface_observations and getattr(read_instance, field) not in [None, ""]:
@@ -1707,7 +1710,7 @@ class ProvConfiguration:
 
         # satellite observations are only used in interpolation for now, and in download mode only
         # to know which models to download
-        if surface_observations and read_instance.mode != "download":
+        if surface_observations and read_instance.mode not in ["interpolation", "download"]:
             error = 'Error: Satellite observations cannot be mixed with station observations in "observations".'
             read_instance.logger.error(error)
             sys.exit(1)
@@ -1724,6 +1727,14 @@ class ProvConfiguration:
         # species are written with their GHOST keys (e.g. NO2), which name them in
         # settings/satellites.yaml
         if surface_observations:
+            # wildcards and species pairs cannot be interpolated against satellites
+            not_keys = [speci for speci in read_instance.species if "*" in speci or "@" in speci]
+            if not_keys and read_instance.mode == "interpolation":
+                error = (f"Error: {', '.join(not_keys)} cannot be used with satellite observations "
+                         f"({', '.join(satellite_observations)}).")
+                read_instance.logger.error(error)
+                sys.exit(1)
+
             # the species that the satellites do not measure are only for the surface networks
             satellite_species = [
                 speci for speci in read_instance.species
@@ -1787,6 +1798,20 @@ class ProvConfiguration:
                              f"It must be one of: {', '.join(valid_values)}.")
                     read_instance.logger.error(error)
                     sys.exit(1)
+
+        if read_instance.mode == "interpolation":
+            for satellite in satellite_observations:
+                satellite_keys = satellite_settings[satellite]["mapping"]
+                read_instance.species_per_observation[satellite] = [
+                    speci for speci in satellite_species if speci in satellite_keys
+                ]
+                not_measured = [speci for speci in read_instance.species if speci not in satellite_keys]
+                if not_measured:
+                    msg = (f"{satellite} only takes the GHOST keys of settings/satellites.yaml "
+                           f"({', '.join(satellite_keys)}), so {', '.join(not_measured)} will only "
+                           "be interpolated against the stations.")
+                    show_message(read_instance, msg, from_conf=read_instance.from_conf,
+                                 deactivate=deactivate_warning)
 
         # satellite observations cannot be downloaded yet, but the models to compare with them can
         if read_instance.mode == "download":
@@ -2191,6 +2216,8 @@ class ProvConfiguration:
                 )
                 for inv_network in invalid_networks:
                     self.read_instance.network.remove(inv_network)
+                surface_observations = [network for network in surface_observations
+                                        if network not in invalid_networks]
             # exit if there are no valid networks left (not for download as having no networks is valid)
             if self.read_instance.mode not in ["download", "library"]:
                 if invalid_networks and not self.read_instance.network:
@@ -2231,18 +2258,20 @@ class ProvConfiguration:
             self.read_instance.obs_active = False
             self.read_instance.reading_ghost = False
             self.read_instance.reading_actris = False
-            self.read_instance.reading_satellite = False
 
-        # throw error if one of networks are non all GHOST or non-GHOST
-        # (a satellite name has no "/", so check_for_ghost alone would take it as GHOST)
-        for network_ii, network in enumerate(self.read_instance.network):
-            is_satellite = network in satellite_observations
+        # satellites are neither GHOST nor ACTRIS, and check_for_ghost would take them as GHOST, as
+        # their name has no "/"
+        if satellite_observations:
+            self.read_instance.reading_ghost = False
+            self.read_instance.reading_actris = False
+
+        # throw error if one of the surface networks are non all GHOST or non-GHOST
+        for network_ii, network in enumerate(surface_observations):
             if network_ii == 0:
-                self.read_instance.reading_satellite = is_satellite
-                self.read_instance.reading_ghost = check_for_ghost(network) and not is_satellite
+                self.read_instance.reading_ghost = check_for_ghost(network)
                 self.read_instance.reading_actris = network == "actris/actris"
             else:
-                is_ghost = check_for_ghost(network) and not is_satellite
+                is_ghost = check_for_ghost(network)
                 is_actris = network == "actris/actris"
                 if is_ghost != self.read_instance.reading_ghost:
                     error = 'Error: "observations" must be all GHOST or non-GHOST.'
@@ -2253,6 +2282,10 @@ class ProvConfiguration:
                     self.read_instance.logger.error(error)
                     sys.exit(1)
                 self.read_instance.reading_ghost = is_ghost
+
+        # the surface networks are all interpolated against the same species
+        for network in surface_observations:
+            self.read_instance.species_per_observation[network] = self.read_instance.species
 
         # GHOST observations can only be read for the species of the GHOST version, so in library
         # and report modes the others are removed with their network (the dashboard checks on READ)
