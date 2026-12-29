@@ -184,6 +184,17 @@ class ModelInterpolation(object):
         # define if network is in GHOST format
         self.reading_ghost = check_for_ghost(self.network_to_interpolate_against)
 
+        # stop with the satellites, as reading their orbits is not implemented yet
+        satellite_settings = yaml.safe_load(
+            open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
+        )
+        if self.network_to_interpolate_against in satellite_settings:
+            self.log_file_str += (
+                f"Error: Interpolation against {self.network_to_interpolate_against} is not "
+                "available yet, as reading the satellite orbits is not implemented.\n"
+            )
+            create_output_logfile(1, self.log_file_str)
+
         # fields of the species: those of the GHOST version when interpolating against GHOST
         # observations and the version has the species (so outputs are as they were), those of
         # the species reference otherwise; the matrix and the GHOST key are always the reference's
