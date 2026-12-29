@@ -117,16 +117,14 @@ def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=Tr
         assert_frame_equal(generated_output, expected_output, atol=1e-5, obj=fname)
 
 
-def check_filter_data(inst, statistic_mode, network_type, filter):
+def check_filter_data(inst, network_type, filter):
     # Check filtered data
-    filter_path = (
-        f"tests/reference/{network_type}/{statistic_mode}/data/data_{filter}.npy"
-    )
+    filter_path = f"tests/reference/filter/{network_type}/{filter}.npy"
     read_data(inst, filter_path)
 
     # Reset filter and check original data
     inst.reset(initialise=True)
-    orig_path = f"tests/reference/{network_type}/{statistic_mode}/data/data.npy"
+    orig_path = f"tests/reference/read/{network_type}/data.npy"
     read_data(inst, orig_path)
 
     # Check filtered data is different from original data

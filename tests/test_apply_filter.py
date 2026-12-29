@@ -71,61 +71,61 @@ def test_apply_period(inst, statistic_mode, network_type):
 
     # Filter by keeping Daytime
     inst.filter("period", keep="Daytime")
-    check_filter_data(inst, statistic_mode, network_type, filter="keep_Daytime")
+    check_filter_data(inst, network_type, filter="keep_Daytime")
 
     # Filter by keeping Nighttime
     inst.reset(initialise=True)
     inst.filter("period", keep="Nighttime")
-    check_filter_data(inst, statistic_mode, network_type, filter="keep_Nighttime")
+    check_filter_data(inst, network_type, filter="keep_Nighttime")
 
     # Filter by removing Daytime
     inst.filter("period", remove="Daytime")
-    check_filter_data(inst, statistic_mode, network_type, filter="remove_Daytime")
+    check_filter_data(inst, network_type, filter="remove_Daytime")
 
     # Filter by removing Nighttime
     inst.reset(initialise=True)
     inst.filter("period", remove="Nighttime")
-    check_filter_data(inst, statistic_mode, network_type, filter="remove_Nighttime")
+    check_filter_data(inst, network_type, filter="remove_Nighttime")
 
     # Filter by keeping Weekday
     inst.reset(initialise=True)
     inst.filter("period", keep="Weekday")
-    check_filter_data(inst, statistic_mode, network_type, filter="keep_Weekday")
+    check_filter_data(inst, network_type, filter="keep_Weekday")
 
     # Filter by removing Weekday
     inst.reset(initialise=True)
     inst.filter("period", remove="Weekday")
-    check_filter_data(inst, statistic_mode, network_type, filter="remove_Weekday")
+    check_filter_data(inst, network_type, filter="remove_Weekday")
 
     # Filter by keeping Weekend
     inst.reset(initialise=True)
     inst.filter("period", keep="Weekend")
-    check_filter_data(inst, statistic_mode, network_type, filter="keep_Weekend")
+    check_filter_data(inst, network_type, filter="keep_Weekend")
 
     # Filter by removing Weekend
     inst.reset(initialise=True)
     inst.filter("period", remove="Weekend")
-    check_filter_data(inst, statistic_mode, network_type, filter="remove_Weekend")
+    check_filter_data(inst, network_type, filter="remove_Weekend")
 
     # Filter by keeping Spring
     inst.reset(initialise=True)
     inst.filter("period", keep="Spring")
-    check_filter_data(inst, statistic_mode, network_type, filter="keep_Spring")
+    check_filter_data(inst, network_type, filter="keep_Spring")
 
     # Filter by removing Spring
     inst.reset(initialise=True)
     inst.filter("period", remove="Spring")
-    check_filter_data(inst, statistic_mode, network_type, filter="remove_Spring")
+    check_filter_data(inst, network_type, filter="remove_Spring")
 
     # Filter by keeping Winter
     inst.reset(initialise=True)
     inst.filter("period", keep="Winter")
-    check_filter_data(inst, statistic_mode, network_type, filter="keep_Winter")
+    check_filter_data(inst, network_type, filter="keep_Winter")
 
     # Filter by removing Winter
     inst.reset(initialise=True)
     inst.filter("period", remove="Winter")
-    check_filter_data(inst, statistic_mode, network_type, filter="remove_Winter")
+    check_filter_data(inst, network_type, filter="remove_Winter")
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -135,7 +135,7 @@ def test_apply_coverage(inst, statistic_mode, network_type):
         inst.filter("total_coverage", limit=50)
     else:
         inst.filter("total_coverage", limit=20)
-    check_filter_data(inst, statistic_mode, network_type, filter="coverage")
+    check_filter_data(inst, network_type, filter="coverage")
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -143,7 +143,7 @@ def test_apply_coords(inst, statistic_mode, network_type):
     inst.load()
     inst.filter("latitude", lower=50, upper=60)
     inst.filter("longitude", lower=10, upper=12)
-    check_filter_data(inst, statistic_mode, network_type, filter="coords")
+    check_filter_data(inst, network_type, filter="coords")
 
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
@@ -156,13 +156,9 @@ def test_apply_station_reference(inst, statistic_mode, network_type):
 
     # Filter by keeping station reference
     inst.filter("station_reference", keep=value)
-    check_filter_data(
-        inst, statistic_mode, network_type, filter="keep_station_reference"
-    )
+    check_filter_data(inst, network_type, filter="keep_station_reference")
 
     # Filter by removing station reference
     inst.reset(initialise=True)
     inst.filter("station_reference", remove=value)
-    check_filter_data(
-        inst, statistic_mode, network_type, filter="remove_station_reference"
-    )
+    check_filter_data(inst, network_type, filter="remove_station_reference")
