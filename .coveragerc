@@ -1,5 +1,2 @@
-
-[report]
-omit =
-    providentia/dashboard_interactivity.py
-    providentia/dashboard_elements.py
+[run]
+patch = subprocess
