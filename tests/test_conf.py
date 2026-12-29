@@ -3,44 +3,45 @@ import providentia as prv
 import pytest
 
 
+# section of the conf and its reference: sections that select the same data have the same one
 valid_sections = [
-    ("expID"),
-    ("expID-domain"),
-    ("expID-ensembleNum"),
-    ("expID-forecast"),
-    ("expID-domain-ensembleNum"),
-    ("expID-domain-forecast"),
-    ("expID-ensembleNum-forecast"),
-    ("expID_domain"),
-    ("expID_domain-ensembleNum"),
-    ("expID_domain-forecast"),
-    ("expID_domain-ensembleNum-forecast"),
-    ("expID_ensembleNum"),
-    ("expID_ensembleNum-domain"),
-    ("expID_ensembleNum-forecast"),
-    ("expID_ensembleNum-domain-forecast"),
-    ("expID_domain_Num"),
-    ("expID_domain_ensembleNum_forecast"),
-    ("expID-expID"),
-    ("expID-expID-domain"),
-    ("expID-expID-ensembleNum"),
-    ("expID-expID-forecast"),
-    ("expID-expID-domain-ensembleNum"),
-    ("expID-expID-domain-forecast"),
-    ("expID-expID-domain-ensembleNum-forecast"),
-    ("expID_domain-expID_domain"),
-    ("expID_domain-expID_domain-ensembleNum"),
-    ("expID_domain-expID_domain-forecast"),
-    ("expID_domain-expID_domain-ensembleNum-forecast"),
-    ("expID_domain_ensembleNum-expID_domain_ensembleNum"),
-    ("expID_domain_ensembleNum_forecast-expID_domain_ensembleNum_forecast"),
-    ("expID_domain_ensembleNum"),
-    ("expID_ensembleNum_domain"),
+    ("expID", "one_model"),
+    ("expID-domain", "one_model"),
+    ("expID-ensembleNum", "one_model"),
+    ("expID-forecast", "one_model_forecast"),
+    ("expID-domain-ensembleNum", "one_model"),
+    ("expID-domain-forecast", "one_model_forecast"),
+    ("expID-ensembleNum-forecast", "one_model_forecast"),
+    ("expID_domain", "one_model"),
+    ("expID_domain-ensembleNum", "one_model"),
+    ("expID_domain-forecast", "one_model_forecast"),
+    ("expID_domain-ensembleNum-forecast", "one_model_forecast"),
+    ("expID_ensembleNum", "one_model"),
+    ("expID_ensembleNum-domain", "one_model"),
+    ("expID_ensembleNum-forecast", "one_model_forecast"),
+    ("expID_ensembleNum-domain-forecast", "one_model_forecast"),
+    ("expID_domain_Num", "one_model"),
+    ("expID_domain_ensembleNum_forecast", "one_model_forecast"),
+    ("expID-expID", "two_models"),
+    ("expID-expID-domain", "two_models"),
+    ("expID-expID-ensembleNum", "two_models"),
+    ("expID-expID-forecast", "two_models_forecast"),
+    ("expID-expID-domain-ensembleNum", "two_models"),
+    ("expID-expID-domain-forecast", "two_models_forecast"),
+    ("expID-expID-domain-ensembleNum-forecast", "two_models_forecast"),
+    ("expID_domain-expID_domain", "two_models"),
+    ("expID_domain-expID_domain-ensembleNum", "two_models"),
+    ("expID_domain-expID_domain-forecast", "two_models_forecast"),
+    ("expID_domain-expID_domain-ensembleNum-forecast", "two_models_forecast"),
+    ("expID_domain_ensembleNum-expID_domain_ensembleNum", "two_models"),
+    ("expID_domain_ensembleNum_forecast-expID_domain_ensembleNum_forecast", "two_models_forecast"),
+    ("expID_domain_ensembleNum", "one_model"),
+    ("expID_ensembleNum_domain", "one_model"),
 ]
 
-@pytest.mark.parametrize("section", valid_sections)
-def test_valid_config(section):
-    path = f"tests/reference/conf/valid/{section}/data.npy"
+@pytest.mark.parametrize("section, reference", valid_sections)
+def test_valid_config(section, reference):
+    path = f"tests/reference/conf/{reference}.npy"
     inst = prv.Providentia("tests/tests_conf_options_valid.conf", section=section)
     inst.load()
     read_data(inst, path)
