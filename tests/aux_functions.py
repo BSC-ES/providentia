@@ -137,13 +137,13 @@ def check_filter_data(inst, network_type, filter):
 
 
 def save_data(inst, format, fname, network_type, statistic_mode):
-    expected_path = f"tests/reference/{network_type}/{statistic_mode}/data/{fname}"
+    expected_path = f"tests/reference/save/{network_type}/{statistic_mode}/{fname}"
 
     # regenerate the reference with GENERATE_OUTPUT
     if GENERATE_OUTPUT:
         inst.save(format=format, fname=expected_path)
 
-    generated_path = f"saved_data/{fname}"
+    generated_path = f"tests/artifacts/save/{network_type}/{statistic_mode}/{fname}"
     inst.save(format=format, fname=generated_path)
 
     if format == "npz":
@@ -226,11 +226,17 @@ def check_report(network_type):
         Network type
     """
 
+    fname = f"tests_{network_type}.pdf"
+    reference_path = f"tests/reference/report/{network_type}"
+    generated_path = f"tests/artifacts/report/{network_type}"
+
+    # copy the report to the artifacts, as reports are always created in reports/
+    os.makedirs(generated_path, exist_ok=True)
+    shutil.copy(f"reports/{fname}", f"{generated_path}/{fname}")
+
     # Read PDFs
-    generated_report_info = extract_pdf_info(f"reports/tests_{network_type}.pdf")
-    expected_report_info = extract_pdf_info(
-        f"tests/reference/{network_type}/tests_{network_type}.pdf"
-    )
+    generated_report_info = extract_pdf_info(f"{generated_path}/{fname}")
+    expected_report_info = extract_pdf_info(f"{reference_path}/{fname}")
 
     if generated_report_info["text_hash"] != expected_report_info["text_hash"]:
         print("Different content detected")
