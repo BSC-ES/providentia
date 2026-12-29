@@ -63,7 +63,7 @@ class Interpolation(object):
     Has the steps that do not depend on the observations: finding the model files and reading
     their grid and data, the conversion factors and writing the interpolated file. What depends on
     the observations, such as get_observational_objects, is in the child classes
-    (e.g. Surface, in surface/surface.py).
+    (Surface, in surface/surface.py, and Satellites, in satellites/satellites.py).
     """
 
     def __init__(self):
@@ -139,17 +139,6 @@ class Interpolation(object):
         # set variables from the settings of the submission
         for setting, value in settings.items():
             setattr(self, setting, value)
-
-        # stop with the satellites, as reading their orbits is not implemented yet
-        satellite_settings = yaml.safe_load(
-            open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
-        )
-        if self.network_to_interpolate_against in satellite_settings:
-            self.log_file_str += (
-                f"Error: Interpolation against {self.network_to_interpolate_against} is not "
-                "available yet, as reading the satellite orbits is not implemented.\n"
-            )
-            create_output_logfile(1, self.log_file_str, self.submit_args)
 
         mod_dir = None
         # for HPC machines, search in interp_models

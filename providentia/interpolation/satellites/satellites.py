@@ -4,6 +4,8 @@ import os
 
 import yaml
 
+from providentia.interpolation.interpolation import Interpolation
+
 # get current path and providentia root path
 CURRENT_PATH = os.path.abspath(os.path.dirname(__file__))
 PROVIDENTIA_ROOT = "/".join(CURRENT_PATH.split("/")[:-3])
@@ -15,7 +17,7 @@ satellite_sensors_settings = yaml.safe_load(
 )
 
 
-class Satellites:
+class Satellites(Interpolation):
     """
     Parent class for satellite observation sensors.
 
@@ -26,11 +28,10 @@ class Satellites:
     files are specific to each sensor and are therefore implemented by the
     sensor child classes (e.g. tropomi.py).
 
-    The steps to interpolate a model to the satellite are only defined here, and
-    not implemented yet: read_pixels, interpolate_model_to_pixels,
-    apply_averaging_kernel, aggregate_pixels and write_pixels, in this order.
-    They are described in https://github.com/BSC-ES/providentia/issues/1011, and
-    MAPIES, the BSC package to process satellite data, already does most of them.
+    The submission only uses it to find the orbit files, without a task. An
+    interpolation task runs set_up_task and the steps of Interpolation too, and
+    stops at get_observational_objects, as the interpolation described in
+    https://github.com/BSC-ES/providentia/issues/1011 is not implemented yet.
     """
 
     def __init__(self, sensor, species, nonghost_root, processing_level, processing_type):
@@ -53,6 +54,8 @@ class Satellites:
         processing_type : str
             Processing type of the satellite observations, e.g. OFFL.
         """
+
+        super().__init__()
 
         self.sensor = sensor
         self.species = species
@@ -129,132 +132,11 @@ class Satellites:
             "The satellite sensor child class must implement 'find_obs_files'."
         )
 
-    def read_pixels(self, orbit_file, start_date, end_date):
-        """
-        Read the pixels of an orbit file, keeping only those measured within the
-        dates and with enough quality (for TROPOMI NO2, qa_value >= 0.75).
+    def get_observational_objects(self):
+        """Read the orbits of the satellite to interpolate to."""
 
-        To be implemented by the sensors child classes. MAPIES does it in
-        TROPOMIInterpolation._model_comparison_precise_single_freq.
-
-        Parameters
-        ----------
-        orbit_file : str
-            Path of the orbit file.
-        start_date : datetime.datetime
-            Start of the period to read.
-        end_date : datetime.datetime
-            End of the period to read (exclusive).
-
-        Returns
-        -------
-        pixels : xarray.Dataset
-            Time, longitude, latitude and column of each pixel, with what is
-            needed to apply its averaging kernel (the kernel, the air mass
-            factors, the surface pressure and the pressure levels).
-        """
         raise NotImplementedError(
-            "The satellite sensor child class must implement 'read_pixels'."
-        )
-
-    def interpolate_model_to_pixels(self, pixels, model_files):
-        """
-        Get the vertical profile of the model at the time and place of each pixel.
-
-        To be implemented by the sensors child classes. MAPIES does it in
-        interp_model_to_sat_pixels, only in space: it takes the pixels within
-        half a model timestep, without interpolating in time.
-
-        Parameters
-        ----------
-        pixels : xarray.Dataset
-            Pixels given by read_pixels.
-        model_files : list of str
-            Paths of the model files of the species (3D field). The pressure of
-            the model levels is in the files of p of the same model.
-
-        Returns
-        -------
-        profiles : xarray.Dataset
-            Concentration and pressure of the model per level and pixel.
-        """
-        raise NotImplementedError(
-            "The satellite sensor child class must implement 'interpolate_model_to_pixels'."
-        )
-
-    def apply_averaging_kernel(self, pixels, profiles):
-        """
-        Get the column of the model as the satellite would see it: the profile of
-        the model as partial columns, moved to the layers of the satellite
-        conserving the mass, times the averaging kernel of the pixel and summed
-        up to the tropopause. The kernels are never interpolated nor averaged.
-
-        To be implemented by the sensors child classes. MAPIES does it in
-        unit_conversion, calculate_pressure_levels, rebin_all_pixels and
-        calculating_ak_in_troposphere.
-
-        Parameters
-        ----------
-        pixels : xarray.Dataset
-            Pixels given by read_pixels.
-        profiles : xarray.Dataset
-            Profiles given by interpolate_model_to_pixels.
-
-        Returns
-        -------
-        columns : numpy.ndarray
-            Column of the model per pixel, in the units of the satellite.
-        """
-        raise NotImplementedError(
-            "The satellite sensor child class must implement 'apply_averaging_kernel'."
-        )
-
-    def aggregate_pixels(self, pixels, columns, mod_lons_centre, mod_lats_centre):
-        """
-        Average the columns of the satellite and of the model on the grid and the
-        timesteps of the model, with the same pixels and weights in both.
-
-        To be implemented by the sensors child classes. MAPIES does it in the
-        method aggregate of its grids (RegularGrid and RotatedGrid).
-
-        Parameters
-        ----------
-        pixels : xarray.Dataset
-            Pixels of all the orbits, given by read_pixels.
-        columns : numpy.ndarray
-            Columns of the model given by apply_averaging_kernel.
-        mod_lons_centre : numpy.ndarray
-            Longitudes of the model gridcell centres (2D).
-        mod_lats_centre : numpy.ndarray
-            Latitudes of the model gridcell centres (2D).
-
-        Returns
-        -------
-        aggregated : xarray.Dataset
-            Columns of the satellite and of the model and number of pixels, per
-            timestep and gridcell. Without pixels, both columns are NaN.
-        """
-        raise NotImplementedError(
-            "The satellite sensor child class must implement 'aggregate_pixels'."
-        )
-
-    def write_pixels(self, aggregated, output_file):
-        """
-        Write the averages of the satellite and of the model.
-
-        To be implemented by the sensors child classes. MAPIES does it in
-        MapiesSaver.to_netCDF_gridded_regular_precise_MC and
-        MapiesSaver.to_netCDF_gridded_rotated_precise_MC.
-
-        Parameters
-        ----------
-        aggregated : xarray.Dataset
-            Averages given by aggregate_pixels.
-        output_file : str
-            Path of the file to write.
-        """
-        raise NotImplementedError(
-            "The satellite sensor child class must implement 'write_pixels'."
+            f"Interpolation against {self.sensor} is not implemented yet."
         )
 
 

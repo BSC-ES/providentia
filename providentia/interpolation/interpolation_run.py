@@ -10,7 +10,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from providentia.auxiliar import join
 from providentia.interpolation.interpolation import PROVIDENTIA_ROOT, create_output_logfile
 
+sys.path.append(str(pathlib.Path(__file__).resolve().parent / "satellites"))
 sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
+from satellites import get_satellite, satellite_sensors_settings
 from surface import get_surface
 
 
@@ -100,14 +102,24 @@ if __name__ == "__main__":
         # get the rest of the settings from the management log
         settings = read_submission_settings(submit_args["job_id"])
 
-        # initialise the interpolation to the observations of the network
-        EI = get_surface(
-            submit_args["network_to_interpolate_against"],
-            submit_args["temporal_resolution_to_output"],
-            settings["ghost_root"],
-            settings["nonghost_root"],
-            settings["ghost_version"],
-        )
+        # initialise the interpolation to the orbits of a satellite
+        if submit_args["network_to_interpolate_against"] in satellite_sensors_settings:
+            EI = get_satellite(
+                submit_args["network_to_interpolate_against"],
+                submit_args["speci_to_process"],
+                settings["nonghost_root"],
+                settings["processing_level"],
+                settings["processing_type"],
+            )
+        # or to the stations of a surface network
+        else:
+            EI = get_surface(
+                submit_args["network_to_interpolate_against"],
+                submit_args["temporal_resolution_to_output"],
+                settings["ghost_root"],
+                settings["nonghost_root"],
+                settings["ghost_version"],
+            )
         EI.set_up_task(submit_args, settings)
 
         # read model domain information
