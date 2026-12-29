@@ -10,7 +10,6 @@ import pathlib
 import shutil
 import subprocess
 import sys
-import time
 import traceback
 
 import cartopy.crs as ccrs
@@ -24,7 +23,7 @@ from shapely.geometry import Polygon
 import xarray as xr
 import yaml
 
-from interp_aux import (
+from interpolation_aux import (
     findMiddle,
     check_directory_existence,
     set_file_permissions_ownership,
@@ -62,7 +61,7 @@ sizedist_bins = yaml.safe_load(
 )
 
 
-class ModelInterpolation(object):
+class Interpolation(object):
     """Class which handles interpolation of model data to surface data, both spatially and temporally."""
 
     def __init__(self, submit_args):
@@ -92,6 +91,7 @@ class ModelInterpolation(object):
         )
 
         # set variables from input keywords
+        self.submit_args = submit_args
         self.model_temporal_resolution = submit_args["model_temporal_resolution"]
         self.mod_speci_to_process = submit_args["mod_speci_to_process"]
         self.network_to_interpolate_against = submit_args[
@@ -184,7 +184,7 @@ class ModelInterpolation(object):
                 f"Error: Interpolation against {self.network_to_interpolate_against} is not "
                 "available yet, as reading the satellite orbits is not implemented.\n"
             )
-            create_output_logfile(1, self.log_file_str)
+            create_output_logfile(1, self.log_file_str, self.submit_args)
 
         # observations to interpolate to
         self.set_surface_observations()
@@ -296,13 +296,13 @@ class ModelInterpolation(object):
                     self.log_file_str += "File {} is monthly, for which forecast data cannot be processed. Terminating process.".format(
                         model_file
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
                 # cannot have monthly resolution file which has forecast data, so throw an error
                 elif self.model_temporal_resolution == "monthly":
                     self.log_file_str += "File {} resolution is monthly, for which forecast data cannot be processed. Terminating process.".format(
                         model_file
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # get number of timesteps in file
                 n_timesteps = mod_nc_root.dimensions["time"].size
@@ -446,7 +446,7 @@ class ModelInterpolation(object):
             self.log_file_str += "No valid model files in {}. Skipping month.".format(
                 self.yearmonth
             )
-            create_output_logfile(1, self.log_file_str)
+            create_output_logfile(1, self.log_file_str, self.submit_args)
 
     def set_surface_observations(self):
         """
@@ -504,14 +504,14 @@ class ModelInterpolation(object):
                     self.mod_speci_units = mod_speci_obj.units
                 else:
                     self.log_file_str += f"Missing 'units' attribute for variable '{self.mod_speci_to_process}' in file {model_file}\n"
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # get model grid type
                 if hasattr(mod_speci_obj, "grid_mapping"):
                     self.mod_grid_type = mod_speci_obj.grid_mapping
                 else:
                     self.log_file_str += f"Missing 'grid_mapping' attribute for variable '{self.mod_speci_to_process}' in file {model_file}\n"
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # get individual dimension variable names
                 # standard (no vertical dimension)
@@ -544,7 +544,7 @@ class ModelInterpolation(object):
                         self.log_file_str += (
                             "Z dimension incorrectly named. Terminating process."
                         )
-                        create_output_logfile(1, self.log_file_str)
+                        create_output_logfile(1, self.log_file_str, self.submit_args)
 
                     # check if vertical dimension goes up or down to get correct index for surface
                     mod_vert_obj = mod_nc_root[self.z_varname]
@@ -565,7 +565,7 @@ class ModelInterpolation(object):
                     # if cannot determine a surface index, terminate process
                     else:
                         self.log_file_str += "Cannot determine surface index in vertical dimension. Terminating process."
-                        create_output_logfile(1, self.log_file_str)
+                        create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # check if species grid dimensions are named correctly, and in correct BSC standard order
                 # if not terminate process
@@ -575,13 +575,13 @@ class ModelInterpolation(object):
                     self.log_file_str += (
                         "X dimension incorrectly named. Terminating process."
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
                 # Y dimension is valid if 'lat' is contained within name, or is == 'y'
                 if ("lat" not in self.y_varname) and (self.y_varname != "y"):
                     self.log_file_str += (
                         "Y dimension incorrectly named. Terminating process."
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
                 # (Z dimension naming, when present, is validated above where z_varname is set,
                 # before it is first dereferenced)
 
@@ -602,7 +602,7 @@ class ModelInterpolation(object):
                     grid_centre_coordinates = mod_speci_obj.coordinates.split(" ")
                 else:
                     self.log_file_str += f"Missing 'coordinates' attribute for variable '{self.mod_speci_to_process}' in file {model_file}\n"
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 lon_centre_varname = grid_centre_coordinates[1]
                 lat_centre_varname = grid_centre_coordinates[0]
@@ -612,11 +612,11 @@ class ModelInterpolation(object):
                 # longitude coordinate is valid if 'lon' is contained within name
                 if "lon" not in lon_centre_varname:
                     self.log_file_str += "Longitude grid centre coordinate incorrectly named. Set it by defining variable coordinates. Terminating process."
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
                 # latitude coordinate is valid if 'lat' is contained within name
                 if "lat" not in lat_centre_varname:
                     self.log_file_str += "Latitude grid centre coordinate incorrectly named. Set it by defining variable coordinates. Terminating process."
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # get longitude and latitude grid centre values
                 self.mod_lons_centre = np.float32(mod_nc_root[lon_centre_varname][:])
@@ -631,12 +631,12 @@ class ModelInterpolation(object):
                     self.log_file_str += "Longitude range is unusual ({}, {}) - needs manual inspection. Terminating process.".format(
                         lon_min, lon_max
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
                 if (lat_min < -90) or (lat_max > 180):
                     self.log_file_str += "Latitude range is unusual ({}, {}) - needs manual inspection. Terminating process.".format(
                         lat_min, lat_max
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # check if need to order or shift coordinates
 
@@ -654,7 +654,7 @@ class ModelInterpolation(object):
                         "cannot be safely converted to -90-90 without knowing the pole "
                         "orientation. Terminating process.".format(lat_min, lat_max)
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # shift coordinates
                 if self.shift_lon:
@@ -745,7 +745,7 @@ class ModelInterpolation(object):
                             self.x, x_diff
                         )
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
                 if not increasing_y:
                     # remove scientific notation
                     np.set_printoptions(suppress=True)
@@ -755,7 +755,7 @@ class ModelInterpolation(object):
                     self.log_file_str += (
                         "\nLatitudes: \n{0}.\nDifferences: \n{1}".format(self.y, y_diff)
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # close model netCDF root
                 mod_nc_root.close()
@@ -778,7 +778,7 @@ class ModelInterpolation(object):
                         )
                     )
                     self.log_file_str += "Error: {}".format(e)
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
                 # else, continue to next file in month
                 else:
                     self.log_file_str += f"File {model_file} failed with error: {e}. Trying to read next file.\n"
@@ -863,7 +863,7 @@ class ModelInterpolation(object):
                     self.mod_grid_type
                 )
             )
-            create_output_logfile(1, self.log_file_str)
+            create_output_logfile(1, self.log_file_str, self.submit_args)
 
         # get x/y grid resolution (taken from average of increment between x/y grid centres)
         x_res = np.mean(np.diff(x_centre))
@@ -1019,7 +1019,7 @@ class ModelInterpolation(object):
                     f"Error: The model data cannot be converted from {self.mod_speci_units} "
                     f"to {self.obs_units}.\n"
                 )
-            create_output_logfile(1, self.log_file_str)
+            create_output_logfile(1, self.log_file_str, self.submit_args)
 
         # convert the extreme limits of the species to the units of the observations
         standard_units = self.standard_parameter_speci["standard_units"]
@@ -1031,7 +1031,7 @@ class ModelInterpolation(object):
                 f"Error: The extreme limits of the species cannot be converted from "
                 f"{standard_units} to {self.obs_units}.\n"
             )
-            create_output_logfile(1, self.log_file_str)
+            create_output_logfile(1, self.log_file_str, self.submit_args)
         self.GHOST_speci_lower_limit *= limits_conversion_factor
         self.GHOST_speci_upper_limit *= limits_conversion_factor
         self.log_file_str += (
@@ -1043,7 +1043,7 @@ class ModelInterpolation(object):
         """Read all relevant model data in yearmonth into memory."""
 
         # determine resampling direction (upsampling, downsampling or None)
-        # (shared with experiment_interpolation_submission.py's resource estimator, so that
+        # (shared with interpolation_submission.py's resource estimator, so that
         # estimator automatically tracks this file's actual chunked-read memory behaviour)
         resampling_direction = get_resampling_direction(
             self.model_temporal_resolution, self.temporal_resolution_to_output
@@ -1146,7 +1146,7 @@ class ModelInterpolation(object):
         # as large as the previous full-month array was. so, independent of the spatial
         # subsetting above, cap how many raw timesteps are read from a file in one go to
         # a memory budget. None means unbounded (upsampling - see get_read_chunk_timesteps).
-        # this is shared with experiment_interpolation_submission.py's resource estimator,
+        # this is shared with interpolation_submission.py's resource estimator,
         # which relies on it to predict this function's actual peak memory use per job.
         self.read_chunk_timesteps = get_read_chunk_timesteps(
             self.y_N, self.x_N, self.model_temporal_resolution, self.temporal_resolution_to_output
@@ -1214,7 +1214,7 @@ class ModelInterpolation(object):
                     self.log_file_str += "File {} has <= number of timesteps of 'interp_spinup_timesteps':{}. Terminating process.".format(
                         model_file, self.interp_spinup_timesteps
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
                 # convert file time to datetime
                 if "months" in time_units:
@@ -1492,7 +1492,7 @@ class ModelInterpolation(object):
 
         if failed_files == len(self.model_files):
             self.log_file_str += "No model dataset could be interpolated."
-            create_output_logfile(1, self.log_file_str)
+            create_output_logfile(1, self.log_file_str, self.submit_args)
 
     def get_interpolation_weights(self):
         """
@@ -1725,7 +1725,7 @@ class ModelInterpolation(object):
             self.log_file_str += "File {} could not be written. Error: {}.\n".format(
                 netCDF_fname, e
             )
-            create_output_logfile(1, self.log_file_str)
+            create_output_logfile(1, self.log_file_str, self.submit_args)
 
         # compress netCDF file (wait for it, as ncks replaces the file and
         # the permissions set below would otherwise be lost)
@@ -1782,7 +1782,7 @@ class ModelInterpolation(object):
                     self.log_file_str += "Interpolated file/s could not be copied to esarchive. Error: {}".format(
                         e
                     )
-                    create_output_logfile(1, self.log_file_str)
+                    create_output_logfile(1, self.log_file_str, self.submit_args)
 
     def cleanup(self):
         """
@@ -1800,9 +1800,9 @@ class ModelInterpolation(object):
                 self.log_file_str += "Model file {} could not be removed. Error: {}.\n".format(
                     model_file, e
                 )
-                create_output_logfile(1, self.log_file_str)
+                create_output_logfile(1, self.log_file_str, self.submit_args)
 
-def create_output_logfile(process_code, log_file_str):
+def create_output_logfile(process_code, log_file_str, submit_args):
     """
     Create a logfile for stating outcome of interpolation job.
 
@@ -1816,6 +1816,9 @@ def create_output_logfile(process_code, log_file_str):
 
     log_file_str : str
         Content to write in the logfile.
+
+    submit_args : dict
+        Dictionary of job submission parameters, which give the path of the logfile.
     """
 
     output_logfile_dir = (
@@ -1833,67 +1836,3 @@ def create_output_logfile(process_code, log_file_str):
 
     # exit from current process after writing logfile
     sys.exit()
-
-
-if __name__ == "__main__":
-    try:
-        # time start of yearmonth interpolation
-        interpolation_start = time.time()
-
-        # get arguments passed from submittal script --> put into dict
-        submit_args = {
-            "prov_mod_code": sys.argv[1],
-            "model_temporal_resolution": sys.argv[2],
-            "mod_speci_to_process": sys.argv[3],
-            "network_to_interpolate_against": sys.argv[4],
-            "temporal_resolution_to_output": sys.argv[5],
-            "yearmonth": sys.argv[6],
-            "speci_to_process": sys.argv[7],
-            "job_id": sys.argv[8],
-        }
-
-        # initialise ModelInterpolation object
-        EI = ModelInterpolation(submit_args)
-
-        # read model domain information
-        EI.get_model_information()
-
-        # create polygon along edge of model domain
-        EI.create_grid_domain_edge_polygon()
-
-        # get necessary data objects from the observational file
-        EI.get_observational_objects()
-
-        # get unit conversion factor of the model data and the extreme limits of the species
-        # in the units of the observations
-        EI.get_conversion_factors()
-
-        # get interpolation weights of model grid to observational stations
-        # (using inverse distance weighting interpolation)
-        # this must be done before get_monthly_model_data(), as it determines which
-        # (small) subset of model gridcells need to be read/stored per month, avoiding
-        # holding the full model grid in memory
-        EI.get_interpolation_weights()
-
-        # read relevant monthly model data into memory
-        EI.get_monthly_model_data()
-
-        # write out netCDF for yearmonth, interpolating model data to surface observational stations
-        EI.write_netCDF()
-
-        # remove non-inteprolated model files used for interpolation
-        if EI.interp_cleanup:
-            EI.cleanup()
-
-        # get total time of interpolation
-        interpolation_time = time.time() - interpolation_start
-
-        # return valid process logfile (0)
-        EI.log_file_str += str((time.time() - interpolation_start) / 60.0)
-        create_output_logfile(0, EI.log_file_str)
-
-    # write error log file if have uncaught internal error
-    except Exception:
-        log_file_str = "STARTING INTERPOLATION\n"
-        log_file_str += str(traceback.format_exc())
-        create_output_logfile(2, log_file_str)

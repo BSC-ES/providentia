@@ -25,7 +25,7 @@ sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation", "surface"
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia"))
 
-from interpolation.interp_aux import (
+from interpolation_aux import (
     get_model_bin_radii,
     get_read_chunk_timesteps,
 )
@@ -1080,7 +1080,7 @@ class SubmitInterpolation(object):
 
             # write arguments str to current file
             command = (
-                "{} -u {}/interpolation/experiment_interpolation.py {}\n".format(
+                "{} -u {}/interpolation/interpolation_run.py {}\n".format(
                    sys.executable, self.working_directory, str_to_write
                 )
             )
@@ -1320,7 +1320,7 @@ class SubmitInterpolation(object):
 
         # set run commands
         self.commands = [
-            f'{sys.executable} -u {self.working_directory}/interpolation/experiment_interpolation.py {argument}'
+            f'{sys.executable} -u {self.working_directory}/interpolation/interpolation_run.py {argument}'
             for argument in self.arguments
         ]
 
@@ -1425,8 +1425,8 @@ class SubmitInterpolation(object):
         """
         Get conservative estimate of peak RSS per worker in GB.
 
-        experiment_interpolation.py reads/holds at most one memory-bounded chunk of one model
-        file's (y, x) grid at a time (see get_read_chunk_timesteps() in interp_aux.py), rather
+        interpolation.py reads/holds at most one memory-bounded chunk of one model
+        file's (y, x) grid at a time (see get_read_chunk_timesteps() in interpolation_aux.py), rather
         than every model file for the whole job at once. So a job's payload is estimated as the
         largest single chunk read across its model files, not their sum, and that chunk is
         itself capped independent of file size (except for upsampling, which is read unchunked -
@@ -1490,7 +1490,7 @@ class SubmitInterpolation(object):
                     var = nc.variables[mod_speci_to_process]
                     dims = [nc.dimensions[d].size for d in var.dimensions]
                     dtype_size = np.dtype(var.dtype).itemsize
-                    # by convention (see experiment_interpolation.py's get_model_information())
+                    # by convention (see interpolation.py's get_model_information())
                     # the raw variable's first dimension is time, and the last two are (y, x) -
                     # any bin/vertical dimension in between is dropped down to a single index
                     # before a chunk's grid slab is ever held in memory

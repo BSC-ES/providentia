@@ -82,7 +82,7 @@ class Providentia(object):
             if args.report:
                 from .report import main
             elif args.interpolation:
-                from .interpolation.experiment_interpolation_submission import main
+                from .interpolation.interpolation_submission import main
             elif args.download:
                 from .download.download import main
             elif args.website:
