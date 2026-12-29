@@ -519,8 +519,9 @@ class ProvArgumentParser(object):
             self.parser.add_argument(
                 "--logfile",
                 dest="logfile",
-                action="store_true",
-                help="redirect the output to a log file",
+                nargs="?",
+                const=True,
+                help="redirect the output to a log file, optionally with its name or path",
             )
             self.parser.add_argument(
                 "--multispecies_units",

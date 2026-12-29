@@ -2858,7 +2858,7 @@ class ProvConfiguration:
             and self.read_instance.mode != "interpolation"
         ):
             # default path, default name
-            if self.read_instance.logfile:
+            if self.read_instance.logfile is True:
                 # get log filename and filepath
                 timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
                 filename = f"{timestamp}.log"
