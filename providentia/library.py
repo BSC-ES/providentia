@@ -816,7 +816,7 @@ class Providentia:
             show_message(self, msg)
             return
 
-        if (multispecies) and (
+        if ("multispecies" in plot_options) and (
             len(np.unique(list(self.measurement_units.values()))) > 1
         ):
             msg = f"Units in the multispecies plots will be converted to 'multispecies_units' ({self.multispecies_units}) for consistency. "
@@ -1779,7 +1779,7 @@ class Providentia:
         else:
             plt.show()
 
-    def colourbar(self, fig, plot_ax, stat, networkspeci, plot_type):
+    def colourbar(self, fig, plot_ax, stat, networkspeci, plot_type, label_units=None):
         """
         Wrapper method to make a colourbar.
 
@@ -1795,6 +1795,9 @@ class Providentia:
             Network and species (e.g. EBAS|sconco3) for which the colourbar applies.
         plot_type : str
             Plot type, used to fetch plot characteristics.
+        label_units : str, optional
+            Units to display in the colourbar label when the statistic uses
+            measurement units (default is None).
 
         Returns
         -------
@@ -1806,9 +1809,22 @@ class Providentia:
         cb_ax = fig.add_axes(self.plot_characteristics[plot_type]["cb"]["position"])
         cb_ax.set_rasterized(True)
 
+        if (
+            (label_units is None)
+            and ("multispecies" in plot_type.split("_")[1:])
+            and (self.multispecies_units not in [None, ""])
+        ):
+            label_units = self.multispecies_units
+
         # generate colourbar
         generate_colourbar(
-            self, [plot_ax], [cb_ax], stat, self.plot_characteristics[plot_type], networkspeci
+            self,
+            [plot_ax],
+            [cb_ax],
+            stat,
+            self.plot_characteristics[plot_type],
+            networkspeci,
+            label_units=label_units,
         )
 
         return cb_ax

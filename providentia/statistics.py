@@ -2291,6 +2291,10 @@ def generate_colourbar_detail(
         Network and species (e.g. EBAS|sconco3); its species is used for species-specific overrides.
     only_label : bool, optional
         If True, only the generated label string is returned (default is False).
+    label_units : str, optional
+        Units to display in the colourbar label when the statistic uses
+        measurement units (e.g. ``multispecies_units`` in multispecies plots);
+        defaults to None, which uses ``read_instance.measurement_units``.
     cmap_override : str, optional
         If given, used as the colourmap name instead of the one resolved from
         the per-statistic/species/configuration-file precedence chain below
@@ -2346,9 +2350,11 @@ def generate_colourbar_detail(
             stats_dict = basic_stats[base_zstat]
         else:
             stats_dict = modbias_stats[base_zstat]
-        label_units = stats_dict["units"]
-        if label_units == "[measurement_units]":
-            label_units = read_instance.measurement_units[networkspeci]
+        if stats_dict["units"] == "[measurement_units]":
+            if label_units in [None, ""]:
+                label_units = read_instance.measurement_units[networkspeci]
+        else:
+            label_units = stats_dict["units"]
     else:
         stats_dict = {"label": speci}
         z_statistic_sign = "absolute"
@@ -2371,18 +2377,18 @@ def generate_colourbar_detail(
             # adjust label to include units (if set)
             if set_label:
                 if z_statistic_sign == "absolute":
-                    if label_units != "":
+                    if label_units not in [None, ""]:
                         z_label = "{} [{}]".format(z_label, label_units)
                     else:
                         z_label = copy.deepcopy(z_label)
                 else:
                     if z_statistic_type == "basic":
-                        if label_units != "":
+                        if label_units not in [None, ""]:
                             z_label = "{} bias [{}]".format(z_label, label_units)
                         else:
                             z_label = "{} bias".format(z_label)
                     else:
-                        if label_units != "":
+                        if label_units not in [None, ""]:
                             z_label = "{} [{}]".format(z_label, label_units)
                         else:
                             z_label = copy.deepcopy(z_label)
@@ -2598,6 +2604,9 @@ def generate_colourbar(
         Configuration dictionary defining orientation, labels, and tick parameters.
     networkspeci : str
         Network and species (e.g. EBAS|sconco3), for species-specific scaling.
+    label_units : str, optional
+        Units to display in the colourbar label when the statistic uses
+        measurement units (default is None).
     cmap_override : str, optional
         If given, used as the colourmap name instead of the default resolved
         for the statistic/species/configuration (default is None).

@@ -326,7 +326,20 @@ class PlottingMatplotlib(Plotting):
 
         # make colourbar (embedded on plot axis)
         if "cb" in plot_characteristics:
-            cb_ax = self.canvas_instance.colourbar(fig, relevant_ax, zstat, networkspeci, plot_type)
+            label_units = (
+                self.read_instance.multispecies_units
+                if ("multispecies" in plot_options)
+                and (self.read_instance.multispecies_units not in [None, ""])
+                else None
+            )
+            cb_ax = self.canvas_instance.colourbar(
+                fig,
+                relevant_ax,
+                zstat,
+                networkspeci,
+                plot_type,
+                label_units=label_units,
+            )
             # hide colourbar if requested, we still need to create it to get the correct cmap / bounds in the maps
             if not cb:
                 cb_ax.set_visible(False)

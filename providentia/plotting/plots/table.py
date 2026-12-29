@@ -109,7 +109,7 @@ class TablePlot:
             stats_df = stats_df.iloc[
                 stats_df.index.get_level_values("networkspecies") == networkspeci
             ]
-        elif self.plotting.read_instance.multispecies_units is not None:
+        elif self.plotting.read_instance.multispecies_units not in [None, ""]:
             # convert units
             stats_df = self.convert_multispecies_df_units(stats_df, zstats, base_plot_type)
 
@@ -422,7 +422,7 @@ class TablePlot:
                     else:
                         zstat = zstats
                     base_zstat = zstat.split("_bias")[0].split("-")[0]
-                    z_statistic_type = get_z_statistic_type(zstat)
+                    z_statistic_type = get_z_statistic_type(base_zstat)
                     if z_statistic_type == "basic":
                         units = self.plotting.read_instance.basic_stats[base_zstat]["units"]
                     else:

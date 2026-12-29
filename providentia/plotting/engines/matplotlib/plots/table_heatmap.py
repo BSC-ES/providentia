@@ -129,7 +129,7 @@ class TableHeatmapMatplotlib(TableHeatmapPlot):
 
         # add colourbar in dashboard
         if self.plotting.read_instance.mode == "dashboard":
-            self.draw_colourbar(zstat, bias, networkspecies[0])
+            self.draw_colourbar(zstat, bias, networkspecies[0], plot_options=plot_options)
 
         # remove networkspecies-subsections label from y-axis
         self.ax.set_ylabel("")
@@ -152,7 +152,7 @@ class TableHeatmapMatplotlib(TableHeatmapPlot):
                 bias=bias,
             )
 
-    def draw_colourbar(self, zstat, bias, networkspeci):
+    def draw_colourbar(self, zstat, bias, networkspeci, plot_options=None):
         """
         Draws the colourbar of the heatmap in the dashboard, next to the heatmap's
         position (canvas_instance.heatmap_slot), replacing the one of the last draw.
@@ -165,6 +165,8 @@ class TableHeatmapMatplotlib(TableHeatmapPlot):
             Whether the statistic is a bias.
         networkspeci : str
             Current networkspeci (e.g. EBAS|sconco3).
+        plot_options : list, optional
+            Options to configure plot.
         """
 
         # remove previous colourbar axis, as heatmap axis is reused between updates
@@ -185,6 +187,13 @@ class TableHeatmapMatplotlib(TableHeatmapPlot):
             ),
         )
         cb_ax.set_label("heatmap_cb")
+        label_units = (
+            self.plotting.read_instance.multispecies_units
+            if plot_options
+            and ("multispecies" in plot_options)
+            and (self.plotting.read_instance.multispecies_units not in [None, ""])
+            else None
+        )
         generate_colourbar(
             self.plotting.read_instance,
             [self.ax],
@@ -192,6 +201,7 @@ class TableHeatmapMatplotlib(TableHeatmapPlot):
             get_z_statistic_comboboxes(zstat, bias=bias),
             self.plot_characteristics,
             networkspeci,
+            label_units=label_units,
         )
 
     def set_ticklabels(self, stats_df, subsections, networkspecies, plot_options, plotting_paradigm):
