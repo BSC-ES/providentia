@@ -1,5 +1,6 @@
 """ GHOST surface observations for the Providentia interpolation. """
 
+from providentia.auxiliar import load_ghost_species
 from surface import Surface
 
 
@@ -26,6 +27,35 @@ class Ghost(Surface):
         """
 
         super().__init__(f"{ghost_root}/{network}/{ghost_version}/{resolution}")
+
+        self.ghost_version = ghost_version
+
+    def get_species_fields(self, species):
+        """
+        Get the fields of a species (e.g. its standard units and extreme limits): those of the
+        GHOST version if it has the species, those of the species reference otherwise. The
+        matrix and the GHOST key are always the reference's.
+
+        Parameters
+        ----------
+        species : str
+            Species name, e.g. 'sconco3'.
+
+        Returns
+        -------
+        dict
+            Fields of the species.
+        """
+
+        # the reference imports GHOST 1.6, so the version has to be loaded after it
+        species_fields = super().get_species_fields(species)
+        ghost_species = load_ghost_species(self.ghost_version)
+        if species in ghost_species:
+            for field in species_fields:
+                if field not in ["matrix", "ghost_key"]:
+                    species_fields[field] = ghost_species[species][field]
+
+        return species_fields
 
     def read_references(self, obs_nc_root):
         """

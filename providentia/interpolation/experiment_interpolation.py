@@ -25,7 +25,6 @@ import xarray as xr
 import yaml
 
 from interp_aux import (
-    check_for_ghost,
     findMiddle,
     check_directory_existence,
     set_file_permissions_ownership,
@@ -35,19 +34,17 @@ from interp_aux import (
     get_read_chunk_timesteps,
 )
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
-from surface import get_surface
-
 sys.path.append(str(pathlib.Path(__file__).resolve().parents[2]))
 from providentia.auxiliar import (
     CURRENT_PATH,
     join,
     get_machine,
     get_conversion_factor,
-    load_ghost_species,
-    load_species_reference,
     TIMESTEPS_PER_DAY,
 )
+
+sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
+from surface import get_surface
 
 # set current MACHINE
 MACHINE = get_machine()
@@ -178,9 +175,6 @@ class ModelInterpolation(object):
             else:
                 setattr(self, variable_key, variable_val)
 
-        # define if network is in GHOST format
-        self.reading_ghost = check_for_ghost(self.network_to_interpolate_against)
-
         # stop with the satellites, as reading their orbits is not implemented yet
         satellite_settings = yaml.safe_load(
             open(join(PROVIDENTIA_ROOT, "settings", "satellites.yaml"))
@@ -192,26 +186,8 @@ class ModelInterpolation(object):
             )
             create_output_logfile(1, self.log_file_str)
 
-        # fields of the species: those of the GHOST version when interpolating against GHOST
-        # observations and the version has the species (so outputs are as they were), those of
-        # the species reference otherwise; the matrix and the GHOST key are always the reference's
-        self.standard_parameter_speci = load_species_reference()[self.original_mod_speci_to_process]
-        if self.reading_ghost:
-            ghost_species = load_ghost_species(self.ghost_version)
-            if self.original_mod_speci_to_process in ghost_species:
-                for field in self.standard_parameter_speci:
-                    if field not in ["matrix", "ghost_key"]:
-                        self.standard_parameter_speci[field] = ghost_species[
-                            self.original_mod_speci_to_process
-                        ][field]
-
-        # get GHOST lower/upper limits for variable
-        self.GHOST_speci_lower_limit = self.standard_parameter_speci[
-            "extreme_lower_limit"
-        ]
-        self.GHOST_speci_upper_limit = self.standard_parameter_speci[
-            "extreme_upper_limit"
-        ]
+        # observations to interpolate to
+        self.set_surface_observations()
 
         mod_dir = None
         # for HPC machines, search in interp_models
@@ -234,33 +210,6 @@ class ModelInterpolation(object):
             )
             if os.path.exists(mod_to_interp_path):
                 mod_dir = mod_to_interp_path
-
-        # get relevant observational file
-        self.surface = get_surface(
-            self.network_to_interpolate_against,
-            self.temporal_resolution_to_output,
-            self.ghost_root,
-            self.nonghost_root,
-            self.ghost_version,
-        )
-        self.obs_file = self.surface.find_obs_files(
-            self.obs_speci_to_process, self.yearmonth
-        )[0]
-
-        # set obs file for getting units and boolean setting if can convert units or not
-        self.obs_file_units = copy.deepcopy(self.obs_file)
-           
-        # get relevant observational file for unit conversion if are interpolating between species (e.g. sconco3@t2)
-        if '@' in self.speci_to_process:
-            obs_files = self.surface.find_obs_files(
-                self.original_mod_speci_to_process, self.yearmonth
-            )
-
-            # if have valid obs file then take it
-            if len(obs_files) > 0:
-                self.obs_file_units = obs_files[0]
-            else:
-                self.obs_file_units = None
 
         # get relevant model files
         if self.ensemble_member:
@@ -498,6 +447,41 @@ class ModelInterpolation(object):
                 self.yearmonth
             )
             create_output_logfile(1, self.log_file_str)
+
+    def set_surface_observations(self):
+        """
+        Get the fields of the species and the station files to interpolate to.
+        """
+
+        self.surface = get_surface(
+            self.network_to_interpolate_against,
+            self.temporal_resolution_to_output,
+            self.ghost_root,
+            self.nonghost_root,
+            self.ghost_version,
+        )
+
+        # get fields of the species, with its lower/upper limits
+        self.standard_parameter_speci = self.surface.get_species_fields(
+            self.original_mod_speci_to_process
+        )
+        self.GHOST_speci_lower_limit = self.standard_parameter_speci[
+            "extreme_lower_limit"
+        ]
+        self.GHOST_speci_upper_limit = self.standard_parameter_speci[
+            "extreme_upper_limit"
+        ]
+
+        # get relevant observational file, and the one to take the units from
+        self.obs_file = self.surface.find_obs_files(
+            self.obs_speci_to_process, self.yearmonth
+        )[0]
+        self.obs_file_units = self.surface.find_units_file(
+            self.obs_file,
+            self.obs_speci_to_process,
+            self.original_mod_speci_to_process,
+            self.yearmonth,
+        )
 
     def get_model_information(self):
         """

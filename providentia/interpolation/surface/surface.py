@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import Point
 
 from interp_aux import check_for_ghost
+from providentia.auxiliar import load_species_reference
 
 
 class Surface:
@@ -96,6 +97,53 @@ class Surface:
         """
 
         return file_path.split(f"{species}_")[-1].split("_")[0].split(".nc")[0]
+
+    def get_species_fields(self, species):
+        """
+        Get the fields of a species (e.g. its standard units and extreme limits), from the
+        species reference.
+
+        Parameters
+        ----------
+        species : str
+            Species name, e.g. 'sconco3'.
+
+        Returns
+        -------
+        dict
+            Fields of the species.
+        """
+
+        return load_species_reference()[species]
+
+    def find_units_file(self, obs_file, obs_species, species, yearmonth):
+        """
+        Find the station file to take the units from. When interpolating between species (e.g.
+        sconcno2@sconco3) it is the one of the species of the model, not of the observations.
+
+        Parameters
+        ----------
+        obs_file : str
+            Path of the station file of obs_species.
+        obs_species : str
+            Species of the observations, e.g. 'sconco3'.
+        species : str
+            Species of the model, e.g. 'sconcno2'.
+        yearmonth : str
+            Month of the files, e.g. '201801'.
+
+        Returns
+        -------
+        str or None
+            Path of the station file, None if the species of the model has no file.
+        """
+
+        if species == obs_species:
+            return obs_file
+
+        species_files = self.find_obs_files(species, yearmonth)
+
+        return species_files[0] if species_files else None
 
     def get_units(self, obs_file, species):
         """
