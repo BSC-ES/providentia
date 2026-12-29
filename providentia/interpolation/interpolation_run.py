@@ -12,7 +12,7 @@ from providentia.interpolation.interpolation import PROVIDENTIA_ROOT, create_out
 
 sys.path.append(str(pathlib.Path(__file__).resolve().parent / "satellites"))
 sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
-from satellites import get_satellite, satellite_sensors_settings
+from satellite import get_satellite, satellite_sensors_settings
 from surface import get_surface
 
 

@@ -30,7 +30,7 @@ from interpolation_aux import (
     get_read_chunk_timesteps,
 )
 
-from satellites import get_satellite
+from satellite import get_satellite
 from surface import get_surface
 
 from configuration import ProvConfiguration, load_conf

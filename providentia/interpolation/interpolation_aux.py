@@ -4,6 +4,8 @@ import copy
 import os
 import numpy as np
 
+from providentia.auxiliar import get_temporal_resolution_hours
+
 
 def get_model_bin_radii(model_name):
     """
@@ -189,35 +191,6 @@ def findMiddle(input_len):
         return int(middle - 0.5)
     else:
         return [int(middle - 1), int(middle)]
-
-
-def get_temporal_resolution_hours(resolution):
-    """
-    Get the approximate number of hours represented by a given temporal resolution string.
-
-    Parameters
-    ----------
-    resolution : str
-        One of the recognised temporal resolution strings (e.g. 'hourly', 'daily').
-
-    Returns
-    -------
-    int
-        Approximate number of hours spanned by one timestep of that resolution.
-    """
-
-    freq_map = {
-        "hourly": 1,
-        "hourly_instantaneous": 1,
-        "3hourly": 3,
-        "3hourly_instantaneous": 3,
-        "6hourly": 6,
-        "6hourly_instantaneous": 6,
-        "daily": 24,
-        "monthly": 24 * 30,
-    }
-
-    return freq_map[resolution]
 
 
 def get_resampling_direction(model_temporal_resolution, temporal_resolution_to_output):

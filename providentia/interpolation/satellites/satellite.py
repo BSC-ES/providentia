@@ -17,7 +17,7 @@ satellite_sensors_settings = yaml.safe_load(
 )
 
 
-class Satellites(Interpolation):
+class Satellite(Interpolation):
     """
     Parent class for satellite observation sensors.
 
@@ -159,7 +159,7 @@ def get_satellite(sensor, species, nonghost_root, processing_level, processing_t
 
     Returns
     -------
-    handler : Satellites
+    handler : Satellite
         Handler (child class instance) of the satellite sensor.
     """
     if sensor == "tropomi":

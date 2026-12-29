@@ -422,6 +422,35 @@ class Tee:
             s.flush()
 
 
+def get_temporal_resolution_hours(resolution):
+    """
+    Get the approximate number of hours represented by a given temporal resolution string.
+
+    Parameters
+    ----------
+    resolution : str
+        One of the recognised temporal resolution strings (e.g. 'hourly', 'daily').
+
+    Returns
+    -------
+    int
+        Approximate number of hours spanned by one timestep of that resolution.
+    """
+
+    freq_map = {
+        "hourly": 1,
+        "hourly_instantaneous": 1,
+        "3hourly": 3,
+        "3hourly_instantaneous": 3,
+        "6hourly": 6,
+        "6hourly_instantaneous": 6,
+        "daily": 24,
+        "monthly": 24 * 30,
+    }
+
+    return freq_map[resolution]
+
+
 def check_for_ghost(network_name):
     """
     Determines if a given monitoring network comes from GHOST or not.
