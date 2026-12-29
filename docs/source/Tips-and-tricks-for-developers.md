@@ -188,7 +188,7 @@ conda activate providentia-env_v[version]
 pytest tests
 ```
 
-If you want to run a specific set of tests (from: test_apply_filter, test_interpolation, test_make_plot, test_read_data, test_save, test_unit_converter), you can do so by specifying the set:
+If you want to run a specific set of tests (from: test_apply_filter, test_interpolation, test_plot, test_read_data, test_save, test_unit_converter), you can do so by specifying the set:
 
 ```bash
 pytest tests/test_read_data.py

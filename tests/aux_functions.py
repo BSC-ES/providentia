@@ -85,8 +85,8 @@ def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=Tr
     else:
         base_plot_type = plot_type.split("_")[0]
 
-    reference_path = f"tests/reference/{network_type}/{statistic_mode}/{base_plot_type}"
-    generated_path = f"tests/artifacts/{network_type}/{statistic_mode}/{base_plot_type}"
+    reference_path = f"tests/reference/plot/{network_type}/{statistic_mode}/{base_plot_type}"
+    generated_path = f"tests/artifacts/plot/{network_type}/{statistic_mode}/{base_plot_type}"
     shutil.rmtree(generated_path, ignore_errors=True)
     os.makedirs(generated_path)
 
