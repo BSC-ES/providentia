@@ -1,5 +1,6 @@
 """ Script run by each interpolation task, for one month of one species, model and network. """
 
+import os
 import pathlib
 import sys
 import time
@@ -8,7 +9,7 @@ import traceback
 # first in the path, so that the task runs the code of the folder of this script
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from providentia.auxiliar import join
-from providentia.interpolation.interpolation import PROVIDENTIA_ROOT, create_output_logfile
+from providentia.interpolation.interpolation import PROVIDENTIA_ROOT
 
 sys.path.append(str(pathlib.Path(__file__).resolve().parent / "satellites"))
 sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
@@ -83,22 +84,36 @@ def read_submission_settings(job_id):
 
 
 if __name__ == "__main__":
+    # time start of yearmonth interpolation
+    interpolation_start = time.time()
+
+    # get arguments passed from submittal script --> put into dict
+    submit_args = {
+        "prov_mod_code": sys.argv[1],
+        "model_temporal_resolution": sys.argv[2],
+        "mod_speci_to_process": sys.argv[3],
+        "network_to_interpolate_against": sys.argv[4],
+        "temporal_resolution_to_output": sys.argv[5],
+        "yearmonth": sys.argv[6],
+        "speci_to_process": sys.argv[7],
+        "job_id": sys.argv[8],
+    }
+
+    # send the prints to the log file of the task, writing each line as it is printed, so that
+    # the log is not lost if the task is killed
+    log_root = join(
+        PROVIDENTIA_ROOT,
+        "logs/interpolation/interpolation_logs",
+        submit_args["prov_mod_code"],
+        submit_args["speci_to_process"],
+        submit_args["network_to_interpolate_against"],
+        submit_args["temporal_resolution_to_output"],
+        submit_args["yearmonth"],
+    )
+    sys.stdout = open(f"{log_root}.out", "w", buffering=1)
+    print("STARTING INTERPOLATION")
+
     try:
-        # time start of yearmonth interpolation
-        interpolation_start = time.time()
-
-        # get arguments passed from submittal script --> put into dict
-        submit_args = {
-            "prov_mod_code": sys.argv[1],
-            "model_temporal_resolution": sys.argv[2],
-            "mod_speci_to_process": sys.argv[3],
-            "network_to_interpolate_against": sys.argv[4],
-            "temporal_resolution_to_output": sys.argv[5],
-            "yearmonth": sys.argv[6],
-            "speci_to_process": sys.argv[7],
-            "job_id": sys.argv[8],
-        }
-
         # get the rest of the settings from the management log
         settings = read_submission_settings(submit_args["job_id"])
 
@@ -155,12 +170,18 @@ if __name__ == "__main__":
         # get total time of interpolation
         interpolation_time = time.time() - interpolation_start
 
-        # return valid process logfile (0)
-        EI.log_file_str += str((time.time() - interpolation_start) / 60.0)
-        create_output_logfile(0, EI.log_file_str, submit_args)
+        print(interpolation_time / 60.0)
+        process_code = 0
 
-    # write error log file if have uncaught internal error
+    # caught error in process, stopped with sys.exit(1)
+    except SystemExit as error:
+        process_code = error.code
+
+    # uncaught error in process
     except Exception:
-        log_file_str = "STARTING INTERPOLATION\n"
-        log_file_str += str(traceback.format_exc())
-        create_output_logfile(2, log_file_str, submit_args)
+        traceback.print_exc(file=sys.stdout)
+        process_code = 2
+
+    # add the outcome of the task to the name of the log file, as the submission checks it
+    sys.stdout.close()
+    os.rename(f"{log_root}.out", f"{log_root}_{process_code}.out")

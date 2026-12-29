@@ -95,9 +95,9 @@ class Surface(Interpolation):
         # read the stations
         dropped_references = self.read_stations(obs_file)
         if len(dropped_references) > 0:
-            self.log_file_str += "{} stations dropped as they have no valid longitude/latitude: {}\n".format(
+            print("{} stations dropped as they have no valid longitude/latitude: {}".format(
                 len(dropped_references), ", ".join(dropped_references)
-            )
+            ))
 
     def get_interpolation_weights(self):
         """

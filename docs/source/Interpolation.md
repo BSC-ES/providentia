@@ -128,7 +128,11 @@ To check the status/output of an interpolation job, the following log files are 
 
    These logs give information about individual interpolations and how long it took to do them.
    
-   Found in the `logs/interpolation/interpolation_logs` folder, for each individual interpolation, new directories are created with the structure `{model}/{species}/{network}/{resolution}`. Inside these directories, logs for each month are stored as `{YYYYMM}_{exit_code}.out`. If successful, the exit code will be 0.
+   Found in the `logs/interpolation/interpolation_logs` folder, for each individual interpolation, new directories are created with the structure `{model}/{species}/{network}/{resolution}`. Inside these directories, logs for each month are stored as `{YYYYMM}_{exit_code}.out`. 
+   
+   If successful, the exit code will be 0. It is 1 when the interpolation stopped with a known error and 2 when it crashed: the log then ends with the error. 
+   
+   While an interpolation is running, its log is `{YYYYMM}.out`, without the exit code. If a log is still named like that when nothing is running, the interpolation was killed (e.g. it ran out of memory), and the log shows how far it got.
 
 ## Input data
 

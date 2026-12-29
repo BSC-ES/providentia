@@ -55,7 +55,7 @@ sizedist_bins = yaml.safe_load(
 )
 
 
-class SubmitInterpolation(object):
+class InterpolationSubmission(object):
     """Class that handles the interpolation submission."""
 
     def __init__(self, **kwargs):
@@ -1875,5 +1875,5 @@ def main(**kwargs):
         Optional command-line arguments that override default configuration values.
     """
 
-    interpolation = SubmitInterpolation(**kwargs)
+    interpolation = InterpolationSubmission(**kwargs)
     interpolation.run()
