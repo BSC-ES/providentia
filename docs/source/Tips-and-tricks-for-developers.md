@@ -188,7 +188,7 @@ conda activate providentia-env_v[version]
 pytest tests
 ```
 
-If you want to run a specific set of tests (from: test_apply_filter, test_interpolation, test_plot, test_read_data, test_save, test_unit_converter), you can do so by specifying the set:
+If you want to run a specific set of tests (from: test_apply_filter, test_conf, test_filetrees, test_interpolation, test_map_extent, test_plot, test_read_data, test_report, test_save, test_select_stations, test_unit_converter), you can do so by specifying the set:
 
 ```bash
 pytest tests/test_read_data.py
@@ -198,7 +198,21 @@ To run a specific test, you will need to edit these files and comment the functi
 
 If you want to recreate the expected data in the tests, set the variable `GENERATE_OUTPUT` in `tests/aux_functions.py` to True temporarily and run the tests once before reverting it back to False.
 
-The plot and interpolation tests save what they generate in `tests/artifacts`, so that you can compare it with `tests/reference`. Git ignores this folder. When a test fails on GitHub, you can download it as `tests-artifacts` from the "Artifacts" section of the summary page of the run.
+The expected data is in `tests/reference`, organised first by what is tested and then by network type (`ghost` or `nonghost`):
+
+| Folder | Test | Content |
+|---|---|---|
+| `conf/` | `test_conf.py` | One file per different result: one or two models, with or without forecast |
+| `read/<network type>/` | `test_read_data.py` | The data that is read; `nonghost` also has it with calibration and with forecast |
+| `filter/<network type>/` | `test_apply_filter.py` | One file per filter |
+| `plot/<network type>/<statistic mode>/<plot type>/` | `test_plot.py` | The data of each plot in CSV files |
+| `save/<network type>/<statistic mode>/` | `test_save.py` | The data saved as `.conf`, `.nc` and `.npz` |
+| `report/<network type>/` | `test_report.py` | The report in PDF |
+| `interpolation/<network type>/` | `test_interpolation.py` | The interpolated files |
+
+The statistic mode is `flattened`, `spatial_temporal` or `temporal_spatial`. To add a test, put its expected data in the folder of what it tests, or in a new folder if nothing similar is tested yet.
+
+The plot, save, report and interpolation tests save what they generate in `tests/artifacts`, with the same structure, so that you can compare it with `tests/reference`. Git ignores this folder. When a test fails on GitHub, you can download it as `tests-artifacts` from the "Artifacts" section of the summary page of the run.
 
 The interpolation tests run `configurations/tests/tests_interpolation_ghost.conf` and `configurations/tests/tests_interpolation_nonghost.conf`, and compare every variable of the interpolated files with `tests/reference/interpolation`. The model files they interpolate are in `tests/data/mod_to_interp`. They keep only every 10th grid point of the original files, because GitHub rejects files over 100 MB. To add a model file, cut it in the same way, using the names of its grid dimensions (e.g. `rlat` and `rlon` in a rotated grid):
 
