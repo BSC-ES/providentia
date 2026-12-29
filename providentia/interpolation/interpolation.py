@@ -63,7 +63,7 @@ class Interpolation(object):
     Has the steps that do not depend on the observations: finding the model files and reading
     their grid and data, the conversion factors and writing the interpolated file. What depends on
     the observations, such as get_observational_objects, is in the child classes
-    (Surface, in surface/surface.py, and Satellite, in satellites/satellite.py).
+    (Surface, in surface/surface.py, and Satellite, in satellite/satellite.py).
     """
 
     def __init__(self):

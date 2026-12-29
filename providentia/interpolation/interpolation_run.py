@@ -11,7 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from providentia.auxiliar import join
 from providentia.interpolation.interpolation import PROVIDENTIA_ROOT
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent / "satellites"))
+sys.path.append(str(pathlib.Path(__file__).resolve().parent / "satellite"))
 sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
 from satellite import get_satellite, satellite_sensors_settings
 from surface import get_surface
