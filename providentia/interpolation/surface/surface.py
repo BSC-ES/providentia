@@ -18,11 +18,11 @@ class Surface:
     Parent class for surface observations.
 
     Finds the station files of a network, which have the same names in every
-    network (<species>_<yearmonth>*.nc), reads their stations and gets the
-    weights to interpolate a model to them. The folder of the files and how the
-    references of the stations are saved are different for GHOST and non-GHOST
-    networks and are therefore set by the child classes (ghost.py and
-    nonghost.py).
+    network (<species>_<yearmonth>*.nc), reads their stations, gets the weights
+    to interpolate a model to them and writes them in the interpolated file. The
+    folder of the files and how the references of the stations are saved are
+    different for GHOST and non-GHOST networks and are therefore set by the
+    child classes (ghost.py and nonghost.py).
     """
 
     def __init__(self, network_dir):
@@ -299,6 +299,32 @@ class Surface:
         # the (small) set of gridcells surrounding observational stations.
         self.subset_rows = nearest_neighbour_inds[:, :n_neighbours].ravel()
         self.subset_cols = nearest_neighbour_inds[:, n_neighbours:].ravel()
+
+    def write_stations(self, root_grp):
+        """
+        Create and fill the variables of the stations in the interpolated file:
+        station_reference, longitude and latitude.
+
+        Needs read_stations to be run before.
+
+        Parameters
+        ----------
+        root_grp : netCDF4.Dataset
+            Interpolated file, open and with the dimension station.
+        """
+
+        station_reference_var = root_grp.createVariable(
+            "station_reference", str, ("station")
+        )
+        station_reference_var[:] = self.references
+
+        longitude_var = root_grp.createVariable("longitude", "f8", ("station"))
+        longitude_var.axis = "X"
+        longitude_var[:] = self.lons
+
+        latitude_var = root_grp.createVariable("latitude", "f8", ("station"))
+        latitude_var.axis = "Y"
+        latitude_var[:] = self.lats
 
 
 def get_surface(network, resolution, ghost_root, nonghost_root, ghost_version):

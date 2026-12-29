@@ -76,3 +76,37 @@ class Ghost(Surface):
         self.lat_description = lat_obj.description
 
         return super().read_coordinates(obs_nc_root)
+
+    def write_stations(self, root_grp):
+        """
+        Create and fill the variables of the stations in the interpolated file:
+        station_reference, longitude and latitude, with the attributes of the
+        GHOST file.
+
+        Needs read_stations to be run before.
+
+        Parameters
+        ----------
+        root_grp : netCDF4.Dataset
+            Interpolated file, open and with the dimension station.
+        """
+
+        super().write_stations(root_grp)
+
+        station_reference_var = root_grp["station_reference"]
+        station_reference_var.standard_name = self.reference_standard_name
+        station_reference_var.long_name = self.reference_long_name
+        station_reference_var.units = self.reference_units
+        station_reference_var.description = self.reference_description
+
+        longitude_var = root_grp["longitude"]
+        longitude_var.standard_name = self.lon_standard_name
+        longitude_var.units = self.lon_units
+        longitude_var.long_name = self.lon_long_name
+        longitude_var.description = self.lon_description
+
+        latitude_var = root_grp["latitude"]
+        latitude_var.standard_name = self.lat_standard_name
+        latitude_var.units = self.lat_units
+        latitude_var.long_name = self.lat_long_name
+        latitude_var.description = self.lat_description

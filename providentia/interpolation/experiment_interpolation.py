@@ -1008,19 +1008,6 @@ class ModelInterpolation(object):
         self.obs_lon_obj_units = self.surface.lon_units
         self.obs_lat_obj_units = self.surface.lat_units
 
-        # attributes that only the GHOST files have
-        if self.reading_ghost:
-            self.obs_station_reference_units = self.surface.reference_units
-            self.obs_station_reference_standard_name = self.surface.reference_standard_name
-            self.obs_station_reference_long_name = self.surface.reference_long_name
-            self.obs_station_reference_description = self.surface.reference_description
-            self.obs_lon_obj_standard_name = self.surface.lon_standard_name
-            self.obs_lon_obj_long_name = self.surface.lon_long_name
-            self.obs_lon_obj_description = self.surface.lon_description
-            self.obs_lat_obj_standard_name = self.surface.lat_standard_name
-            self.obs_lat_obj_long_name = self.surface.lat_long_name
-            self.obs_lat_obj_description = self.surface.lat_description
-
     def get_conversion_factors(self):
         """
         Get the conversion factor of the model data to the units of the observations, and
@@ -1546,13 +1533,9 @@ class ModelInterpolation(object):
         """
 
         # set output directory where observational interpolated monthly model netcdf will be saved
-        # GHOST
-        if self.reading_ghost:
-            network_name = self.network_to_interpolate_against
-        # non-GHOST
-        else:
-            # as it appears in PRV (e.g. nasa-aeronet/oneill_v3-lev15 -> nasa-aeronet-oneill_v3-lev15)
-            network_name = self.network_to_interpolate_against.replace("/", "-")
+        # name of the network as it appears in PRV
+        # (e.g. nasa-aeronet/oneill_v3-lev15 -> nasa-aeronet-oneill_v3-lev15)
+        network_name = self.network_to_interpolate_against.replace("/", "-")
         output_dir = join(
             self.mod_root,
             self.ghost_version,
@@ -1626,42 +1609,8 @@ class ModelInterpolation(object):
                     time_var.calendar = "standard"
                     time_var.tz = "UTC"
 
-                    # create observational equivalent station reference variable
-                    station_reference_var = root_grp.createVariable(
-                        "station_reference", str, ("station")
-                    )
-                    if self.reading_ghost:
-                        station_reference_var.standard_name = (
-                            self.obs_station_reference_standard_name
-                        )
-                        station_reference_var.long_name = (
-                            self.obs_station_reference_long_name
-                        )
-                        station_reference_var.units = self.obs_station_reference_units
-                        station_reference_var.description = (
-                            self.obs_station_reference_description
-                        )
-
-                    # create observational equivalent longitude/latitude variables
-                    longitude_var = root_grp.createVariable(
-                        "longitude", "f8", ("station")
-                    )
-                    if self.reading_ghost:
-                        longitude_var.standard_name = self.obs_lon_obj_standard_name
-                        longitude_var.units = self.obs_lon_obj_units
-                        longitude_var.long_name = self.obs_lon_obj_long_name
-                        longitude_var.description = self.obs_lon_obj_description
-                    longitude_var.axis = "X"
-
-                    latitude_var = root_grp.createVariable(
-                        "latitude", "f8", ("station")
-                    )
-                    if self.reading_ghost:
-                        latitude_var.standard_name = self.obs_lat_obj_standard_name
-                        latitude_var.units = self.obs_lat_obj_units
-                        latitude_var.long_name = self.obs_lat_obj_long_name
-                        latitude_var.description = self.obs_lat_obj_description
-                    latitude_var.axis = "Y"
+                    # create and fill the variables of the stations
+                    self.surface.write_stations(root_grp)
 
                     # create 2D meshed longitude/latitude gridcell centre variables
                     model_centre_longitude_var = root_grp.createVariable(
@@ -1740,9 +1689,6 @@ class ModelInterpolation(object):
 
                     # write to variables
                     time_var[:] = self.yearmonth_time
-                    station_reference_var[:] = self.station_references
-                    longitude_var[:] = self.obs_lons
-                    latitude_var[:] = self.obs_lats
                     model_centre_longitude_var[:] = self.mod_lons_centre
                     model_centre_latitude_var[:] = self.mod_lats_centre
                     grid_edge_longitude_var[:] = self.model_grid_outline[:, 0]
