@@ -977,29 +977,16 @@ class ModelInterpolation(object):
     def get_observational_objects(self):
         """Get necessary observational objects."""
 
-        # get observational file netCDF root
-        obs_nc_root = Dataset(self.obs_file)
-
         # get measured observational variable units
-        # if are interpolating between species, and have no observational file to get units from, 
+        # if are interpolating between species, and have no observational file to get units from,
         # then take from GHOST standards
         if self.obs_file_units is None:
-            self.obs_units = self.standard_parameter_speci['standard_units']
-        # if are interpolating between species, and have an observational file to get units from, 
-        # then take it from that
-        elif self.obs_file != self.obs_file_units:
-            obs_nc_root_units = Dataset(self.obs_file_units)
-            obs_measured_var_obj = obs_nc_root_units[self.original_mod_speci_to_process]
-            self.obs_units = obs_measured_var_obj.units
-            obs_nc_root_units.close()
-        # otherwise take from standard observational file
+            self.obs_units = self.standard_parameter_speci["standard_units"]
+        # otherwise take from the observational file of the species of the model
         else:
-            # get measured observational variable object 
-            obs_measured_var_obj = obs_nc_root[self.obs_speci_to_process]
-            self.obs_units = obs_measured_var_obj.units
-
-        # close the nc file
-        obs_nc_root.close()
+            self.obs_units = self.surface.get_units(
+                self.obs_file_units, self.original_mod_speci_to_process
+            )
 
         # read the stations
         dropped_references = self.surface.read_stations(self.obs_file)

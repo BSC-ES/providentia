@@ -91,6 +91,26 @@ class Surface:
 
         return file_path.split(f"{species}_")[-1].split("_")[0].split(".nc")[0]
 
+    def get_units(self, obs_file, species):
+        """
+        Get the units of a species in a station file.
+
+        Parameters
+        ----------
+        obs_file : str
+            Path of the station file.
+        species : str
+            Species name, e.g. 'sconco3'.
+
+        Returns
+        -------
+        str
+            Units of the species, e.g. 'nmol mol-1'.
+        """
+
+        with Dataset(obs_file) as obs_nc_root:
+            return obs_nc_root[species].units
+
     def read_stations(self, obs_file):
         """
         Read the references and coordinates of the stations of a file.
