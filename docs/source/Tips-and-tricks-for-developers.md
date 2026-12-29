@@ -188,7 +188,7 @@ conda activate providentia-env_v[version]
 pytest tests
 ```
 
-If you want to run a specific set of tests (from: test_apply_filter, test_make_plot, test_read_data, test_save, test_unit_converter), you can do so by specifying the set:
+If you want to run a specific set of tests (from: test_apply_filter, test_interpolation, test_make_plot, test_read_data, test_save, test_unit_converter), you can do so by specifying the set:
 
 ```bash
 pytest tests/test_read_data.py
@@ -197,6 +197,14 @@ pytest tests/test_read_data.py
 To run a specific test, you will need to edit these files and comment the functions you are not interested in testing.
 
 If you want to recreate the expected data in the tests, set the variable `GENERATE_OUTPUT` in `tests/aux_functions.py` to True temporarily and run the tests once before reverting it back to False.
+
+The plot and interpolation tests save what they generate in `tests/artifacts`, so that you can compare it with `tests/reference`. Git ignores this folder. When a test fails on GitHub, you can download it as `tests-artifacts` from the "Artifacts" section of the summary page of the run.
+
+The interpolation tests run `configurations/tests/tests_interpolation_ghost.conf` and `configurations/tests/tests_interpolation_nonghost.conf`, and compare every variable of the interpolated files with `tests/reference/interpolation`. The model files they interpolate are in `tests/data/mod_to_interp`. They keep only every 10th grid point of the original files, because GitHub rejects files over 100 MB. To add a model file, cut it in the same way, using the names of its grid dimensions (e.g. `rlat` and `rlon` in a rotated grid):
+
+```bash
+ncks -h -O -4 -L 5 -d lat,,,10 -d lon,,,10 original.nc cut.nc
+```
 
 If you use Claude Code, `.claude/settings.json` stops its file-editing tools from changing `tests/data` and `tests/reference`, so any changes to these folders need to be made by you. This does not cover shell commands that Claude Code runs, such as a test run with `GENERATE_OUTPUT` set to True.
 
