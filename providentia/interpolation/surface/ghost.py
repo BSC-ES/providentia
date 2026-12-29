@@ -26,3 +26,53 @@ class Ghost(Surface):
         """
 
         super().__init__(f"{ghost_root}/{network}/{ghost_version}/{resolution}")
+
+    def read_references(self, obs_nc_root):
+        """
+        Read the references of the stations and their attributes.
+
+        Parameters
+        ----------
+        obs_nc_root : netCDF4.Dataset
+            Open station file.
+
+        Returns
+        -------
+        numpy.ndarray
+            Reference of each station.
+        """
+
+        reference_obj = obs_nc_root["station_reference"]
+        self.reference_units = reference_obj.units
+        self.reference_standard_name = reference_obj.standard_name
+        self.reference_long_name = reference_obj.long_name
+        self.reference_description = reference_obj.description
+
+        return reference_obj[:]
+
+    def read_coordinates(self, obs_nc_root):
+        """
+        Read the coordinates of the stations and their attributes.
+
+        Parameters
+        ----------
+        obs_nc_root : netCDF4.Dataset
+            Open station file.
+
+        Returns
+        -------
+        tuple of numpy.ndarray
+            Longitudes and latitudes, with masked values as NaN.
+        """
+
+        lon_obj = obs_nc_root["longitude"]
+        self.lon_standard_name = lon_obj.standard_name
+        self.lon_long_name = lon_obj.long_name
+        self.lon_description = lon_obj.description
+
+        lat_obj = obs_nc_root["latitude"]
+        self.lat_standard_name = lat_obj.standard_name
+        self.lat_long_name = lat_obj.long_name
+        self.lat_description = lat_obj.description
+
+        return super().read_coordinates(obs_nc_root)

@@ -2,6 +2,9 @@
 
 import glob
 
+from netCDF4 import Dataset
+import numpy as np
+
 from interp_aux import check_for_ghost
 
 
@@ -10,8 +13,9 @@ class Surface:
     Parent class for surface observations.
 
     Finds the station files of a network, which have the same names in every
-    network (<species>_<yearmonth>*.nc). The folder of the files is different
-    for GHOST and non-GHOST networks and is therefore set by the child classes
+    network (<species>_<yearmonth>*.nc), and reads their stations. The folder
+    of the files and how the references of the stations are saved are different
+    for GHOST and non-GHOST networks and are therefore set by the child classes
     (ghost.py and nonghost.py).
     """
 
@@ -86,6 +90,72 @@ class Surface:
         """
 
         return file_path.split(f"{species}_")[-1].split("_")[0].split(".nc")[0]
+
+    def read_stations(self, obs_file):
+        """
+        Read the references and coordinates of the stations of a file.
+
+        Sets references, lons and lats, only with the stations that have a
+        reference and valid coordinates.
+
+        Parameters
+        ----------
+        obs_file : str
+            Path of the station file.
+
+        Returns
+        -------
+        numpy.ndarray
+            References of the stations dropped as they have no valid
+            coordinates.
+        """
+
+        with Dataset(obs_file) as obs_nc_root:
+            references = self.read_references(obs_nc_root)
+            lons, lats = self.read_coordinates(obs_nc_root)
+
+        # drop the stations with "nan" as reference (padding in some non-GHOST files)
+        named_inds = np.array(
+            [ref_ii for ref_ii, ref in enumerate(references) if ref.lower() != "nan"]
+        )
+        references = references[named_inds]
+        lons = lons[named_inds]
+        lats = lats[named_inds]
+
+        # drop the stations with a reference but no valid coordinates (in some non-GHOST files)
+        valid_coords = np.isfinite(lons) & np.isfinite(lats)
+        self.references = references[valid_coords]
+        self.lons = lons[valid_coords]
+        self.lats = lats[valid_coords]
+
+        return references[~valid_coords]
+
+    def read_coordinates(self, obs_nc_root):
+        """
+        Read the coordinates of the stations and their units.
+
+        Parameters
+        ----------
+        obs_nc_root : netCDF4.Dataset
+            Open station file.
+
+        Returns
+        -------
+        tuple of numpy.ndarray
+            Longitudes and latitudes, with masked values as NaN.
+        """
+
+        if "latitude" in obs_nc_root.variables:
+            lon_obj = obs_nc_root["longitude"]
+            lat_obj = obs_nc_root["latitude"]
+        else:
+            lon_obj = obs_nc_root["lon"]
+            lat_obj = obs_nc_root["lat"]
+
+        self.lon_units = lon_obj.units
+        self.lat_units = lat_obj.units
+
+        return np.ma.filled(lon_obj[:], np.nan), np.ma.filled(lat_obj[:], np.nan)
 
 
 def get_surface(network, resolution, ghost_root, nonghost_root, ghost_version):

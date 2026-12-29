@@ -16,7 +16,7 @@ import traceback
 import cartopy.crs as ccrs
 import cftime
 import dateutil.relativedelta as relativedelta
-from netCDF4 import Dataset, num2date, chartostring
+from netCDF4 import Dataset, num2date
 import numpy as np
 from packaging.version import Version
 import pandas as pd
@@ -998,103 +998,33 @@ class ModelInterpolation(object):
             obs_measured_var_obj = obs_nc_root[self.obs_speci_to_process]
             self.obs_units = obs_measured_var_obj.units
 
-        # station object
-        # for GHOST always is "station_reference"
-        # for non-GHOST, try for "station_reference", then "station_code", then "station_name".
-        if self.reading_ghost:
-            obs_station_reference_obj = obs_nc_root["station_reference"]
-        else:
-            if "station_reference" in obs_nc_root.variables:
-                obs_station_reference_obj = obs_nc_root["station_reference"]
-            elif "station_code" in obs_nc_root.variables:
-                obs_station_reference_obj = obs_nc_root["station_code"]
-            elif "station_name" in obs_nc_root.variables:
-                obs_station_reference_obj = obs_nc_root["station_name"]
-
-        # get station references atributes
-        if self.reading_ghost:
-            self.obs_station_reference_units = obs_station_reference_obj.units
-            self.obs_station_reference_standard_name = (
-                obs_station_reference_obj.standard_name
-            )
-            self.obs_station_reference_description = (
-                obs_station_reference_obj.description
-            )
-            self.obs_station_reference_long_name = obs_station_reference_obj.long_name
-
-        # lon/lat objects
-        if "latitude" in obs_nc_root.variables:
-            obs_lon_obj = obs_nc_root["longitude"]
-            obs_lat_obj = obs_nc_root["latitude"]
-        else:
-            obs_lon_obj = obs_nc_root["lon"]
-            obs_lat_obj = obs_nc_root["lat"]
-
-        # get lon lat atributes
-        self.obs_lat_obj_units, self.obs_lon_obj_units = (
-            obs_lat_obj.units,
-            obs_lon_obj.units,
-        )
-        if self.reading_ghost:
-            self.obs_lat_obj_standard_name, self.obs_lon_obj_standard_name = (
-                obs_lat_obj.standard_name,
-                obs_lon_obj.standard_name,
-            )
-            self.obs_lat_obj_long_name, self.obs_lon_obj_long_name = (
-                obs_lat_obj.long_name,
-                obs_lon_obj.long_name,
-            )
-            self.obs_lat_obj_description, self.obs_lon_obj_description = (
-                obs_lat_obj.description,
-                obs_lon_obj.description,
-            )
-
-        # get station data
-        # GHOST
-        if self.reading_ghost:
-            self.station_references = obs_station_reference_obj[:]
-        # non-GHOST
-        else:
-            meta_shape = obs_station_reference_obj.shape
-            self.station_references = obs_station_reference_obj[:]
-            meta_val_dtype = np.array([self.station_references[0]]).dtype
-
-            if len(meta_shape) == 2:
-                if meta_val_dtype == np.dtype(object):
-                    self.station_references = np.array(
-                        ["".join(val) for val in self.station_references]
-                    )
-                else:
-                    self.station_references = chartostring(self.station_references)
-
-        # get indices of all non-NaN stations (can be NaN for some non-GHOST files)
-        non_nan_station_indices = np.array(
-            [
-                ref_ii
-                for ref_ii, ref in enumerate(self.station_references)
-                if ref.lower() != "nan"
-            ]
-        )
-        self.station_references = self.station_references[non_nan_station_indices]
-
-        # get longitude and latitudes, with masked values as NaN
-        obs_lons = np.ma.filled(obs_lon_obj[non_nan_station_indices], np.nan)
-        obs_lats = np.ma.filled(obs_lat_obj[non_nan_station_indices], np.nan)
-
-        # drop stations without valid coordinates (some non-GHOST files have named stations with NaN longitude/latitude)
-        # non_nan_station_indices only drops stations whose reference is "nan" (padding), not named stations
-        # with NaN coordinates, so these are still in obs_lons/obs_lats and must be checked here
-        valid_coords = np.isfinite(obs_lons) & np.isfinite(obs_lats)
-        if not np.all(valid_coords):
-            self.log_file_str += "{} stations dropped as they have no valid longitude/latitude: {}\n".format(
-                np.sum(~valid_coords), ", ".join(self.station_references[~valid_coords])
-            )
-        self.station_references = self.station_references[valid_coords]
-        self.obs_lons = obs_lons[valid_coords]
-        self.obs_lats = obs_lats[valid_coords]
-
         # close the nc file
         obs_nc_root.close()
+
+        # read the stations
+        dropped_references = self.surface.read_stations(self.obs_file)
+        if len(dropped_references) > 0:
+            self.log_file_str += "{} stations dropped as they have no valid longitude/latitude: {}\n".format(
+                len(dropped_references), ", ".join(dropped_references)
+            )
+        self.station_references = self.surface.references
+        self.obs_lons = self.surface.lons
+        self.obs_lats = self.surface.lats
+        self.obs_lon_obj_units = self.surface.lon_units
+        self.obs_lat_obj_units = self.surface.lat_units
+
+        # attributes that only the GHOST files have
+        if self.reading_ghost:
+            self.obs_station_reference_units = self.surface.reference_units
+            self.obs_station_reference_standard_name = self.surface.reference_standard_name
+            self.obs_station_reference_long_name = self.surface.reference_long_name
+            self.obs_station_reference_description = self.surface.reference_description
+            self.obs_lon_obj_standard_name = self.surface.lon_standard_name
+            self.obs_lon_obj_long_name = self.surface.lon_long_name
+            self.obs_lon_obj_description = self.surface.lon_description
+            self.obs_lat_obj_standard_name = self.surface.lat_standard_name
+            self.obs_lat_obj_long_name = self.surface.lat_long_name
+            self.obs_lat_obj_description = self.surface.lat_description
 
     def get_conversion_factors(self):
         """
