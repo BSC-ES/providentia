@@ -422,6 +422,56 @@ class Tee:
             s.flush()
 
 
+def get_temporal_resolution_hours(resolution):
+    """
+    Get the approximate number of hours represented by a given temporal resolution string.
+
+    Parameters
+    ----------
+    resolution : str
+        One of the recognised temporal resolution strings (e.g. 'hourly', 'daily').
+
+    Returns
+    -------
+    int
+        Approximate number of hours spanned by one timestep of that resolution.
+    """
+
+    freq_map = {
+        "hourly": 1,
+        "hourly_instantaneous": 1,
+        "3hourly": 3,
+        "3hourly_instantaneous": 3,
+        "6hourly": 6,
+        "6hourly_instantaneous": 6,
+        "daily": 24,
+        "monthly": 24 * 30,
+    }
+
+    return freq_map[resolution]
+
+
+def check_for_ghost(network_name):
+    """
+    Determines if a given monitoring network comes from GHOST or not.
+
+    Parameters
+    ----------
+    network_name : str
+        The name of the atmospheric monitoring network to verify.
+
+    Returns
+    -------
+    bool
+        True if the network is a GHOST network, False otherwise.
+    """
+
+    if "/" in network_name:
+        return False
+    else:
+        return True
+
+
 def load_species_reference():
     """
     Load the species reference of Providentia: the species of the GHOST 1.6 standards, which

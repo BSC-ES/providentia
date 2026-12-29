@@ -15,6 +15,7 @@ import numpy as np
 import yaml
 
 from providentia.auxiliar import (
+    check_for_ghost,
     CURRENT_PATH,
     join,
     load_ghost_modules,
@@ -22,7 +23,7 @@ from providentia.auxiliar import (
     get_machine,
     resolve_plots_or_preset,
 )
-from providentia.read_aux import apply_ghost_version_fields, check_for_ghost, get_default_qa
+from providentia.read_aux import apply_ghost_version_fields, get_default_qa
 from providentia.statistics import get_z_statistic_info
 from providentia.warnings_prv import show_message
 
@@ -2858,7 +2859,7 @@ class ProvConfiguration:
             and self.read_instance.mode != "interpolation"
         ):
             # default path, default name
-            if self.read_instance.logfile:
+            if self.read_instance.logfile is True:
                 # get log filename and filepath
                 timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
                 filename = f"{timestamp}.log"

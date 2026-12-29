@@ -54,20 +54,21 @@ possibilities = [
 
 @pytest.mark.parametrize("inst, statistic_mode, network_type", possibilities)
 def test_statistics(inst, statistic_mode, network_type):
-    path = f"tests/reference/{network_type}/{statistic_mode}/data/data.npy"
+    # the statistic mode does not change the data that is read, so every mode has the same reference
+    path = f"tests/reference/read/{network_type}/data.npy"
     inst.load()
     read_data(inst, path)
 
 
 def test_calibration():
     inst = prv.Providentia("tests/tests_calibration.conf")
-    path = "tests/reference/nonghost/calibration/data/data_calibration.npy"
+    path = "tests/reference/read/nonghost/calibration.npy"
     inst.load()
     read_data(inst, path)
 
 
 def test_forecast():
     inst = prv.Providentia("tests/tests_forecast.conf")
-    path = "tests/reference/nonghost/forecast/data/data_forecast.npy"
+    path = "tests/reference/read/nonghost/forecast.npy"
     inst.load()
     read_data(inst, path)

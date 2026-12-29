@@ -4,12 +4,13 @@ providentia.egg-info
 .pytest_cache
 .eggs
 .coverage
+.coverage.*
 __pycache__
 bin/Mac/*
 plots/*
 reports/*
 saved_data/*
-tests/generated/
+tests/artifacts/
 docs/build/
 notebooks/.ipynb_checkpoints
 providentia/testing/.ipynb_checkpoints

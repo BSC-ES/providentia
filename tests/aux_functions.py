@@ -85,8 +85,8 @@ def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=Tr
     else:
         base_plot_type = plot_type.split("_")[0]
 
-    reference_path = f"tests/reference/{network_type}/{statistic_mode}/{base_plot_type}"
-    generated_path = f"tests/generated/{network_type}/{statistic_mode}/{base_plot_type}"
+    reference_path = f"tests/reference/plot/{network_type}/{statistic_mode}/{base_plot_type}"
+    generated_path = f"tests/artifacts/plot/{network_type}/{statistic_mode}/{base_plot_type}"
     shutil.rmtree(generated_path, ignore_errors=True)
     os.makedirs(generated_path)
 
@@ -117,16 +117,14 @@ def plot(inst, statistic_mode, network_type, plot_type, plot_options=[], load=Tr
         assert_frame_equal(generated_output, expected_output, atol=1e-5, obj=fname)
 
 
-def check_filter_data(inst, statistic_mode, network_type, filter):
+def check_filter_data(inst, network_type, filter):
     # Check filtered data
-    filter_path = (
-        f"tests/reference/{network_type}/{statistic_mode}/data/data_{filter}.npy"
-    )
+    filter_path = f"tests/reference/filter/{network_type}/{filter}.npy"
     read_data(inst, filter_path)
 
     # Reset filter and check original data
     inst.reset(initialise=True)
-    orig_path = f"tests/reference/{network_type}/{statistic_mode}/data/data.npy"
+    orig_path = f"tests/reference/read/{network_type}/data.npy"
     read_data(inst, orig_path)
 
     # Check filtered data is different from original data
@@ -139,13 +137,13 @@ def check_filter_data(inst, statistic_mode, network_type, filter):
 
 
 def save_data(inst, format, fname, network_type, statistic_mode):
-    expected_path = f"tests/reference/{network_type}/{statistic_mode}/data/{fname}"
+    expected_path = f"tests/reference/save/{network_type}/{statistic_mode}/{fname}"
 
     # regenerate the reference with GENERATE_OUTPUT
     if GENERATE_OUTPUT:
         inst.save(format=format, fname=expected_path)
 
-    generated_path = f"saved_data/{fname}"
+    generated_path = f"tests/artifacts/save/{network_type}/{statistic_mode}/{fname}"
     inst.save(format=format, fname=generated_path)
 
     if format == "npz":
@@ -228,11 +226,17 @@ def check_report(network_type):
         Network type
     """
 
+    fname = f"tests_{network_type}.pdf"
+    reference_path = f"tests/reference/report/{network_type}"
+    generated_path = f"tests/artifacts/report/{network_type}"
+
+    # copy the report to the artifacts, as reports are always created in reports/
+    os.makedirs(generated_path, exist_ok=True)
+    shutil.copy(f"reports/{fname}", f"{generated_path}/{fname}")
+
     # Read PDFs
-    generated_report_info = extract_pdf_info(f"reports/tests_{network_type}.pdf")
-    expected_report_info = extract_pdf_info(
-        f"tests/reference/{network_type}/tests_{network_type}.pdf"
-    )
+    generated_report_info = extract_pdf_info(f"{generated_path}/{fname}")
+    expected_report_info = extract_pdf_info(f"{reference_path}/{fname}")
 
     if generated_report_info["text_hash"] != expected_report_info["text_hash"]:
         print("Different content detected")

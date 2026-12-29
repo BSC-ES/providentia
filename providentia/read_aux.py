@@ -15,7 +15,13 @@ import re
 import socket
 import yaml
 
-from providentia.auxiliar import CURRENT_PATH, get_conversion_factor, join, TIMESTEPS_PER_DAY
+from providentia.auxiliar import (
+    CURRENT_PATH,
+    get_conversion_factor,
+    get_temporal_resolution_hours,
+    join,
+    TIMESTEPS_PER_DAY,
+)
 from providentia.warnings_prv import show_message
 
 _CFTIME_CLASS = {
@@ -837,39 +843,10 @@ def get_chunk_size(active_resolution, chunk_resolution):
         The ratio of the target duration to the base duration.
     """
 
-    # convert resolutions to hours
-    hours_dict = {
-        "hourly": 1,
-        "3hourly": 3,
-        "6hourly": 6,
-        "daily": 24,
-    }
-
-    base_hours = hours_dict[active_resolution]
-    target_hours = hours_dict[chunk_resolution]
+    base_hours = get_temporal_resolution_hours(active_resolution)
+    target_hours = get_temporal_resolution_hours(chunk_resolution)
 
     return target_hours // base_hours
-
-
-def check_for_ghost(network_name):
-    """
-    Determines if a given monitoring network comes from GHOST or not.
-
-    Parameters
-    ----------
-    network_name : str
-        The name of the atmospheric monitoring network to verify.
-
-    Returns
-    -------
-    bool
-        True if the network is a GHOST network, False otherwise.
-    """
-
-    if "/" in network_name:
-        return False
-    else:
-        return True
 
 
 def get_ghost_observational_tree(instance, ghost_version):

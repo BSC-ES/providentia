@@ -4,10 +4,10 @@ import glob
 import os
 import re
 
-from satellites import Satellites
+from satellite import Satellite
 
 
-class Tropomi(Satellites):
+class Tropomi(Satellite):
     """
     TROPOMI/S5P satellite observations.
 

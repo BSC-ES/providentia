@@ -17,7 +17,13 @@ from packaging.version import Version
 from PyQt5 import QtCore, QtWidgets, QtGui
 import yaml
 
-from providentia.auxiliar import CURRENT_PATH, join, expand_plot_characteristics, correct_plot_type_name
+from providentia.auxiliar import (
+    CURRENT_PATH,
+    check_for_ghost,
+    correct_plot_type_name,
+    expand_plot_characteristics,
+    join,
+)
 from .canvas import Canvas
 from ..configuration import load_conf
 from ..configuration import ProvConfiguration
@@ -53,7 +59,6 @@ from ..plotting.engines.matplotlib.plot_formatting import format_axis
 from .components.pop_up_window import PopUpWindow
 from ..read import DataReader
 from ..read_aux import (
-    check_for_ghost,
     get_default_qa,
     generate_file_trees,
     get_model_id,

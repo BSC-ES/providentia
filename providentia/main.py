@@ -49,7 +49,7 @@ class Providentia(object):
             self.parser.parser.print_help()
             return False
         # pass only valid values and cast boolean strings to boolean
-        res = {k: bool(v) if v in ("True", "False") else v for k, v in req.items() if v}
+        res = {k: v == "True" if v in ("True", "False") else v for k, v in req.items() if v}
         return res
 
     def main(self):
@@ -82,7 +82,7 @@ class Providentia(object):
             if args.report:
                 from .report import main
             elif args.interpolation:
-                from .interpolation.experiment_interpolation_submission import main
+                from .interpolation.interpolation_submission import main
             elif args.download:
                 from .download.download import main
             elif args.website:

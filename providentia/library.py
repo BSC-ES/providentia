@@ -2509,7 +2509,7 @@ class Providentia:
         if not self.have_valid_state(data=False):
             return
 
-        from .interpolation import experiment_interpolation_submission as interpolation
+        from .interpolation import interpolation_submission as interpolation
 
         kwargs["interpolation"] = True
 

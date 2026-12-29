@@ -43,5 +43,5 @@ oper:
 github:
   ghost_root: tests/data/obs/ghost
   mod_root: tests/data/mod
-  mod_to_interp_root: ""
+  mod_to_interp_root: tests/data/mod_to_interp
   nonghost_root: tests/data/obs/nonghost
