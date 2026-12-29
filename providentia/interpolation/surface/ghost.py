@@ -96,14 +96,14 @@ class Ghost(Surface):
         """
 
         lon_obj = obs_nc_root["longitude"]
-        self.lon_standard_name = lon_obj.standard_name
-        self.lon_long_name = lon_obj.long_name
-        self.lon_description = lon_obj.description
+        self.obs_lon_standard_name = lon_obj.standard_name
+        self.obs_lon_long_name = lon_obj.long_name
+        self.obs_lon_description = lon_obj.description
 
         lat_obj = obs_nc_root["latitude"]
-        self.lat_standard_name = lat_obj.standard_name
-        self.lat_long_name = lat_obj.long_name
-        self.lat_description = lat_obj.description
+        self.obs_lat_standard_name = lat_obj.standard_name
+        self.obs_lat_long_name = lat_obj.long_name
+        self.obs_lat_description = lat_obj.description
 
         return super().read_coordinates(obs_nc_root)
 
@@ -130,13 +130,13 @@ class Ghost(Surface):
         station_reference_var.description = self.reference_description
 
         longitude_var = root_grp["longitude"]
-        longitude_var.standard_name = self.lon_standard_name
-        longitude_var.units = self.lon_units
-        longitude_var.long_name = self.lon_long_name
-        longitude_var.description = self.lon_description
+        longitude_var.standard_name = self.obs_lon_standard_name
+        longitude_var.units = self.obs_lon_units
+        longitude_var.long_name = self.obs_lon_long_name
+        longitude_var.description = self.obs_lon_description
 
         latitude_var = root_grp["latitude"]
-        latitude_var.standard_name = self.lat_standard_name
-        latitude_var.units = self.lat_units
-        latitude_var.long_name = self.lat_long_name
-        latitude_var.description = self.lat_description
+        latitude_var.standard_name = self.obs_lat_standard_name
+        latitude_var.units = self.obs_lat_units
+        latitude_var.long_name = self.obs_lat_long_name
+        latitude_var.description = self.obs_lat_description

@@ -12,11 +12,12 @@ from shapely.geometry import Point
 
 from interpolation_aux import check_for_ghost
 from providentia.auxiliar import load_species_reference
+from providentia.interpolation.interpolation import Interpolation
 
 
-class Surface:
+class Surface(Interpolation):
     """
-    Parent class for surface observations.
+    Parent class for the interpolation to surface observations.
 
     Finds the station files of a network, which have the same names in every
     network (<species>_<yearmonth>*.nc), reads their stations, gets the weights
@@ -24,6 +25,9 @@ class Surface:
     folder of the files and how the references of the stations are saved are
     different for GHOST and non-GHOST networks and are therefore set by the
     child classes (ghost.py and nonghost.py).
+
+    The submission only uses it to find the station files, without a task. An
+    interpolation task runs set_up_task and the steps of Interpolation too.
     """
 
     def __init__(self, network_dir):
@@ -37,7 +41,77 @@ class Surface:
             resolution to process.
         """
 
+        super().__init__()
+
         self.network_dir = network_dir
+
+    def set_up_task(self, submit_args, settings):
+        """
+        Sets up the interpolation task and gets the fields of the species, with its lower/upper
+        limits.
+
+        Parameters
+        ----------
+        submit_args : dict
+            Dictionary of job submission parameters.
+        settings : dict
+            Settings of the submission, from read_submission_settings.
+        """
+
+        super().set_up_task(submit_args, settings)
+
+        self.standard_parameter_speci = self.get_species_fields(
+            self.original_mod_speci_to_process
+        )
+        self.GHOST_speci_lower_limit = self.standard_parameter_speci[
+            "extreme_lower_limit"
+        ]
+        self.GHOST_speci_upper_limit = self.standard_parameter_speci[
+            "extreme_upper_limit"
+        ]
+
+    def get_observational_objects(self):
+        """Read the units and the stations of the station file to interpolate to."""
+
+        # get relevant observational file, and the one to take the units from
+        obs_file = self.find_obs_files(self.obs_speci_to_process, self.yearmonth)[0]
+        units_file = self.find_units_file(
+            obs_file,
+            self.obs_speci_to_process,
+            self.original_mod_speci_to_process,
+            self.yearmonth,
+        )
+
+        # get measured observational variable units
+        # if are interpolating between species, and have no observational file to get units from,
+        # then take from GHOST standards
+        if units_file is None:
+            self.obs_units = self.standard_parameter_speci["standard_units"]
+        # otherwise take from the observational file of the species of the model
+        else:
+            self.obs_units = self.get_units(
+                units_file, self.original_mod_speci_to_process
+            )
+
+        # read the stations
+        dropped_references = self.read_stations(obs_file)
+        if len(dropped_references) > 0:
+            self.log_file_str += "{} stations dropped as they have no valid longitude/latitude: {}\n".format(
+                len(dropped_references), ", ".join(dropped_references)
+            )
+
+    def get_interpolation_weights(self):
+        """
+        Get the weights of the model gridcells around each station, and the gridcells that
+        have to be read.
+        """
+
+        self.n_nearest_neighbour_inverse_distance_weights(
+            self.mod_lons_centre,
+            self.mod_lats_centre,
+            self.model_grid_outline_poly,
+            int(self.interp_n_neighbours),
+        )
 
     def get_files_pattern(self, species, yearmonth=None):
         """
@@ -169,7 +243,7 @@ class Surface:
         """
         Read the references and coordinates of the stations of a file.
 
-        Sets references, lons and lats, only with the stations that have a
+        Sets station_references, obs_lons and obs_lats, only with the stations that have a
         reference and valid coordinates.
 
         Parameters
@@ -198,9 +272,9 @@ class Surface:
 
         # drop the stations with a reference but no valid coordinates (in some non-GHOST files)
         valid_coords = np.isfinite(lons) & np.isfinite(lats)
-        self.references = references[valid_coords]
-        self.lons = lons[valid_coords]
-        self.lats = lats[valid_coords]
+        self.station_references = references[valid_coords]
+        self.obs_lons = lons[valid_coords]
+        self.obs_lats = lats[valid_coords]
 
         return references[~valid_coords]
 
@@ -226,8 +300,8 @@ class Surface:
             lon_obj = obs_nc_root["lon"]
             lat_obj = obs_nc_root["lat"]
 
-        self.lon_units = lon_obj.units
-        self.lat_units = lat_obj.units
+        self.obs_lon_units = lon_obj.units
+        self.obs_lat_units = lat_obj.units
 
         return np.ma.filled(lon_obj[:], np.nan), np.ma.filled(lat_obj[:], np.nan)
 
@@ -260,13 +334,13 @@ class Surface:
         obs_inside_model_grid = np.array(
             [
                 model_grid_outline_poly.contains(Point(obs_lon, obs_lat))
-                for obs_lon, obs_lat in zip(self.lons, self.lats)
+                for obs_lon, obs_lat in zip(self.obs_lons, self.obs_lats)
             ]
         )
 
         # flatten model centre lon/lat arrays
         # generate equal length altitude arrays
-        obs_alts = np.zeros(len(self.lons))
+        obs_alts = np.zeros(len(self.obs_lons))
         flat_mod_lons_centre = mod_lons_centre.ravel()
         flat_mod_lats_centre = mod_lats_centre.ravel()
         flat_mod_alts = np.zeros(len(flat_mod_lats_centre))
@@ -285,7 +359,7 @@ class Surface:
             ecef = {"proj": "geocent", "ellps": "WGS84", "datum": "WGS84"}
             transformer = pyproj.Transformer.from_crs(lla, ecef)
             obs_x, obs_y, obs_z = transformer.transform(
-                self.lons, self.lats, obs_alts, radians=False
+                self.obs_lons, self.obs_lats, obs_alts, radians=False
             )
             mod_x, mod_y, mod_z = transformer.transform(
                 flat_mod_lons_centre, flat_mod_lats_centre, flat_mod_alts, radians=False
@@ -294,7 +368,7 @@ class Surface:
             lla = pyproj.Proj(proj="latlong", ellps="WGS84", datum="WGS84")
             ecef = pyproj.Proj(proj="geocent", ellps="WGS84", datum="WGS84")
             obs_x, obs_y, obs_z = pyproj.transform(
-                lla, ecef, self.lons, self.lats, obs_alts, radians=False
+                lla, ecef, self.obs_lons, self.obs_lats, obs_alts, radians=False
             )
             mod_x, mod_y, mod_z = pyproj.transform(
                 lla,
@@ -364,15 +438,15 @@ class Surface:
         station_reference_var = root_grp.createVariable(
             "station_reference", str, ("station")
         )
-        station_reference_var[:] = self.references
+        station_reference_var[:] = self.station_references
 
         longitude_var = root_grp.createVariable("longitude", "f8", ("station"))
         longitude_var.axis = "X"
-        longitude_var[:] = self.lons
+        longitude_var[:] = self.obs_lons
 
         latitude_var = root_grp.createVariable("latitude", "f8", ("station"))
         latitude_var.axis = "Y"
-        latitude_var[:] = self.lats
+        latitude_var[:] = self.obs_lats
 
 
 def get_surface(network, resolution, ghost_root, nonghost_root, ghost_version):

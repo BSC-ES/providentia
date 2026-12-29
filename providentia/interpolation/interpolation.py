@@ -6,7 +6,6 @@ import copy
 import datetime
 import glob
 import os
-import pathlib
 import shutil
 import subprocess
 import sys
@@ -33,7 +32,6 @@ from interpolation_aux import (
     get_read_chunk_timesteps,
 )
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parents[2]))
 from providentia.auxiliar import (
     CURRENT_PATH,
     join,
@@ -41,9 +39,6 @@ from providentia.auxiliar import (
     get_conversion_factor,
     TIMESTEPS_PER_DAY,
 )
-
-sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
-from surface import get_surface
 
 # set current MACHINE
 MACHINE = get_machine()
@@ -62,13 +57,29 @@ sizedist_bins = yaml.safe_load(
 
 
 class Interpolation(object):
-    """Class which handles interpolation of model data to surface data, both spatially and temporally."""
+    """
+    Parent class for the interpolation of model data to observations, both spatially and temporally.
 
-    def __init__(self, submit_args):
+    Has the steps that do not depend on the observations: finding the model files and reading
+    their grid and data, the conversion factors and writing the interpolated file. What depends on
+    the observations, such as get_observational_objects, is in the child classes
+    (e.g. Surface, in surface/surface.py).
+    """
+
+    def __init__(self):
+        """
+        Initiates the log and the interpolation variables, without a task.
+        """
+
+        self.log_file_str = "STARTING INTERPOLATION\n"
+
+        # dictionary to save utilized interpolation variables
+        self.interpolation_variables = {}
+
+    def set_up_task(self, submit_args, settings):
         """
         Sets up the interpolation environment by reading submission arguments,
-        retrieving model and observational files, handling ensemble or forecast
-        data, applying GHOST standards, and computing forecast information.
+        retrieving model files, handling ensemble or forecast data, and computing forecast information.
 
         Parameters
         ----------
@@ -82,9 +93,9 @@ class Interpolation(object):
             - speci_to_process : str
             - job_id : str
             - prov_mod_code : str
+        settings : dict
+            Settings of the submission, from read_submission_settings.
         """
-
-        self.log_file_str = "STARTING INTERPOLATION\n"
 
         self.log_file_str += (
             "\n".join(f"{k}: {v}" for k, v in submit_args.items()) + "\n"
@@ -102,7 +113,6 @@ class Interpolation(object):
         ]
         self.yearmonth = submit_args["yearmonth"]
         self.speci_to_process = submit_args["speci_to_process"]
-        self.unique_id = submit_args["job_id"]
         self.prov_mod_code = submit_args["prov_mod_code"]
         (
             self.experiment_to_process,
@@ -126,54 +136,9 @@ class Interpolation(object):
         # determine if ensemble is member or emsemble stat
         self.ensemble_member = self.ensemble.isdigit()
 
-        # dictionary to save utilized interpolation variables
-        self.interpolation_variables = {}
-
-        # from file in management_logs, get and set the arguments which were not passed as a paremeter
-        submission_file = join(
-            PROVIDENTIA_ROOT,
-            "logs/interpolation/management_logs",
-            f"{self.unique_id}.out",
-        )
-        with open(submission_file, "r") as f:
-            submission_file_txt = f.read().split()
-
-        # join unclosed lists together in 1 element
-        submission_file_txt_joined = []
-        cur = ""
-        n = 0
-        for t in submission_file_txt:
-            cur += " " + t if cur else t
-            n += t.count("[") - t.count("]")
-            if n == 0:
-                submission_file_txt_joined.append(cur)
-                cur = ""
-
-        # get configuration variables from the management_logs
-        for variable_key in [
-            "ghost_version",
-            "forecast",
-            "interp_spinup_timesteps",
-            "interp_model_downsampling",
-            "interp_model_upsampling",
-            "interp_n_neighbours",
-            "processing_level",
-            "processing_type",
-            "interp_reverse_vertical_orientation",
-            "interp_cleanup",
-            "mod_root",
-            "ghost_root",
-            "mod_to_interp_root",
-            "nonghost_root",
-        ]:
-            variable_val_idx = submission_file_txt_joined.index(variable_key + ":") + 1
-            variable_val = submission_file_txt_joined[variable_val_idx]
-            # make sure that boolean, None and lists are set correctly
-            literals = {"true": True, "false": False, "none": None, "[]": []}
-            if variable_val.lower() in literals:
-                setattr(self, variable_key, literals[variable_val.lower()])
-            else:
-                setattr(self, variable_key, variable_val)
+        # set variables from the settings of the submission
+        for setting, value in settings.items():
+            setattr(self, setting, value)
 
         # stop with the satellites, as reading their orbits is not implemented yet
         satellite_settings = yaml.safe_load(
@@ -185,9 +150,6 @@ class Interpolation(object):
                 "available yet, as reading the satellite orbits is not implemented.\n"
             )
             create_output_logfile(1, self.log_file_str, self.submit_args)
-
-        # observations to interpolate to
-        self.set_surface_observations()
 
         mod_dir = None
         # for HPC machines, search in interp_models
@@ -447,41 +409,6 @@ class Interpolation(object):
                 self.yearmonth
             )
             create_output_logfile(1, self.log_file_str, self.submit_args)
-
-    def set_surface_observations(self):
-        """
-        Get the fields of the species and the station files to interpolate to.
-        """
-
-        self.surface = get_surface(
-            self.network_to_interpolate_against,
-            self.temporal_resolution_to_output,
-            self.ghost_root,
-            self.nonghost_root,
-            self.ghost_version,
-        )
-
-        # get fields of the species, with its lower/upper limits
-        self.standard_parameter_speci = self.surface.get_species_fields(
-            self.original_mod_speci_to_process
-        )
-        self.GHOST_speci_lower_limit = self.standard_parameter_speci[
-            "extreme_lower_limit"
-        ]
-        self.GHOST_speci_upper_limit = self.standard_parameter_speci[
-            "extreme_upper_limit"
-        ]
-
-        # get relevant observational file, and the one to take the units from
-        self.obs_file = self.surface.find_obs_files(
-            self.obs_speci_to_process, self.yearmonth
-        )[0]
-        self.obs_file_units = self.surface.find_units_file(
-            self.obs_file,
-            self.obs_speci_to_process,
-            self.original_mod_speci_to_process,
-            self.yearmonth,
-        )
 
     def get_model_information(self):
         """
@@ -965,32 +892,6 @@ class Interpolation(object):
 
         # close model netCDF root - now have all neccessary grid information
         mod_nc_root.close()
-
-    def get_observational_objects(self):
-        """Get necessary observational objects."""
-
-        # get measured observational variable units
-        # if are interpolating between species, and have no observational file to get units from,
-        # then take from GHOST standards
-        if self.obs_file_units is None:
-            self.obs_units = self.standard_parameter_speci["standard_units"]
-        # otherwise take from the observational file of the species of the model
-        else:
-            self.obs_units = self.surface.get_units(
-                self.obs_file_units, self.original_mod_speci_to_process
-            )
-
-        # read the stations
-        dropped_references = self.surface.read_stations(self.obs_file)
-        if len(dropped_references) > 0:
-            self.log_file_str += "{} stations dropped as they have no valid longitude/latitude: {}\n".format(
-                len(dropped_references), ", ".join(dropped_references)
-            )
-        self.station_references = self.surface.references
-        self.obs_lons = self.surface.lons
-        self.obs_lats = self.surface.lats
-        self.obs_lon_obj_units = self.surface.lon_units
-        self.obs_lat_obj_units = self.surface.lat_units
 
     def get_conversion_factors(self):
         """
@@ -1494,22 +1395,6 @@ class Interpolation(object):
             self.log_file_str += "No model dataset could be interpolated."
             create_output_logfile(1, self.log_file_str, self.submit_args)
 
-    def get_interpolation_weights(self):
-        """
-        Get the weights of the model gridcells around each station, and the gridcells that
-        have to be read.
-        """
-
-        self.surface.n_nearest_neighbour_inverse_distance_weights(
-            self.mod_lons_centre,
-            self.mod_lats_centre,
-            self.model_grid_outline_poly,
-            int(self.interp_n_neighbours),
-        )
-        self.inverse_dists = self.surface.inverse_dists
-        self.subset_rows = self.surface.subset_rows
-        self.subset_cols = self.surface.subset_cols
-
     def write_netCDF(self):
         """
         Write netCDF, returning interpolated model data to observational surface stations
@@ -1594,7 +1479,7 @@ class Interpolation(object):
                     time_var.tz = "UTC"
 
                     # create and fill the variables of the stations
-                    self.surface.write_stations(root_grp)
+                    self.write_stations(root_grp)
 
                     # create 2D meshed longitude/latitude gridcell centre variables
                     model_centre_longitude_var = root_grp.createVariable(
@@ -1604,7 +1489,7 @@ class Interpolation(object):
                     )
                     model_centre_longitude_var.standard_name = "model centre longitude"
                     model_centre_longitude_var.long_name = "model centre longitude"
-                    model_centre_longitude_var.units = self.obs_lon_obj_units
+                    model_centre_longitude_var.units = self.obs_lon_units
                     msg = "2D meshed grid centre longitudes with "
                     msg += "{} longitudes in {} bands of latitude".format(
                         self.x_N, self.y_N
@@ -1619,7 +1504,7 @@ class Interpolation(object):
                     )
                     model_centre_latitude_var.standard_name = "model centre latitude"
                     model_centre_latitude_var.long_name = "model centre latitude"
-                    model_centre_latitude_var.units = self.obs_lat_obj_units
+                    model_centre_latitude_var.units = self.obs_lat_units
                     msg = "2D meshed grid centre longitudes with "
                     msg += "{} longitudes in {} bands of latitude".format(
                         self.y_N, self.x_N
@@ -1633,7 +1518,7 @@ class Interpolation(object):
                     )
                     grid_edge_longitude_var.standard_name = "grid edge longitude"
                     grid_edge_longitude_var.long_name = "grid edge longitude"
-                    grid_edge_longitude_var.units = self.obs_lon_obj_units
+                    grid_edge_longitude_var.units = self.obs_lon_units
                     msg = "Longitude coordinate along edge of grid domain "
                     msg += "(going clockwise around grid boundary from bottom-left corner)."
                     grid_edge_longitude_var.description = msg
@@ -1644,7 +1529,7 @@ class Interpolation(object):
                     )
                     grid_edge_latitude_var.standard_name = "grid edge latitude"
                     grid_edge_latitude_var.long_name = "grid edge latitude"
-                    grid_edge_latitude_var.units = self.obs_lat_obj_units
+                    grid_edge_latitude_var.units = self.obs_lat_units
                     msg = "Latitude coordinate along edge of grid domain "
                     msg += "(going clockwise around grid boundary from bottom-left corner)."
                     grid_edge_latitude_var.description = msg

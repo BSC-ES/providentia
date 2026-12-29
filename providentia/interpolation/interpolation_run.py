@@ -7,7 +7,77 @@ import traceback
 
 # first in the path, so that the task runs the code of the folder of this script
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
-from providentia.interpolation.interpolation import Interpolation, create_output_logfile
+from providentia.auxiliar import join
+from providentia.interpolation.interpolation import PROVIDENTIA_ROOT, create_output_logfile
+
+sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
+from surface import get_surface
+
+
+def read_submission_settings(job_id):
+    """
+    Read the settings that an interpolation task needs and does not receive as arguments, from
+    the management log of the submission.
+
+    Parameters
+    ----------
+    job_id : str
+        Id of the submission, which gives the name of the log.
+
+    Returns
+    -------
+    dict
+        Value of each setting.
+    """
+
+    # read the management log of the submission
+    submission_file = join(
+        PROVIDENTIA_ROOT,
+        "logs/interpolation/management_logs",
+        f"{job_id}.out",
+    )
+    with open(submission_file, "r") as f:
+        submission_file_txt = f.read().split()
+
+    # join unclosed lists together in 1 element
+    submission_file_txt_joined = []
+    cur = ""
+    n = 0
+    for t in submission_file_txt:
+        cur += " " + t if cur else t
+        n += t.count("[") - t.count("]")
+        if n == 0:
+            submission_file_txt_joined.append(cur)
+            cur = ""
+
+    # get configuration variables from the management_logs
+    settings = {}
+    for variable_key in [
+        "ghost_version",
+        "forecast",
+        "interp_spinup_timesteps",
+        "interp_model_downsampling",
+        "interp_model_upsampling",
+        "interp_n_neighbours",
+        "processing_level",
+        "processing_type",
+        "interp_reverse_vertical_orientation",
+        "interp_cleanup",
+        "mod_root",
+        "ghost_root",
+        "mod_to_interp_root",
+        "nonghost_root",
+    ]:
+        variable_val_idx = submission_file_txt_joined.index(variable_key + ":") + 1
+        variable_val = submission_file_txt_joined[variable_val_idx]
+        # make sure that boolean, None and lists are set correctly
+        literals = {"true": True, "false": False, "none": None, "[]": []}
+        if variable_val.lower() in literals:
+            settings[variable_key] = literals[variable_val.lower()]
+        else:
+            settings[variable_key] = variable_val
+
+    return settings
 
 
 if __name__ == "__main__":
@@ -27,8 +97,18 @@ if __name__ == "__main__":
             "job_id": sys.argv[8],
         }
 
-        # initialise Interpolation object
-        EI = Interpolation(submit_args)
+        # get the rest of the settings from the management log
+        settings = read_submission_settings(submit_args["job_id"])
+
+        # initialise the interpolation to the observations of the network
+        EI = get_surface(
+            submit_args["network_to_interpolate_against"],
+            submit_args["temporal_resolution_to_output"],
+            settings["ghost_root"],
+            settings["nonghost_root"],
+            settings["ghost_version"],
+        )
+        EI.set_up_task(submit_args, settings)
 
         # read model domain information
         EI.get_model_information()
