@@ -422,6 +422,27 @@ class Tee:
             s.flush()
 
 
+def check_for_ghost(network_name):
+    """
+    Determines if a given monitoring network comes from GHOST or not.
+
+    Parameters
+    ----------
+    network_name : str
+        The name of the atmospheric monitoring network to verify.
+
+    Returns
+    -------
+    bool
+        True if the network is a GHOST network, False otherwise.
+    """
+
+    if "/" in network_name:
+        return False
+    else:
+        return True
+
+
 def load_species_reference():
     """
     Load the species reference of Providentia: the species of the GHOST 1.6 standards, which

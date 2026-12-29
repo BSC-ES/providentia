@@ -91,27 +91,6 @@ def get_model_to_aeronet_bin_transform_factor(model_name, rmin, rmax):
     return bin_transform_factor
 
 
-def check_for_ghost(network_name):
-    """
-    Determines whether a selected network is sourced from GHOST or not.
-
-    Parameters
-    ----------
-    network_name : str
-        The name of the network to be checked.
-
-    Returns
-    -------
-    bool
-        True if the network is a GHOST network, False otherwise.
-    """
-
-    if "/" in network_name:
-        return False
-    else:
-        return True
-
-
 def check_directory_existence(directory_tree_str, directories_not_to_test=None):
     """
     Validates, creates, and sets standardised permissions and ownership for a directory hierarchy.

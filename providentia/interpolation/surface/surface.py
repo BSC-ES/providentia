@@ -10,8 +10,7 @@ import scipy
 from scipy.spatial import cKDTree
 from shapely.geometry import Point
 
-from interpolation_aux import check_for_ghost
-from providentia.auxiliar import load_species_reference
+from providentia.auxiliar import check_for_ghost, load_species_reference
 from providentia.interpolation.interpolation import Interpolation
 
 

@@ -851,27 +851,6 @@ def get_chunk_size(active_resolution, chunk_resolution):
     return target_hours // base_hours
 
 
-def check_for_ghost(network_name):
-    """
-    Determines if a given monitoring network comes from GHOST or not.
-
-    Parameters
-    ----------
-    network_name : str
-        The name of the atmospheric monitoring network to verify.
-
-    Returns
-    -------
-    bool
-        True if the network is a GHOST network, False otherwise.
-    """
-
-    if "/" in network_name:
-        return False
-    else:
-        return True
-
-
 def get_ghost_observational_tree(instance, ghost_version):
     """
     Creates a nested dictionary representing the GHOST observational data tree and exports it to JSON.

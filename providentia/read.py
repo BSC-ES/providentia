@@ -14,6 +14,7 @@ import pandas as pd
 import yaml
 
 from providentia.auxiliar import (
+    check_for_ghost,
     CURRENT_PATH,
     join,
     get_conversion_factor,
@@ -34,7 +35,6 @@ from .plotting.plot_aux import update_plotting_parameters
 from .read_aux import (
     add_forecast_suffix,
     apply_ghost_version_fields,
-    check_for_ghost,
     get_default_qa,
     get_forecast_run_mask,
     get_frequency_code,
