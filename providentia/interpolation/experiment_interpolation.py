@@ -38,6 +38,9 @@ from interp_aux import (
     get_read_chunk_timesteps,
 )
 
+sys.path.append(str(pathlib.Path(__file__).resolve().parent / "surface"))
+from surface import get_surface
+
 sys.path.append(str(pathlib.Path(__file__).resolve().parents[2]))
 from providentia.auxiliar import (
     CURRENT_PATH,
@@ -225,49 +228,26 @@ class ModelInterpolation(object):
                 mod_dir = mod_to_interp_path
 
         # get relevant observational file
-        # GHOST
-        if self.reading_ghost:
-            self.obs_file = glob.glob(
-                self.ghost_root
-                + "/{}/{}/{}/{}/{}_{}*.nc".format(
-                    self.network_to_interpolate_against,
-                    self.ghost_version,
-                    self.temporal_resolution_to_output,
-                    self.obs_speci_to_process,
-                    self.obs_speci_to_process,
-                    self.yearmonth,
-                )
-            )[0]
-        # non-GHOST
-        else:
-            self.obs_file = glob.glob(
-                self.nonghost_root
-                + "/{}/{}/{}/{}_{}*.nc".format(
-                    self.network_to_interpolate_against,
-                    self.temporal_resolution_to_output,
-                    self.obs_speci_to_process,
-                    self.obs_speci_to_process,
-                    self.yearmonth,
-                )
-            )[0]
+        self.surface = get_surface(
+            self.network_to_interpolate_against,
+            self.temporal_resolution_to_output,
+            self.ghost_root,
+            self.nonghost_root,
+            self.ghost_version,
+        )
+        self.obs_file = self.surface.find_obs_files(
+            self.obs_speci_to_process, self.yearmonth
+        )[0]
 
         # set obs file for getting units and boolean setting if can convert units or not
         self.obs_file_units = copy.deepcopy(self.obs_file)
            
         # get relevant observational file for unit conversion if are interpolating between species (e.g. sconco3@t2)
         if '@' in self.speci_to_process:
-            # GHOST
-            if self.reading_ghost:
-                obs_files = glob.glob(self.ghost_root + '/{}/{}/{}/{}/{}_{}*.nc'\
-                              .format(self.network_to_interpolate_against, self.ghost_version,
-                                      self.temporal_resolution_to_output, self.original_mod_speci_to_process,
-                                      self.original_mod_speci_to_process, self.yearmonth))
-            # non-GHOST
-            else:
-                obs_files = glob.glob(self.nonghost_root + '/{}/{}/{}/{}_{}*.nc'\
-                             .format(self.network_to_interpolate_against, self.temporal_resolution_to_output,
-                                     self.original_mod_speci_to_process, self.original_mod_speci_to_process, self.yearmonth))
-                
+            obs_files = self.surface.find_obs_files(
+                self.original_mod_speci_to_process, self.yearmonth
+            )
+
             # if have valid obs file then take it
             if len(obs_files) > 0:
                 self.obs_file_units = obs_files[0]

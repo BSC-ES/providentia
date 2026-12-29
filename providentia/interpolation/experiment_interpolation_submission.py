@@ -21,16 +21,17 @@ from providentia.auxiliar import CURRENT_PATH, file_in_date_range, join
 PROVIDENTIA_ROOT = os.path.dirname(CURRENT_PATH)
 
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation", "satellites"))
+sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation", "surface"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia", "interpolation"))
 sys.path.append(join(PROVIDENTIA_ROOT, "providentia"))
 
 from interpolation.interp_aux import (
     get_model_bin_radii,
-    check_for_ghost,
     get_read_chunk_timesteps,
 )
 
 from satellites import get_satellite
+from surface import get_surface
 
 from configuration import ProvConfiguration, load_conf
 from providentia.auxiliar import load_ghost_modules
@@ -615,11 +616,6 @@ class SubmitInterpolation(object):
                                     in self.available_observations["satellites"]
                                 )
 
-                                # define if network is in GHOST format
-                                self.reading_ghost = check_for_ghost(
-                                    observations_to_interpolate_against
-                                )
-
                                 # get all relevant observational files
                                 # satellite
                                 if is_satellite:
@@ -640,31 +636,19 @@ class SubmitInterpolation(object):
                                         sys.exit(1)
                                     obs_path = satellite.obs_files_pattern
                                     obs_files = np.sort(satellite.find_obs_files())
-                                # GHOST
-                                elif self.reading_ghost:
-                                    obs_path = (
-                                        self.ghost_root
-                                        + "/{}/{}/{}/{}/{}*.nc".format(
-                                            observations_to_interpolate_against,
-                                            self.ghost_version,
-                                            temporal_resolution_to_output,
-                                            obs_speci_to_process,
-                                            obs_speci_to_process,
-                                        )
-                                    )
-                                    obs_files = np.sort(glob.glob(obs_path))
-                                # non-GHOST
+                                # surface networks (GHOST and non-GHOST)
                                 else:
-                                    obs_path = (
-                                        self.nonghost_root
-                                        + "/{}/{}/{}/{}*.nc".format(
-                                            observations_to_interpolate_against,
-                                            temporal_resolution_to_output,
-                                            obs_speci_to_process,
-                                            obs_speci_to_process,
-                                        )
+                                    surface = get_surface(
+                                        observations_to_interpolate_against,
+                                        temporal_resolution_to_output,
+                                        self.ghost_root,
+                                        self.nonghost_root,
+                                        self.ghost_version,
                                     )
-                                    obs_files = np.sort(glob.glob(obs_path))
+                                    obs_path = surface.get_files_pattern(obs_speci_to_process)
+                                    obs_files = np.sort(
+                                        surface.find_obs_files(obs_speci_to_process)
+                                    )
                                 
                                 # if have no observational files then continue
                                 if len(obs_files) == 0:
@@ -846,18 +830,14 @@ class SubmitInterpolation(object):
                                             ]
                                         )
                                     else:
-                                        obs_files_dates = []
-                                        for obs_file in obs_files:
-                                            obs_file_date = (
-                                                obs_file.split(
-                                                    "{}_".format(obs_speci_to_process)
-                                                )[-1]
-                                                .split("_")[0]
-                                                .split(".nc")[0]
-                                            )
-                                            obs_files_dates = np.append(
-                                                obs_files_dates, obs_file_date
-                                            )
+                                        obs_files_dates = np.array(
+                                            [
+                                                surface.get_file_date(
+                                                    obs_file, obs_speci_to_process
+                                                )
+                                                for obs_file in obs_files
+                                            ]
+                                        )
 
                                     # get all model file start dates (as in file name)
                                     mod_files_dates = []
