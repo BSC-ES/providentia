@@ -4,6 +4,11 @@ import glob
 
 from netCDF4 import Dataset
 import numpy as np
+from packaging.version import Version
+import pyproj
+import scipy
+from scipy.spatial import cKDTree
+from shapely.geometry import Point
 
 from interp_aux import check_for_ghost
 
@@ -13,10 +18,11 @@ class Surface:
     Parent class for surface observations.
 
     Finds the station files of a network, which have the same names in every
-    network (<species>_<yearmonth>*.nc), and reads their stations. The folder
-    of the files and how the references of the stations are saved are different
-    for GHOST and non-GHOST networks and are therefore set by the child classes
-    (ghost.py and nonghost.py).
+    network (<species>_<yearmonth>*.nc), reads their stations and gets the
+    weights to interpolate a model to them. The folder of the files and how the
+    references of the stations are saved are different for GHOST and non-GHOST
+    networks and are therefore set by the child classes (ghost.py and
+    nonghost.py).
     """
 
     def __init__(self, network_dir):
@@ -176,6 +182,123 @@ class Surface:
         self.lat_units = lat_obj.units
 
         return np.ma.filled(lon_obj[:], np.nan), np.ma.filled(lat_obj[:], np.nan)
+
+    def n_nearest_neighbour_inverse_distance_weights(
+        self, mod_lons_centre, mod_lats_centre, model_grid_outline_poly, n_neighbours
+    ):
+        """
+        Calculate N nearest neighbour inverse distance weights (and indices) of model gridcells centres
+        from an array of geographic observational station coordinates. Both observational and model geographic
+        longitude/latitude coordinates are first converted to cartesian ECEF (Earth Centred, Earth Fixed)
+        coordinates, before calculating distances. Weights returned for obervational stations not contained
+        within model grid extents are all zero.
+
+        Sets inverse_dists, the weights per station and neighbour, and subset_rows and subset_cols,
+        the row and column of each neighbour in the model grid. Needs read_stations to be run before.
+
+        Parameters
+        ----------
+        mod_lons_centre : numpy.ndarray
+            Longitudes of the model gridcell centres (2D).
+        mod_lats_centre : numpy.ndarray
+            Latitudes of the model gridcell centres (2D).
+        model_grid_outline_poly : shapely.geometry.Polygon
+            Outline of the model grid.
+        n_neighbours : int
+            Number of nearest gridcells to use per station.
+        """
+
+        # for each pair of observational station geographic coordinates, test if station is inside model grid
+        obs_inside_model_grid = np.array(
+            [
+                model_grid_outline_poly.contains(Point(obs_lon, obs_lat))
+                for obs_lon, obs_lat in zip(self.lons, self.lats)
+            ]
+        )
+
+        # flatten model centre lon/lat arrays
+        # generate equal length altitude arrays
+        obs_alts = np.zeros(len(self.lons))
+        flat_mod_lons_centre = mod_lons_centre.ravel()
+        flat_mod_lats_centre = mod_lats_centre.ravel()
+        flat_mod_alts = np.zeros(len(flat_mod_lats_centre))
+
+        # convert observational/model geographic longitude/latitude coordinates to cartesian ECEF (Earth Centred,
+        # Earth Fixed) coordinates, assuming WGS84 datum and ellipsoid, and that all heights = 0.
+        # ECEF coordiantes represent positions (in meters) as X, Y, Z coordinates, approximating the earth surface
+        # as an ellipsoid of revolution.
+        # This conversion is for the subsequent calculation of euclidean distances of the model gridcell centres
+        # from each observational station.
+        # Defining the distance between two points on the earth's surface as simply the euclidean distance
+        # between the two lat/lon pairs could lead to inaccurate results depending on the distance
+        # between two points (i.e. 1 deg. of longitude varies with latitude).
+        if Version(pyproj.__version__) >= Version("2.0.0"):
+            lla = {"proj": "latlong", "ellps": "WGS84", "datum": "WGS84"}
+            ecef = {"proj": "geocent", "ellps": "WGS84", "datum": "WGS84"}
+            transformer = pyproj.Transformer.from_crs(lla, ecef)
+            obs_x, obs_y, obs_z = transformer.transform(
+                self.lons, self.lats, obs_alts, radians=False
+            )
+            mod_x, mod_y, mod_z = transformer.transform(
+                flat_mod_lons_centre, flat_mod_lats_centre, flat_mod_alts, radians=False
+            )
+        else:
+            lla = pyproj.Proj(proj="latlong", ellps="WGS84", datum="WGS84")
+            ecef = pyproj.Proj(proj="geocent", ellps="WGS84", datum="WGS84")
+            obs_x, obs_y, obs_z = pyproj.transform(
+                lla, ecef, self.lons, self.lats, obs_alts, radians=False
+            )
+            mod_x, mod_y, mod_z = pyproj.transform(
+                lla,
+                ecef,
+                flat_mod_lons_centre,
+                flat_mod_lats_centre,
+                flat_mod_alts,
+                radians=False,
+            )
+
+        # stack converted cartesian coordinates for preparation of calculation of nearest neighbour distances
+        # using Scipy cKDTree
+        obs_lonlat = np.column_stack((obs_x, obs_y, obs_z))
+        mod_lonlat = np.column_stack((mod_x, mod_y, mod_z))
+
+        # generate cKDtree
+        tree = cKDTree(mod_lonlat)
+
+        # get n-neighbour nearest distances/indices (ravel form) of model gridcell centres from each observational station
+        if Version(scipy.__version__) < Version("1.6.0"):
+            dists, idx = tree.query(obs_lonlat, k=n_neighbours)
+        else:
+            dists, idx = tree.query(
+                obs_lonlat, k=n_neighbours, workers=-1
+            )
+
+        # for n neighbours == 1, do reshaping of array so doesn't break
+        if len(dists.shape) == 1:
+            dists = np.reshape(dists, (dists.shape[0], 1))
+            idx = np.reshape(idx, (idx.shape[0], 1))
+
+        # if any dists are < 1m, then set as 1m (i.e. very small distance), to avoid issue calculating weight
+        dists[dists < 1.0] = 1.0
+
+        # get nearest neighbour indices
+        mod_n_cols = mod_lons_centre.shape[1]
+        nearest_neighbour_inds = np.column_stack(
+            (idx // mod_n_cols, idx % mod_n_cols)
+        )
+
+        # take the reciprocals of the nearest neighbours distances from the observational points
+        self.inverse_dists = np.reciprocal(dists)
+
+        # set reciprocal distances for all observational points outside model grid extent to be 0
+        self.inverse_dists[~obs_inside_model_grid, :] = 0.0
+
+        # flatten the (row, col) grid indices of every neighbour needed by every station into
+        # two parallel 1D arrays. These are the only model gridcells that are ever read from
+        # a monthly file, meaning the full model grid never needs to be held in memory - only
+        # the (small) set of gridcells surrounding observational stations.
+        self.subset_rows = nearest_neighbour_inds[:, :n_neighbours].ravel()
+        self.subset_cols = nearest_neighbour_inds[:, n_neighbours:].ravel()
 
 
 def get_surface(network, resolution, ghost_root, nonghost_root, ghost_version):
